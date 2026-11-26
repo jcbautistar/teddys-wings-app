@@ -2,9 +2,8 @@
 # Activar una sola vez: Settings > Pages > Source: "GitHub Actions".
 name: Vista previa web
 
+# Solo manual mientras GitHub Pages no esté activado (así no llegan correos de error en cada cambio).
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

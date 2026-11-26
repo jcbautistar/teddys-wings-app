@@ -1,0 +1,13 @@
+# Vista previa web en Netlify: se construye sola con cada cambio en GitHub.
+[build]
+  command = "npx expo export --platform web"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Cualquier ruta (por ejemplo /product/teddy-burger) abre la app; las rutas internas las maneja la app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
