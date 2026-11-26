@@ -13,7 +13,7 @@ export const BRANCH = {
   /** Teléfono y WhatsApp (10 dígitos). */
   phone: '5659281030',
   /** Horario de atención. */
-  hours: '3:00 pm a 10:30 pm' as string | null,
+  hours: 'Martes a domingo, de 3:00 pm a 10:30 pm' as string | null,
 };
 
 export const DELIVERY = {
@@ -23,11 +23,8 @@ export const DELIVERY = {
   radiusKm: 2,
 };
 
-/**
- * Horario de atención en hora del centro de México (sin horario de verano, UTC-6).
- * Pendiente confirmar si abren todos los días.
- */
-export const SCHEDULE = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30 };
+/** Horario de atención en hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes. */
+export const SCHEDULE = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] };
 
 /**
  * MODO DE PRUEBA: pagos simulados, cupones de ejemplo y se puede pedir fuera de horario.

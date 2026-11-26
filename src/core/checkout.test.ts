@@ -8,9 +8,25 @@ import { closedMessage, formatMinutes, isOpenAt } from './hours';
 import { computeTotals, isActive, nextOrderNumber, nextStatus, ORDER_FLOW, statusLabel } from './orders';
 
 const center = { lat: 19.1793996, lng: -99.600025 };
-const schedule = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30 };
+const schedule = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] };
 // Hora del centro de México = UTC-6. 21:00Z = 15:00 local.
 const at = (utcHour: number, utcMin = 0) => new Date(Date.UTC(2026, 10, 26, utcHour, utcMin));
+
+describe('días de servicio: martes a domingo', () => {
+  // Hora local = UTC-6. 2026-11-30 es lunes, 2026-11-29 domingo, 2026-12-01 martes.
+  const local = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(Date.UTC(y, mo - 1, d, h + 6, mi));
+  it('los lunes están cerrados aunque sea la hora de servicio', () => {
+    expect(isOpenAt(local(2026, 11, 30, 18), schedule)).toBe(false);
+    expect(isOpenAt(local(2026, 12, 1, 18), schedule)).toBe(true);
+    expect(isOpenAt(local(2026, 11, 29, 18), schedule)).toBe(true);
+  });
+  it('mensajes según el día', () => {
+    expect(closedMessage(local(2026, 11, 30, 18), schedule)).toBe('Hoy descansamos. Abrimos mañana a las 3:00 pm.');
+    expect(closedMessage(local(2026, 11, 29, 23), schedule)).toBe('Estamos cerrados. Abrimos el martes a las 3:00 pm.');
+    expect(closedMessage(local(2026, 12, 1, 10), schedule)).toBe('Estamos cerrados. Abrimos hoy a las 3:00 pm.');
+    expect(closedMessage(local(2026, 12, 1, 23), schedule)).toBe('Estamos cerrados. Abrimos mañana a las 3:00 pm.');
+  });
+});
 
 describe('horario 3:00 pm a 10:30 pm', () => {
   it('abre a las 3:00 pm y cierra a las 10:30 pm', () => {

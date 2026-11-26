@@ -1,4 +1,11 @@
-export type Schedule = { utcOffsetHours: number; openMinutes: number; closeMinutes: number };
+/** `closedWeekdays`: días de descanso, 0 = domingo … 6 = sábado. */
+export type Schedule = { utcOffsetHours: number; openMinutes: number; closeMinutes: number; closedWeekdays: number[] };
+
+const DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+function localWeekday(now: Date, utcOffsetHours: number): number {
+  return new Date(now.getTime() + utcOffsetHours * 3600_000).getUTCDay();
+}
 
 /** Minutos desde la medianoche, en la hora local de la sucursal. */
 function localMinutes(now: Date, utcOffsetHours: number): number {
@@ -16,12 +23,26 @@ export function formatMinutes(total: number): string {
 
 /** Abierto de apertura (incluida) a cierre (excluido). No soporta horarios que cruzan la medianoche. */
 export function isOpenAt(now: Date, s: Schedule): boolean {
+  if (s.closedWeekdays.includes(localWeekday(now, s.utcOffsetHours))) return false;
   const m = localMinutes(now, s.utcOffsetHours);
   return m >= s.openMinutes && m < s.closeMinutes;
 }
 
 export function closedMessage(now: Date, s: Schedule): string {
   const m = localMinutes(now, s.utcOffsetHours);
+  const today = localWeekday(now, s.utcOffsetHours);
   const opens = formatMinutes(s.openMinutes);
-  return m < s.openMinutes ? `Estamos cerrados. Abrimos hoy a las ${opens}.` : `Estamos cerrados. Abrimos mañana a las ${opens}.`;
+  const todayOpen = !s.closedWeekdays.includes(today);
+  if (todayOpen && m < s.openMinutes) return `Estamos cerrados. Abrimos hoy a las ${opens}.`;
+
+  // Busca el siguiente día de servicio.
+  for (let ahead = 1; ahead <= 7; ahead++) {
+    const day = (today + ahead) % 7;
+    if (s.closedWeekdays.includes(day)) continue;
+    const when = ahead === 1 ? 'mañana' : `el ${DAY_NAMES[day]}`;
+    return todayOpen
+      ? `Estamos cerrados. Abrimos ${when} a las ${opens}.`
+      : `Hoy descansamos. Abrimos ${when} a las ${opens}.`;
+  }
+  return 'Estamos cerrados por ahora.';
 }

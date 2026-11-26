@@ -7,7 +7,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
-  nombre y celular, cupón, horario 3:00 pm a 10:30 pm.
+  nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
 - Pago **simulado** (aquí se conectará Mercado Pago), creación del pedido, puntos (1 por cada $10) y estado del pedido.
 - Pestañas: Menú, Pedidos, Puntos, Cuenta.
 
