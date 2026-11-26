@@ -7,7 +7,7 @@ import { formatMXN } from '@/core/money';
 import { describeSelection, unitPrice } from '@/core/options';
 import { pointsForSubtotal } from '@/core/rewards';
 import { useCart } from '@/state/cart';
-import { Button, Notice, Stepper } from '@/ui/components';
+import { Button, Stepper } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function CartScreen() {
@@ -70,9 +70,7 @@ export default function CartScreen() {
         </View>
         {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {points} puntos</Text> : null}
         <View style={{ height: space.md }} />
-        <Notice>El pago, la entrega a domicilio y el recoger en sucursal se activan en la siguiente etapa.</Notice>
-        <View style={{ height: space.md }} />
-        <Button label="Continuar" disabled onPress={() => {}} />
+        <Button label="Continuar" onPress={() => router.push('/checkout')} />
       </View>
     </View>
   );

@@ -3,16 +3,20 @@
 App móvil (iOS + Android) para pedir en Teddy's Wings: menú, pickup o delivery propio, puntos y cupones.
 Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — sucursal Calimaya.**
 
-## Estado actual (bloque 1)
+## Estado actual (bloques 1 y 2)
 - Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
-- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos, notas.
-- Carrito con subtotal y puntos que ganarás.
-- Puntos (1 por cada $10 de comida) con catálogo de recompensas de ejemplo.
-- Cuenta, WhatsApp y llamada a la sucursal.
+- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos (snacks y alitas), notas.
+- Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
+  nombre y celular, cupón, horario 3:00 pm a 10:30 pm.
+- Pago **simulado** (aquí se conectará Mercado Pago), creación del pedido, puntos (1 por cada $10) y estado del pedido.
+- Pestañas: Menú, Pedidos, Puntos, Cuenta.
+
+## Modo de prueba (`TEST_MODE` en `src/core/config.ts`)
+Pagos simulados, cupones de ejemplo (PRUEBA10, TEDDY20) y se puede pedir fuera de horario. Apagar antes de publicar.
 
 ## Siguiente
-Checkout (pickup / delivery con ubicación o dirección, cupón), pago con tarjeta dentro de la app,
-estado del pedido, panel de cupones, servidor (Supabase), conexión con Loyverse, app de repartidores.
+Servidor (Supabase: cuentas, pedidos, cupones del dueño, puntos), pago real con Mercado Pago, conexión con Loyverse,
+app de repartidores, panel del dueño, sucursal San Francisco del Rincón.
 
 ## Reglas del negocio (un solo lugar para cambiarlas)
 - `src/core/config.ts` — datos de la sucursal y zona de entrega (centro 19.1793996, -99.600025; 2 km gratis, fuera solo pickup).

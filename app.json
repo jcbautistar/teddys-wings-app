@@ -29,6 +29,12 @@
     "plugins": [
       "expo-router",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Usamos tu ubicación para saber si llegamos a tu domicilio y para que el repartidor te encuentre."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#E4DCC7",

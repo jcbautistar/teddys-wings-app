@@ -23,4 +23,22 @@ export const DELIVERY = {
   radiusKm: 2,
 };
 
-export const phoneDisplay = (digits: string) => `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`;
+/**
+ * Horario de atención en hora del centro de México (sin horario de verano, UTC-6).
+ * Pendiente confirmar si abren todos los días.
+ */
+export const SCHEDULE = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30 };
+
+/**
+ * MODO DE PRUEBA: pagos simulados, cupones de ejemplo y se puede pedir fuera de horario.
+ * Poner en false antes de publicar en las tiendas.
+ */
+export const TEST_MODE = true;
+
+/** 55, 56, 33 y 81 se leen 2-4-4 (ej. 56 5928 1030); el resto del país, 3-3-4 (ej. 722 123 4567). */
+export const phoneDisplay = (digits: string) => {
+  if (digits.length !== 10) return digits;
+  return ['55', '56', '33', '81'].includes(digits.slice(0, 2))
+    ? `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`
+    : `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+};

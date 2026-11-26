@@ -49,7 +49,7 @@ export default function RewardsScreen() {
         );
       })}
 
-      <Notice>Podrás canjear tus puntos al hacer tu pedido. Esa parte se activa junto con el pago.</Notice>
+      <Notice>Tus puntos se suman cuando se aprueba tu pago. El canje de recompensas se activa en una siguiente versión.</Notice>
 
       <Text style={[styles.section, { marginTop: space.xl }]}>Movimientos</Text>
       {ledger.length === 0 ? (

@@ -4,6 +4,8 @@ import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { CartProvider } from '@/state/cart';
+import { CheckoutProvider } from '@/state/checkout';
+import { OrdersProvider } from '@/state/orders';
 import { RewardsProvider } from '@/state/rewards';
 import { SessionProvider, useSession } from '@/state/session';
 import { Logo } from '@/ui/components';
@@ -34,6 +36,9 @@ function Navigation() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="product/[id]" options={{ ...header, title: '' }} />
         <Stack.Screen name="cart" options={{ ...header, title: 'Tu pedido' }} />
+        <Stack.Screen name="checkout" options={{ ...header, title: 'Finalizar pedido' }} />
+        <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
+        <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
@@ -49,7 +54,11 @@ export default function RootLayout() {
       <SessionProvider>
         <CartProvider>
           <RewardsProvider>
-            <Navigation />
+            <OrdersProvider>
+              <CheckoutProvider>
+                <Navigation />
+              </CheckoutProvider>
+            </OrdersProvider>
           </RewardsProvider>
         </CartProvider>
       </SessionProvider>

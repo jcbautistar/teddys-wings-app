@@ -29,6 +29,7 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'Menú', tabBarIcon: icon('🍔') }} />
+      <Tabs.Screen name="orders" options={{ title: 'Pedidos', tabBarIcon: icon('🧾') }} />
       <Tabs.Screen name="rewards" options={{ title: 'Puntos', tabBarIcon: icon('⭐') }} />
       <Tabs.Screen name="account" options={{ title: 'Cuenta', tabBarIcon: icon('👤') }} />
     </Tabs>
