@@ -1,0 +1,327 @@
+import type { Category, OptionChoice, OptionGroup, Product } from './types';
+
+/**
+ * Menú tomado del PDF de Teddy's Wings. Precios en MXN.
+ * Supuestos a confirmar con el dueño están marcados con "SUPUESTO".
+ */
+
+export const slug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+export const CATEGORIES: Category[] = [
+  { id: 'burgers', name: 'Hamburguesas', subtitle: '100 g de carne Angus 100% res' },
+  { id: 'gourmet', name: 'Gourmet Burgers' },
+  { id: 'alitas', name: 'Alitas & Boneless' },
+  { id: 'snacks', name: 'Snacks' },
+  { id: 'malteadas', name: 'Malteadas' },
+  { id: 'bebidas', name: 'Bebidas' },
+  { id: 'postres', name: 'Postres' },
+];
+
+// ---------- Bebidas (también alimentan el combo) ----------
+
+const FRESH = [
+  'Pepino limón',
+  'Frutos rojos',
+  'Maracuyá',
+  'Piña colada',
+  'Mora azul',
+  'Mojito (sin alcohol)',
+  'Manzana verde',
+  'Lichi',
+];
+const SODAS = ['Coca-Cola', 'Coca-Cola Zero', 'Manzanita Mundet', 'Sprite'];
+
+const freshProducts: Product[] = FRESH.map((name) => ({
+  id: `fresh-${slug(name)}`,
+  categoryId: 'bebidas',
+  name,
+  description: 'Bebida fresh, 470 ml',
+  basePrice: 45,
+  optionGroups: [],
+}));
+
+const sodaProducts: Product[] = SODAS.map((name) => ({
+  id: `soda-${slug(name)}`,
+  categoryId: 'bebidas',
+  name,
+  description: 'Refresco, 355 ml',
+  basePrice: 38,
+  optionGroups: [],
+}));
+
+// Confirmado: la bebida del combo es cualquier refresco o bebida fresh (no malteadas).
+const comboDrinkChoices: OptionChoice[] = [
+  ...SODAS.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: 0 })),
+  ...FRESH.map((n) => ({ id: `fresh-${slug(n)}`, name: `${n} 470 ml`, price: 0 })),
+];
+
+// ---------- Grupos de opciones reutilizables ----------
+
+// El aderezo extra (+$15) se ofrece en snacks y en alitas/boneless (confirmado por el dueño).
+const aderezoExtra: OptionGroup = {
+  id: 'aderezo',
+  name: 'Aderezo extra',
+  max: 5,
+  choices: ['Ranch', 'Queso azul', "Teddy's", 'BBQ', 'Cheddar'].map((n) => ({
+    id: slug(n),
+    name: n,
+    price: 15,
+  })),
+};
+
+const comboGroups: OptionGroup[] = [
+  {
+    id: 'combo',
+    name: '¿Lo hacemos combo?',
+    max: 1,
+    choices: [{ id: 'combo', name: 'Hazla combo: papas 200 g + bebida', price: 79 }],
+  },
+  {
+    id: 'bebida',
+    name: 'Bebida del combo',
+    required: true,
+    max: 1,
+    visibleWhen: { groupId: 'combo', choiceId: 'combo' },
+    choices: comboDrinkChoices,
+  },
+];
+
+const dobleCarne: OptionGroup = {
+  id: 'carne',
+  name: 'Carne',
+  max: 1,
+  choices: [{ id: 'doble', name: 'Doble carne (+100 g Angus)', price: 39 }],
+};
+
+// ---------- Hamburguesas ----------
+
+const burger = (name: string, price: number, description: string): Product => ({
+  id: slug(name),
+  categoryId: 'burgers',
+  name,
+  description,
+  basePrice: price,
+  optionGroups: [dobleCarne, ...comboGroups],
+});
+
+const burgers: Product[] = [
+  burger('Teddy Burger', 79, 'Mix de quesos gourmet y aderezo Teddy.'),
+  burger('Smash Teddy', 79, 'Quesos gourmet, mermelada de tocino y aderezo Teddy.'),
+  burger('Aloha Burger', 99, 'Piña asada, mix de quesos gourmet y aderezo Teddy.'),
+  burger('Porky Burger', 99, 'Tocino crujiente, mix de quesos gourmet y BBQ.'),
+  burger('Chicken Teddy', 99, 'Pollo crispy, mix de quesos gourmet y aderezo Teddy.'),
+  burger('Grill Burger', 119, '+100 g de arrachera, mix de quesos gourmet y aderezo Teddy.'),
+  burger('Cowboy Burger', 119, 'Mix de quesos gourmet, aros de cebolla, tocino crujiente y BBQ.'),
+];
+
+// ---------- Gourmet ----------
+
+const cut = (name: string, grams: number, price: number): Product => ({
+  id: slug(name),
+  categoryId: 'gourmet',
+  name: `${name} ${grams} g`,
+  description:
+    'Corte de carne, mix de quesos gourmet, mermelada de tocino y aderezo Teddy. Incluye 200 g de papas a la francesa.',
+  basePrice: price,
+  optionGroups: [],
+});
+
+const gourmet: Product[] = [
+  cut('Sirloin', 170, 209),
+  cut('Picaña', 170, 219),
+  cut('Rib Eye', 170, 249),
+  cut('Wagyu Cross', 227, 299),
+  {
+    id: 'golden-burger',
+    categoryId: 'gourmet',
+    name: 'Golden Burger',
+    description: '200 g de carne Angus, mix de quesos gourmet, cubierta de cheddar y trozos de tocino crujiente.',
+    basePrice: 199,
+    optionGroups: [],
+  },
+  {
+    id: 'marina-burger',
+    categoryId: 'gourmet',
+    name: 'Marina Burger',
+    description: '100 g de carne Angus, piña asada, camarones gratinados con mix de quesos gourmet y aderezo Teddy.',
+    basePrice: 179,
+    optionGroups: [],
+  },
+];
+
+// ---------- Alitas & Boneless ----------
+
+const SALSAS = [
+  'Mango Habanero',
+  'BBQ Chipotle',
+  'Diablo',
+  'Maracuyá Habanero',
+  'Naranja Chipotle',
+  "Chip's Jalapeño",
+  "Cheetos Flamin' Hot",
+  'Doritos Nacho',
+  'Takis Fuego',
+  'Cheetos Torciditos',
+  'Pica Fresa',
+  'Skwinkles',
+  'Tamarindo',
+  'Búfalo',
+  'Original Hot',
+  'Cajún',
+  'Piña Picante',
+  'BBQ',
+  'Honey Mustard',
+  'Mezcal',
+  'Queso Parmesano',
+  'Lemon Pepper',
+];
+
+const alitas: Product = {
+  id: 'alitas-boneless',
+  categoryId: 'alitas',
+  name: 'Alitas o Boneless',
+  description: 'Elige tamaño y tus salsas. Hazla combo con papas y bebida.',
+  basePrice: 0,
+  optionGroups: [
+    {
+      // Confirmado: alitas y boneless cuestan lo mismo.
+      id: 'tipo',
+      name: 'Tipo',
+      required: true,
+      max: 1,
+      choices: [
+        { id: 'alitas', name: 'Alitas', price: 0 },
+        { id: 'boneless', name: 'Boneless', price: 0 },
+      ],
+    },
+    {
+      id: 'tamano',
+      name: 'Tamaño',
+      required: true,
+      max: 1,
+      choices: [
+        { id: 'p6', name: '6 piezas · 1 salsa', price: 99 },
+        { id: 'p12', name: '12 piezas · 2 salsas', price: 179 },
+        { id: 'p24', name: '24 piezas · 3 salsas', price: 299 },
+        { id: 'p32', name: '32 piezas · 4 salsas', price: 389 },
+      ],
+    },
+    {
+      id: 'salsas',
+      name: 'Salsas',
+      required: true,
+      limitBy: { groupId: 'tamano', byChoice: { p6: 1, p12: 2, p24: 3, p32: 4 } },
+      choices: SALSAS.map((n) => ({ id: slug(n), name: n, price: 0 })),
+    },
+    ...comboGroups,
+    aderezoExtra,
+  ],
+};
+
+// ---------- Snacks ----------
+
+const sized = (id: string, name: string, description: string, sizes: [string, number][]): Product => ({
+  id,
+  categoryId: 'snacks',
+  name,
+  description,
+  basePrice: 0,
+  optionGroups: [
+    {
+      id: 'tamano',
+      name: 'Tamaño',
+      required: true,
+      max: 1,
+      choices: sizes.map(([label, price]) => ({ id: slug(label), name: label, price })),
+    },
+    aderezoExtra,
+  ],
+});
+
+const snacks: Product[] = [
+  {
+    id: 'snack-box',
+    categoryId: 'snacks',
+    name: 'Snack Box',
+    description: '½ orden de papas, gajo, nuggets, dedos de mozzarella y aros de cebolla.',
+    basePrice: 189,
+    optionGroups: [aderezoExtra],
+  },
+  sized('papas-francesa', 'Papas a la francesa', 'Papas fritas clásicas.', [
+    ['200 g', 55],
+    ['300 g', 65],
+  ]),
+  {
+    id: 'teddys-special-fries',
+    categoryId: 'snacks',
+    name: "Teddy's Special Fries",
+    description: '200 g de papas, queso cheddar, 50 g de carne y mermelada de tocino.',
+    basePrice: 119,
+    optionGroups: [aderezoExtra],
+  },
+  sized('papas-gajo', 'Papas gajo', 'Papas en gajo sazonadas.', [
+    ['200 g', 59],
+    ['300 g', 69],
+  ]),
+  sized('aros-cebolla', 'Aros de cebolla', 'Aros de cebolla empanizados.', [
+    ['8 piezas', 79],
+    ['12 piezas', 99],
+  ]),
+  sized('nuggets', 'Nuggets', 'Nuggets de pollo.', [
+    ['8 piezas', 79],
+    ['12 piezas', 99],
+  ]),
+  sized('dedos-mozzarella', 'Dedos de mozzarella', 'Dedos de queso mozzarella empanizados.', [
+    ['6 piezas', 79],
+    ['9 piezas', 99],
+  ]),
+];
+
+// ---------- Malteadas y postres ----------
+
+const shake = (name: string, price: number, description: string): Product => ({
+  id: `malteada-${slug(name)}`,
+  categoryId: 'malteadas',
+  name,
+  description,
+  basePrice: price,
+  optionGroups: [],
+});
+
+const malteadas: Product[] = [
+  shake('Kinder', 139, 'Malteada premium Kinder.'),
+  shake('Magnum', 129, 'Malteada premium Magnum.'),
+  shake('Oreo', 129, 'Malteada premium Oreo.'),
+  shake('Vainilla', 69, 'Malteada clásica.'),
+  shake('Cookies & Cream', 69, 'Malteada clásica.'),
+  shake('Fresa', 69, 'Malteada clásica.'),
+  shake('Chocolate', 69, 'Malteada clásica.'),
+];
+
+const postres: Product[] = [
+  { id: 'tiramisu', categoryId: 'postres', name: 'Tiramisú', basePrice: 69, optionGroups: [] },
+];
+
+export const PRODUCTS: Product[] = [
+  ...burgers,
+  ...gourmet,
+  alitas,
+  ...snacks,
+  ...malteadas,
+  ...freshProducts,
+  ...sodaProducts,
+  ...postres,
+];
+
+export const PRODUCTS_BY_ID: Record<string, Product> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+
+export const getProduct = (id: string): Product | undefined => PRODUCTS_BY_ID[id];
+
+export const productsByCategory = (categoryId: string): Product[] =>
+  PRODUCTS.filter((p) => p.categoryId === categoryId);

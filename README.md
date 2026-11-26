@@ -1,56 +1,35 @@
-# Welcome to your Expo app 👋
+# Teddy's Wings — app de pedidos
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+App móvil (iOS + Android) para pedir en Teddy's Wings: menú, pickup o delivery propio, puntos y cupones.
+Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — sucursal Calimaya.**
 
-## Get started
+## Estado actual (bloque 1)
+- Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
+- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos, notas.
+- Carrito con subtotal y puntos que ganarás.
+- Puntos (1 por cada $10 de comida) con catálogo de recompensas de ejemplo.
+- Cuenta, WhatsApp y llamada a la sucursal.
 
-1. Install dependencies
+## Siguiente
+Checkout (pickup / delivery con ubicación o dirección, cupón), pago con tarjeta dentro de la app,
+estado del pedido, panel de cupones, servidor (Supabase), conexión con Loyverse, app de repartidores.
 
-   ```bash
-   npm install
-   ```
+## Reglas del negocio (un solo lugar para cambiarlas)
+- `src/core/config.ts` — datos de la sucursal y zona de entrega (centro 19.1793996, -99.600025; 2 km gratis, fuera solo pickup).
+- `src/core/menu-data.ts` — menú y precios. Los supuestos por confirmar están marcados con `SUPUESTO`.
+- `src/core/rewards.ts` — puntos por compra y catálogo de recompensas.
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
+## Comandos
 ```bash
-npm run reset-project
+npm install
+npm test            # pruebas de la lógica (menú, carrito, entrega, puntos, validaciones)
+npm run typecheck
+npx expo start      # desarrollo
+npx expo export --platform web   # vista previa web en dist/
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Estructura
+- `src/core` lógica pura y con pruebas (sin pantallas).
+- `src/state` carrito, sesión y puntos (guardado local por ahora).
+- `src/ui` tema y componentes.
+- `src/app` pantallas (Expo Router).

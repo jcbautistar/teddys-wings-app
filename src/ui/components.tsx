@@ -1,0 +1,185 @@
+import type { ReactNode } from 'react';
+import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+
+import { colors, font, radius, space, TOUCH } from './theme';
+
+export function Logo({ size = 72 }: { size?: number }) {
+  return (
+    <Image
+      source={require('../../assets/images/logo.png')}
+      style={{ width: size, height: size, borderRadius: size / 2 }}
+      accessibilityLabel="Teddy's Wings"
+    />
+  );
+}
+
+type ButtonProps = {
+  label: string;
+  onPress?: () => void;
+  variant?: 'primary' | 'honey' | 'ghost';
+  disabled?: boolean;
+};
+
+export function Button({ label, onPress, variant = 'primary', disabled }: ButtonProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      onPress={disabled ? undefined : onPress}
+      style={({ pressed }) => [
+        styles.button,
+        variant === 'primary' && styles.buttonPrimary,
+        variant === 'honey' && styles.buttonHoney,
+        variant === 'ghost' && styles.buttonGhost,
+        disabled && styles.buttonDisabled,
+        pressed && !disabled && { opacity: 0.85 },
+      ]}
+    >
+      <Text
+        style={[
+          styles.buttonText,
+          variant === 'primary' && { color: colors.white },
+          variant === 'honey' && { color: colors.brown },
+          variant === 'ghost' && { color: colors.brown },
+          disabled && { color: colors.textSoft },
+        ]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+type FieldProps = TextInputProps & { label: string; error?: string; hint?: string };
+
+export function TextField({ label, error, hint, style, ...rest }: FieldProps) {
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        placeholderTextColor="#9A8F80"
+        {...rest}
+        style={[styles.input, error ? { borderColor: colors.danger } : null, style]}
+      />
+      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      style={[styles.chip, selected && styles.chipSelected]}
+    >
+      <Text style={[styles.chipText, selected && { color: colors.white }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Stepper({
+  value,
+  onChange,
+  min = 1,
+  max = 20,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+}) {
+  return (
+    <View style={styles.stepper}>
+      <Pressable
+        accessibilityLabel="Quitar uno"
+        onPress={() => onChange(value - 1)}
+        disabled={value <= min}
+        style={[styles.stepBtn, value <= min && { opacity: 0.35 }]}
+      >
+        <Text style={styles.stepText}>−</Text>
+      </Pressable>
+      <Text style={styles.stepValue}>{value}</Text>
+      <Pressable
+        accessibilityLabel="Agregar uno"
+        onPress={() => onChange(value + 1)}
+        disabled={value >= max}
+        style={[styles.stepBtn, value >= max && { opacity: 0.35 }]}
+      >
+        <Text style={styles.stepText}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export function Card({ children }: { children: ReactNode }) {
+  return <View style={styles.card}>{children}</View>;
+}
+
+export function Notice({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.notice}>
+      <Text style={styles.noticeText}>{children}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: TOUCH,
+    borderRadius: radius.md,
+    paddingHorizontal: space.xl,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonPrimary: { backgroundColor: colors.brown },
+  buttonHoney: { backgroundColor: colors.honey },
+  buttonGhost: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.brown },
+  buttonDisabled: { backgroundColor: colors.greige, borderColor: colors.greige },
+  buttonText: { fontSize: font.body, fontWeight: '700' },
+  label: { fontSize: font.small, fontWeight: '700', color: colors.brown, marginBottom: space.xs },
+  input: {
+    minHeight: TOUCH,
+    borderWidth: 1.5,
+    borderColor: colors.greige,
+    borderRadius: radius.md,
+    backgroundColor: colors.white,
+    paddingHorizontal: space.lg,
+    fontSize: font.body,
+    color: colors.text,
+  },
+  error: { color: colors.danger, fontSize: font.small, marginTop: space.xs },
+  hint: { color: colors.textSoft, fontSize: font.small, marginTop: space.xs },
+  chip: {
+    minHeight: 44,
+    paddingHorizontal: space.lg,
+    borderRadius: radius.pill,
+    backgroundColor: colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: space.sm,
+  },
+  chipSelected: { backgroundColor: colors.brown },
+  chipText: { fontSize: font.body - 1, fontWeight: '700', color: colors.brown },
+  stepper: { flexDirection: 'row', alignItems: 'center' },
+  stepBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.cream,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { fontSize: 24, fontWeight: '700', color: colors.brown, lineHeight: 28 },
+  stepValue: { minWidth: 40, textAlign: 'center', fontSize: font.h3, fontWeight: '700', color: colors.text },
+  card: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    borderWidth: 1,
+    borderColor: colors.cream,
+  },
+  notice: { backgroundColor: colors.cream, borderRadius: radius.md, padding: space.md },
+  noticeText: { color: colors.brown, fontSize: font.small, lineHeight: 20 },
+});

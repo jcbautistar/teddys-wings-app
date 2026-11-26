@@ -1,0 +1,110 @@
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem } from '@/core/rewards';
+import { useRewards } from '@/state/rewards';
+import { Button, Card, Notice } from '@/ui/components';
+import { colors, font, radius, space } from '@/ui/theme';
+
+const REASONS: Record<string, string> = {
+  purchase: 'Compra',
+  redeem: 'Canje',
+  welcome: 'Bienvenida',
+  adjust: 'Ajuste',
+};
+
+export default function RewardsScreen() {
+  const insets = useSafeAreaInsets();
+  const { balance, ledger, addTestPoints } = useRewards();
+
+  return (
+    <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: space.xxl }}>
+      <Text style={styles.title}>Mis puntos</Text>
+
+      <View style={styles.balanceCard}>
+        <Text style={styles.balance}>{balance}</Text>
+        <Text style={styles.balanceLabel}>puntos disponibles</Text>
+        <Text style={styles.rule}>Ganas 1 punto por cada ${REWARDS_CONFIG.pesosPerPoint} de comida.</Text>
+      </View>
+
+      <Text style={styles.section}>Lo que puedes canjear</Text>
+      {REWARD_CATALOG.map((reward) => {
+        const ok = canRedeem(balance, reward);
+        const pct = Math.min(1, balance / reward.points);
+        return (
+          <View key={reward.id} style={{ marginBottom: space.md }}>
+            <Card>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={styles.rewardName}>{reward.name}</Text>
+                <Text style={styles.rewardPts}>{reward.points} pts</Text>
+              </View>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: colors.success }]} />
+              </View>
+              <Text style={[styles.rewardSub, ok && { color: colors.success, fontWeight: '700' }]}>
+                {ok ? '¡Ya te alcanza!' : `Te faltan ${reward.points - balance} puntos`}
+              </Text>
+            </Card>
+          </View>
+        );
+      })}
+
+      <Notice>Podrás canjear tus puntos al hacer tu pedido. Esa parte se activa junto con el pago.</Notice>
+
+      <Text style={[styles.section, { marginTop: space.xl }]}>Movimientos</Text>
+      {ledger.length === 0 ? (
+        <Text style={styles.empty}>Aún no tienes movimientos. Tu primer pedido te dará puntos.</Text>
+      ) : (
+        ledger.slice(0, 30).map((e) => (
+          <View key={e.id} style={styles.entry}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.entryTitle}>{e.note ?? REASONS[e.reason]}</Text>
+              <Text style={styles.entryDate}>{new Date(e.at).toLocaleDateString('es-MX')}</Text>
+            </View>
+            <Text style={[styles.entryDelta, { color: e.delta >= 0 ? colors.success : colors.danger }]}>
+              {e.delta >= 0 ? '+' : ''}
+              {e.delta}
+            </Text>
+          </View>
+        ))
+      )}
+
+      {__DEV__ ? (
+        <View style={{ marginTop: space.xl }}>
+          <Button label="+100 puntos de prueba (solo desarrollo)" variant="ghost" onPress={() => addTestPoints(100)} />
+        </View>
+      ) : null}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { fontSize: font.h1, fontWeight: '800', color: colors.brown, marginBottom: space.lg },
+  balanceCard: {
+    backgroundColor: colors.brown,
+    borderRadius: radius.lg,
+    padding: space.xl,
+    alignItems: 'center',
+    marginBottom: space.xl,
+  },
+  balance: { fontSize: 56, fontWeight: '800', color: colors.honey, lineHeight: 64 },
+  balanceLabel: { fontSize: font.body, color: colors.cream, fontWeight: '600' },
+  rule: { fontSize: font.small, color: colors.cream, marginTop: space.md, textAlign: 'center' },
+  section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginBottom: space.md },
+  rewardName: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
+  rewardPts: { fontSize: font.body, fontWeight: '800', color: colors.brownMid },
+  track: { height: 10, backgroundColor: colors.cream, borderRadius: 5, marginTop: space.md, overflow: 'hidden' },
+  fill: { height: 10, backgroundColor: colors.tan, borderRadius: 5 },
+  rewardSub: { fontSize: font.small, color: colors.textSoft, marginTop: space.sm },
+  empty: { fontSize: font.body - 1, color: colors.textSoft },
+  entry: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: space.md,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.cream,
+  },
+  entryTitle: { fontSize: font.body, fontWeight: '600', color: colors.text },
+  entryDate: { fontSize: font.small, color: colors.textSoft },
+  entryDelta: { fontSize: font.h3, fontWeight: '800' },
+});

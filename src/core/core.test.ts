@@ -1,0 +1,211 @@
+import { describe, expect, it } from 'vitest';
+
+import { addLine, cartCount, cartSubtotal, lineKey, setQuantity } from './cart';
+import { checkDelivery, distanceKm } from './delivery';
+import { PRODUCTS, PRODUCTS_BY_ID, getProduct } from './menu-data';
+import { formatMXN } from './money';
+import { describeSelection, normalizeSelection, startingPrice, unitPrice, validateSelection } from './options';
+import { REWARD_CATALOG, canRedeem, pointsBalance, pointsForSubtotal, redeem } from './rewards';
+import type { CartLine, LedgerEntry } from './types';
+import { isMxPhone, normalizePhone, parseIdentifier, validateRegistration } from './validation';
+
+const teddy = PRODUCTS_BY_ID['teddy-burger'];
+const alitas = PRODUCTS_BY_ID['alitas-boneless'];
+
+describe('menú', () => {
+  it('tiene ids únicos y precios enteros positivos', () => {
+    const ids = PRODUCTS.map((p) => p.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const p of PRODUCTS) {
+      expect(Number.isInteger(p.basePrice)).toBe(true);
+      for (const g of p.optionGroups) {
+        const choiceIds = g.choices.map((c) => c.id);
+        expect(new Set(choiceIds).size).toBe(choiceIds.length);
+        for (const c of g.choices) expect(Number.isInteger(c.price)).toBe(true);
+      }
+    }
+  });
+
+  it('las bebidas del combo existen como productos', () => {
+    const drinks = teddy.optionGroups.find((g) => g.id === 'bebida')!.choices;
+    expect(drinks.length).toBe(12);
+    for (const d of drinks) expect(getProduct(d.id)).toBeDefined();
+  });
+
+  it('precios de referencia del menú', () => {
+    expect(startingPrice(teddy)).toBe(79);
+    expect(startingPrice(alitas)).toBe(99);
+    expect(startingPrice(PRODUCTS_BY_ID['papas-francesa'])).toBe(55);
+    expect(startingPrice(PRODUCTS_BY_ID['wagyu-cross'])).toBe(299);
+  });
+});
+
+describe('opciones y precio', () => {
+  it('hamburguesa con doble carne y combo', () => {
+    const sel = { carne: ['doble'], combo: ['combo'], bebida: ['soda-sprite'] };
+    expect(validateSelection(teddy, sel)).toEqual([]);
+    expect(unitPrice(teddy, sel)).toBe(79 + 39 + 79);
+  });
+
+  it('el aderezo extra solo se ofrece en snacks y alitas, no en hamburguesas ni gourmet', () => {
+    const offers = (id: string) => PRODUCTS_BY_ID[id].optionGroups.some((g) => g.id === 'aderezo');
+    expect(offers('teddy-burger')).toBe(false);
+    expect(offers('golden-burger')).toBe(false);
+    expect(offers('sirloin')).toBe(false);
+    expect(offers('alitas-boneless')).toBe(true);
+    expect(offers('snack-box')).toBe(true);
+    expect(offers('papas-francesa')).toBe(true);
+  });
+
+  it('la bebida del combo nunca es una malteada', () => {
+    const drinks = teddy.optionGroups.find((g) => g.id === 'bebida')!.choices;
+    expect(drinks.every((d) => d.id.startsWith('soda-') || d.id.startsWith('fresh-'))).toBe(true);
+  });
+
+  it('el combo exige elegir bebida; sin combo la bebida no cuenta', () => {
+    expect(validateSelection(teddy, { combo: ['combo'] })).toEqual(['En "Bebida del combo" elige 1.']);
+    expect(unitPrice(teddy, { bebida: ['soda-sprite'] })).toBe(79);
+    expect(normalizeSelection(teddy, { bebida: ['soda-sprite'] })).toEqual({});
+  });
+
+  it('alitas: el número de salsas depende del tamaño', () => {
+    const base = { tipo: ['alitas'], tamano: ['p12'] };
+    expect(validateSelection(alitas, base)).toEqual(['En "Salsas" elige 2.']);
+    expect(validateSelection(alitas, { ...base, salsas: ['diablo'] })).toEqual(['En "Salsas" elige 2.']);
+    expect(validateSelection(alitas, { ...base, salsas: ['diablo', 'bbq'] })).toEqual([]);
+    expect(unitPrice(alitas, { ...base, salsas: ['diablo', 'bbq'] })).toBe(179);
+  });
+
+  it('alitas: sin tamaño pide primero el tamaño', () => {
+    const errors = validateSelection(alitas, { tipo: ['boneless'] });
+    expect(errors).toContain('En "Tamaño" elige 1.');
+    expect(errors).toContain('Primero elige "Tamaño".');
+  });
+
+  it('alitas: al cambiar a un tamaño menor se recortan las salsas sobrantes', () => {
+    const sel = { tipo: ['alitas'], tamano: ['p6'], salsas: ['diablo', 'bbq', 'cajun'] };
+    expect(normalizeSelection(alitas, sel).salsas).toEqual(['diablo']);
+  });
+
+  it('alitas combo 24 piezas con dos aderezos', () => {
+    const sel = {
+      tipo: ['boneless'],
+      tamano: ['p24'],
+      salsas: ['diablo', 'bbq', 'cajun'],
+      combo: ['combo'],
+      bebida: ['fresh-lichi'],
+      aderezo: ['ranch', 'cheddar'],
+    };
+    expect(validateSelection(alitas, sel)).toEqual([]);
+    expect(unitPrice(alitas, sel)).toBe(299 + 79 + 30);
+    expect(describeSelection(alitas, sel)).toContain('Tamaño: 24 piezas · 3 salsas');
+    expect(describeSelection(alitas, sel)).toContain('Hazla combo: papas 200 g + bebida');
+    expect(describeSelection(alitas, sel)).toContain('Aderezo extra: Ranch, Cheddar');
+  });
+
+  it('ignora opciones inexistentes', () => {
+    const snack = PRODUCTS_BY_ID['snack-box'];
+    expect(normalizeSelection(snack, { aderezo: ['no-existe', 'ranch'] })).toEqual({ aderezo: ['ranch'] });
+    // aderezo no existe en hamburguesas: se descarta
+    expect(normalizeSelection(teddy, { aderezo: ['ranch'] })).toEqual({});
+  });
+});
+
+describe('carrito', () => {
+  it('junta líneas idénticas y separa las distintas', () => {
+    let lines: CartLine[] = [];
+    lines = addLine(lines, teddy, {}, 1);
+    lines = addLine(lines, teddy, {}, 2);
+    expect(lines).toHaveLength(1);
+    expect(lines[0].quantity).toBe(3);
+    lines = addLine(lines, teddy, { carne: ['doble'] }, 1);
+    lines = addLine(lines, teddy, {}, 1, 'sin cebolla');
+    expect(lines).toHaveLength(3);
+    expect(cartCount(lines)).toBe(5);
+  });
+
+  it('calcula el subtotal y quita al llegar a 0', () => {
+    let lines: CartLine[] = [];
+    lines = addLine(lines, teddy, {}, 2); // 158
+    lines = addLine(lines, PRODUCTS_BY_ID['tiramisu'], {}, 1); // 69
+    expect(cartSubtotal(lines, getProduct)).toBe(227);
+    lines = setQuantity(lines, lines[0].id, 0);
+    expect(lines).toHaveLength(1);
+  });
+
+  it('lineKey no depende del orden de las opciones', () => {
+    expect(lineKey('x', { b: ['2', '1'], a: ['9'] })).toBe(lineKey('x', { a: ['9'], b: ['1', '2'] }));
+  });
+});
+
+describe('zona de entrega', () => {
+  const center = { lat: 19.1793996, lng: -99.600025 };
+  it('el centro está a 0 km', () => {
+    expect(distanceKm(center, center)).toBe(0);
+  });
+  it('~1 km al norte: delivery gratis', () => {
+    const r = checkDelivery({ lat: center.lat + 0.009, lng: center.lng }, center, 2);
+    expect(r.mode).toBe('free_delivery');
+    expect(r.distanceKm).toBeGreaterThan(0.95);
+    expect(r.distanceKm).toBeLessThan(1.05);
+  });
+  it('~3.3 km al norte: solo pickup', () => {
+    expect(checkDelivery({ lat: center.lat + 0.03, lng: center.lng }, center, 2).mode).toBe('pickup_only');
+  });
+  it('justo en el borde (2 km) cuenta como dentro', () => {
+    const edge = { lat: center.lat + 2 / 111.19493, lng: center.lng };
+    expect(checkDelivery(edge, center, 2.01).mode).toBe('free_delivery');
+  });
+});
+
+describe('puntos', () => {
+  it('1 punto por cada $10, redondeando hacia abajo', () => {
+    expect(pointsForSubtotal(79)).toBe(7);
+    expect(pointsForSubtotal(100)).toBe(10);
+    expect(pointsForSubtotal(9)).toBe(0);
+    expect(pointsForSubtotal(0)).toBe(0);
+  });
+
+  it('canje: descuenta puntos y bloquea si no alcanza', () => {
+    const earned: LedgerEntry = { id: '1', at: '2026-11-26T00:00:00Z', delta: 100, reason: 'purchase' };
+    const reward = REWARD_CATALOG.find((r) => r.id === 'refresco')!; // 60
+    expect(canRedeem(100, reward)).toBe(true);
+    const after = redeem([earned], reward, new Date('2026-11-27T00:00:00Z'));
+    expect(pointsBalance(after)).toBe(40);
+    expect(() => redeem(after, reward)).toThrow('Puntos insuficientes');
+  });
+});
+
+describe('formato', () => {
+  it('formatMXN', () => {
+    expect(formatMXN(79)).toBe('$79');
+    expect(formatMXN(1234)).toBe('$1,234');
+    expect(formatMXN(0)).toBe('$0');
+  });
+});
+
+describe('validación de cuenta', () => {
+  it('normaliza celulares mexicanos', () => {
+    expect(normalizePhone('+52 722 123 4567')).toBe('7221234567');
+    expect(normalizePhone('(722) 123-4567')).toBe('7221234567');
+    expect(normalizePhone('5217221234567')).toBe('7221234567');
+    expect(isMxPhone('722123456')).toBe(false);
+  });
+
+  it('el registro pide nombre, contraseña y correo o celular', () => {
+    const ok = { name: 'Ana', email: '', phone: '7221234567', password: 'abc123' };
+    expect(validateRegistration(ok)).toEqual({});
+    expect(validateRegistration({ ...ok, phone: '', email: 'ana@correo.com' })).toEqual({});
+    expect(validateRegistration({ ...ok, phone: '' }).contact).toBeDefined();
+    expect(validateRegistration({ ...ok, email: 'ana@' }).email).toBeDefined();
+    expect(validateRegistration({ ...ok, password: '123' }).password).toBeDefined();
+    expect(validateRegistration({ ...ok, name: ' ' }).name).toBeDefined();
+  });
+
+  it('el inicio de sesión distingue correo y celular', () => {
+    expect(parseIdentifier(' Ana@Correo.com ')).toEqual({ kind: 'email', value: 'ana@correo.com' });
+    expect(parseIdentifier('722 123 4567')).toEqual({ kind: 'phone', value: '7221234567' });
+    expect(parseIdentifier('hola')).toBeNull();
+    expect(parseIdentifier('')).toBeNull();
+  });
+});
