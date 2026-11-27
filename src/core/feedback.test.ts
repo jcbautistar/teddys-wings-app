@@ -31,6 +31,20 @@ describe('menú: comentarios del dueño', () => {
     }
   });
 
+  it('los cortes premium no llevan combo, pero aceptan bebida y/o malteada opcionales al precio del menú', () => {
+    for (const id of ['sirloin', 'picana', 'rib-eye', 'wagyu-cross']) {
+      const p = Object.values(PRODUCTS_BY_ID).find((x) => x.id.startsWith(id))!;
+      expect(p, id).toBeDefined();
+      expect(p.optionGroups.some((g) => g.id === 'combo')).toBe(false);
+      expect(validateSelection(p, {})).toEqual([]);
+      expect(unitPrice(p, { 'bebida-extra': ['soda-sprite'] })).toBe(p.basePrice + PRODUCTS_BY_ID['soda-sprite'].basePrice);
+      expect(unitPrice(p, { 'malteada-extra': ['malteada-kinder'] })).toBe(p.basePrice + PRODUCTS_BY_ID['malteada-kinder'].basePrice);
+      expect(unitPrice(p, { 'bebida-extra': ['fresh-lichi'], 'malteada-extra': ['malteada-oreo'] })).toBe(
+        p.basePrice + PRODUCTS_BY_ID['fresh-lichi'].basePrice + PRODUCTS_BY_ID['malteada-oreo'].basePrice,
+      );
+    }
+  });
+
   it('las burgers con verdura dicen "lechuga y tomate" y ninguna sugiere cebolla', () => {
     for (const id of ['teddy-burger', 'aloha-burger', 'grill-burger', 'cowboy-burger', 'marina-burger', 'porky-burger', 'chicken-teddy']) {
       expect(PRODUCTS_BY_ID[id].description).toContain('lechuga y tomate');
@@ -51,6 +65,11 @@ describe('reseña de Google por sucursal', () => {
     const url = reviewLink({ ...BRANCH, googlePlaceId: undefined, googleReviewUrl: undefined });
     expect(url.startsWith('https://www.google.com/maps/search/?api=1&query=')).toBe(true);
     expect(decodeURIComponent(url)).toContain('Calimaya');
+  });
+
+  it('Calimaya ya tiene su Place ID y abre directo la ventana de reseña', () => {
+    expect(BRANCH.googlePlaceId).toBeTruthy();
+    expect(reviewLink(BRANCH)).toBe(`https://search.google.com/local/writereview?placeid=${BRANCH.googlePlaceId}`);
   });
 
   it('con Place ID abre directo la ventana para escribir la reseña', () => {

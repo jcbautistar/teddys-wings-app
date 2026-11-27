@@ -30,8 +30,8 @@ export const BRANCHES: Branch[] = [
     address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
     phone: '5659281030',
     hours: 'Martes a domingo, de 3:00 pm a 10:30 pm',
-    // PENDIENTE: pegar aquí el Place ID o el enlace de reseñas de Google de Calimaya.
-    googlePlaceId: undefined,
+    // Place ID de la ficha de Google de Teddy's Wings Calimaya (mismo domicilio y teléfono).
+    googlePlaceId: 'ChIJuSTMSACNzYURvx-N2kXH5kI',
     googleReviewUrl: undefined,
   },
   // Sucursal 2 (San Francisco del Rincón): se agrega cuando Calimaya esté al 100 %.

@@ -37,12 +37,15 @@ export const FRESH_NAMES = [
 ];
 export const SODA_NAMES = ['Coca-Cola', 'Coca-Cola Zero', 'Manzanita Mundet', 'Sprite'];
 
+const FRESH_PRICE = 45;
+const SODA_PRICE = 38;
+
 const freshProducts: Product[] = FRESH_NAMES.map((name) => ({
   id: `fresh-${slug(name)}`,
   categoryId: 'bebidas',
   name,
   description: 'Bebida fresh, 470 ml',
-  basePrice: 45,
+  basePrice: FRESH_PRICE,
   optionGroups: [],
 }));
 
@@ -51,7 +54,7 @@ const sodaProducts: Product[] = SODA_NAMES.map((name) => ({
   categoryId: 'bebidas',
   name,
   description: 'Refresco, 355 ml',
-  basePrice: 38,
+  basePrice: SODA_PRICE,
   optionGroups: [],
 }));
 
@@ -128,6 +131,38 @@ const burgers: Product[] = [
 
 // ---------- Gourmet ----------
 
+// Malteadas: [nombre, precio, descripción]. Se usan en el menú y como extra de los cortes premium.
+const SHAKE_DATA: [string, number, string][] = [
+  ['Kinder', 139, 'Malteada premium Kinder.'],
+  ['Magnum', 129, 'Malteada premium Magnum.'],
+  ['Oreo', 129, 'Malteada premium Oreo.'],
+  ['Vainilla', 69, 'Malteada clásica.'],
+  ['Cookies & Cream', 69, 'Malteada clásica.'],
+  ['Fresa', 69, 'Malteada clásica.'],
+  ['Chocolate', 69, 'Malteada clásica.'],
+];
+
+// Los cortes premium ya incluyen papas (no llevan combo), pero se les puede agregar bebida o malteada
+// al precio normal del menú. SUPUESTO: mismo precio que en la carta; confirmar con el dueño.
+const corteExtras: OptionGroup[] = [
+  {
+    id: 'bebida-extra',
+    name: '¿Agregas una bebida?',
+    max: 1,
+    choices: [
+      ...SODA_NAMES.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: SODA_PRICE })),
+      ...FRESH_NAMES.map((n) => ({ id: `fresh-${slug(n)}`, name: `${n} 470 ml`, price: FRESH_PRICE })),
+    ],
+  },
+  {
+    id: 'malteada-extra',
+    name: '¿Agregas una malteada?',
+    max: 1,
+    choices: SHAKE_DATA.map(([n, price]) => ({ id: `malteada-${slug(n)}`, name: n, price })),
+  },
+];
+
+
 const cut = (name: string, grams: number, price: number): Product => ({
   id: slug(name),
   categoryId: 'gourmet',
@@ -135,7 +170,7 @@ const cut = (name: string, grams: number, price: number): Product => ({
   description:
     'Corte de carne, mix de quesos gourmet, mermelada de tocino y aderezo Teddy. Incluye 200 g de papas a la francesa.',
   basePrice: price,
-  optionGroups: [],
+  optionGroups: corteExtras,
 });
 
 const gourmet: Product[] = [
@@ -302,15 +337,7 @@ const shake = (name: string, price: number, description: string): Product => ({
   optionGroups: [],
 });
 
-const malteadas: Product[] = [
-  shake('Kinder', 139, 'Malteada premium Kinder.'),
-  shake('Magnum', 129, 'Malteada premium Magnum.'),
-  shake('Oreo', 129, 'Malteada premium Oreo.'),
-  shake('Vainilla', 69, 'Malteada clásica.'),
-  shake('Cookies & Cream', 69, 'Malteada clásica.'),
-  shake('Fresa', 69, 'Malteada clásica.'),
-  shake('Chocolate', 69, 'Malteada clásica.'),
-];
+const malteadas: Product[] = SHAKE_DATA.map(([name, price, description]) => shake(name, price, description));
 
 const postres: Product[] = [
   { id: 'tiramisu', categoryId: 'postres', name: 'Tiramisú', basePrice: 69, optionGroups: [] },

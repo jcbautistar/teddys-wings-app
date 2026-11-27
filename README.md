@@ -22,8 +22,8 @@ Pagos simulados, cupones de ejemplo (PRUEBA10, TEDDY20) y se puede pedir fuera d
 
 ## Reseñas en Google
 Cada pedido guarda su sucursal y el botón abre el enlace de **esa** sucursal (`reviewLink` en `src/core/config.ts`).
-Para que abra directo la ventana de reseña, pegar en `BRANCHES` el `googlePlaceId` (o `googleReviewUrl`) de la sucursal;
-mientras no esté, abre la ficha del negocio en Google Maps. No se filtra por calificación (Google no lo permite).
+Calimaya ya tiene su `googlePlaceId` en `BRANCHES` y abre directo la ventana de reseña. Para la sucursal 2, agregar su
+`googlePlaceId` (o `googleReviewUrl`); mientras no esté, abre la ficha del negocio en Google Maps. No se filtra por calificación (Google no lo permite).
 
 ## Siguiente
 Servidor (Supabase: cuentas con código de verificación por correo/SMS, pedidos, cupones del dueño, puntos, fotos del pase
