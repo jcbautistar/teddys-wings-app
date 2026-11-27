@@ -1,6 +1,7 @@
+import type { AccessInfo } from './access';
 import { describeSelection, unitPrice } from './options';
 import { pointsForSubtotal } from './rewards';
-import type { CartLine, LatLng, Product } from './types';
+import type { CartLine, LatLng, Product, Reward } from './types';
 
 export type OrderMode = 'pickup' | 'delivery';
 export type OrderStatus = 'received' | 'preparing' | 'ready' | 'on_the_way' | 'delivered' | 'cancelled';
@@ -11,12 +12,16 @@ export type OrderLine = {
   note?: string;
   quantity: number;
   unitPrice: number;
+  /** Línea gratis por canje de puntos. */
+  isReward?: boolean;
 };
 
 export type Order = {
   id: string;
   /** Número corto que ve el cliente, ej. "TW-101". */
   number: string;
+  /** Sucursal que prepara el pedido (define el enlace de reseña de Google). */
+  branchId: string;
   createdAt: string;
   mode: OrderMode;
   status: OrderStatus;
@@ -28,7 +33,21 @@ export type Order = {
   total: number;
   pointsEarned: number;
   contact: { name: string; phone: string };
-  delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number };
+  delivery?: {
+    street: string;
+    colonia: string;
+    references?: string;
+    point: LatLng;
+    distanceKm: number;
+    /** Fraccionamiento o privada con caseta, si aplica. */
+    access?: AccessInfo;
+  };
+  /** Recompensa canjeada con puntos en este pedido. */
+  reward?: { id: string; name: string; points: number };
+  /** Código de 4 dígitos que el cliente le dice al repartidor (o muestra en sucursal). */
+  handoffCode: string;
+  /** El cliente ya tocó "Calificar en Google" (solo para no insistirle). */
+  reviewed?: boolean;
   /** Referencia del pago (simulada en modo de prueba). */
   paymentRef?: string;
 };
@@ -54,6 +73,49 @@ export function statusLabel(status: OrderStatus, mode: OrderMode): string {
     case 'cancelled':
       return 'Cancelado';
   }
+}
+
+/** Emoji animado de cada paso del pedido. */
+export function statusEmoji(status: OrderStatus, mode: OrderMode): string {
+  switch (status) {
+    case 'received':
+      return '☑️';
+    case 'preparing':
+      return '🧑‍🍳🍔';
+    case 'ready':
+      return mode === 'pickup' ? '🛍️🔥' : '🏍️🔥';
+    case 'on_the_way':
+      return '🏍️🔥';
+    case 'delivered':
+      return '✅';
+    case 'cancelled':
+      return '✖️';
+  }
+}
+
+/** Tipo de movimiento del emoji en cada paso (lo dibuja la pantalla). */
+export type EmojiMotion = 'pop' | 'wiggle' | 'ride' | 'bounce' | 'cheer' | 'none';
+
+export function statusMotion(status: OrderStatus, mode: OrderMode): EmojiMotion {
+  switch (status) {
+    case 'received':
+      return 'pop';
+    case 'preparing':
+      return 'wiggle';
+    case 'ready':
+      return mode === 'pickup' ? 'bounce' : 'ride';
+    case 'on_the_way':
+      return 'ride';
+    case 'delivered':
+      return 'cheer';
+    case 'cancelled':
+      return 'none';
+  }
+}
+
+/** Código de 4 dígitos (0000–9999). `random` se puede inyectar para pruebas. */
+export function makeHandoffCode(random: () => number = Math.random): string {
+  return String(Math.floor(random() * 10000)).padStart(4, '0');
 }
 
 export function nextStatus(mode: OrderMode, status: OrderStatus): OrderStatus | null {
@@ -84,6 +146,17 @@ export function toOrderLines(lines: CartLine[], getProduct: (id: string) => Prod
     });
   }
   return out;
+}
+
+/** Línea de $0 que representa una recompensa canjeada. */
+export function rewardLine(reward: Reward, choice?: string): OrderLine {
+  return {
+    name: reward.name,
+    details: [choice, 'Canje de puntos'].filter((d): d is string => !!d),
+    quantity: 1,
+    unitPrice: 0,
+    isReward: true,
+  };
 }
 
 export function computeTotals(subtotal: number, discount: number, deliveryFee: number) {

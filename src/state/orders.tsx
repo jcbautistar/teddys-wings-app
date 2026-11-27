@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 
-import { nextOrderNumber, nextStatus, type Order } from '@/core/orders';
+import type { AccessInfo } from '@/core/access';
+import { BRANCH } from '@/core/config';
+import { makeHandoffCode, nextOrderNumber, nextStatus, type Order } from '@/core/orders';
 
 import { useSession } from './session';
 import { usePersistedState } from './storage';
 
-export type NewOrder = Omit<Order, 'id' | 'number' | 'createdAt' | 'status'>;
+export type NewOrder = Omit<Order, 'id' | 'number' | 'createdAt' | 'status' | 'branchId' | 'handoffCode'>;
 
 type OrdersContext = {
   /** Más recientes primero. */
@@ -13,6 +15,10 @@ type OrdersContext = {
   place: (input: NewOrder) => Order;
   /** Solo pruebas: avanza el pedido al siguiente estado, como si la cocina lo hiciera. */
   advance: (orderId: string) => void;
+  /** Agrega o cambia los datos de acceso al fraccionamiento (ej. el QR cuando el repartidor ya va en camino). */
+  setAccess: (orderId: string, access: AccessInfo | undefined) => void;
+  /** Marca que el cliente ya fue a calificar en Google. */
+  markReviewed: (orderId: string) => void;
 };
 
 const Ctx = createContext<OrdersContext | null>(null);
@@ -31,6 +37,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         ...input,
         id: `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         number: nextOrderNumber(orders),
+        branchId: BRANCH.id,
+        handoffCode: makeHandoffCode(),
         createdAt: new Date().toISOString(),
         status: 'received',
       };
@@ -52,7 +60,23 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [setOrders],
   );
 
-  const value = useMemo(() => ({ orders, place, advance }), [orders, place, advance]);
+  const setAccess = useCallback(
+    (orderId: string, access: AccessInfo | undefined) =>
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId && o.delivery ? { ...o, delivery: { ...o.delivery, access } } : o)),
+      ),
+    [setOrders],
+  );
+
+  const markReviewed = useCallback(
+    (orderId: string) => setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, reviewed: true } : o))),
+    [setOrders],
+  );
+
+  const value = useMemo(
+    () => ({ orders, place, advance, setAccess, markReviewed }),
+    [orders, place, advance, setAccess, markReviewed],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

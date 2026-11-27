@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BRANCH, TEST_MODE } from '@/core/config';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
-import { computeTotals, toOrderLines } from '@/core/orders';
+import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
@@ -24,7 +24,7 @@ export default function PaymentScreen() {
   const { lines, subtotal, clear } = useCart();
   const { draft, setDraft } = useCheckout();
   const { place } = useOrders();
-  const { earnFromOrder } = useRewards();
+  const { earnFromOrder, activeReward, redeemActive } = useRewards();
   const [declined, setDeclined] = useState(false);
   const busy = useRef(false);
 
@@ -43,9 +43,14 @@ export default function PaymentScreen() {
   const approve = () => {
     if (busy.current) return; // evita crear el pedido dos veces con doble toque
     busy.current = true;
+    const reward = activeReward; // se fija aquí: el canje se descuenta solo con el pago aprobado
     const order = place({
       mode: draft.mode,
-      lines: toOrderLines(lines, getProduct),
+      lines: [
+        ...toOrderLines(lines, getProduct),
+        ...(reward ? [rewardLine(reward.reward, reward.choice)] : []),
+      ],
+      reward: reward ? { id: reward.reward.id, name: reward.reward.name, points: reward.reward.points } : undefined,
       subtotal,
       discount: draft.discount,
       couponCode: draft.couponCode,
@@ -56,6 +61,7 @@ export default function PaymentScreen() {
       delivery: draft.delivery,
       paymentRef: `SIM-${Date.now().toString(36).toUpperCase()}`,
     });
+    redeemActive(order.id);
     earnFromOrder(subtotal - draft.discount, order.id);
     clear();
     setDraft(null);
@@ -74,6 +80,12 @@ export default function PaymentScreen() {
               ? `${draft.delivery.street}, ${draft.delivery.colonia}`
               : BRANCH.address}
           </Text>
+          {activeReward ? (
+            <Text style={[styles.small, { marginTop: space.sm }]}>
+              🎁 {activeReward.reward.name}
+              {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{activeReward.reward.points} puntos
+            </Text>
+          ) : null}
           {pointsEarned > 0 ? <Text style={[styles.small, { marginTop: space.sm }]}>⭐ Ganarás {pointsEarned} puntos</Text> : null}
         </Card>
 

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { getProduct } from '@/core/menu-data';
+import { getProduct, noteHintFor } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { limitsFor, normalizeSelection, unitPrice, validateSelection, visibleGroups } from '@/core/options';
 import type { OptionGroup, Selection } from '@/core/types';
@@ -115,7 +115,7 @@ export default function ProductScreen() {
           <TextInput
             value={note}
             onChangeText={setNote}
-            placeholder="Ej.: sin cebolla, salsa aparte…"
+            placeholder={noteHintFor(product)}
             placeholderTextColor="#9A8F80"
             multiline
             maxLength={140}

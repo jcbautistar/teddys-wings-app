@@ -71,4 +71,7 @@ export type Reward = {
   points: number;
   /** Valor de referencia en pesos (solo informativo). */
   value: number;
+  /** Si la recompensa se elige entre varias opciones (sabor, aderezo…). */
+  choiceLabel?: string;
+  choices?: string[];
 };

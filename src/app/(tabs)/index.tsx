@@ -9,6 +9,7 @@ import { formatMXN } from '@/core/money';
 import { startingPrice } from '@/core/options';
 import type { Product } from '@/core/types';
 import { useCart } from '@/state/cart';
+import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Chip, Logo } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -18,6 +19,7 @@ export default function MenuScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useSession();
   const { count, subtotal, add } = useCart();
+  const { activeReward } = useRewards();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
 
   const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
@@ -36,6 +38,15 @@ export default function MenuScreen() {
           </Text>
         </View>
       </View>
+
+      {activeReward ? (
+        <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
+          <Text style={styles.rewardBannerText}>
+            🎁 Tu {activeReward.reward.name}
+            {activeReward.choice ? ` (${activeReward.choice})` : ''} va gratis en tu siguiente pedido
+          </Text>
+        </Pressable>
+      ) : null}
 
       <View>
         <ScrollView
@@ -112,6 +123,15 @@ export default function MenuScreen() {
 }
 
 const styles = StyleSheet.create({
+  rewardBanner: {
+    backgroundColor: '#EEF6EE',
+    borderColor: '#BFDDBF',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    marginHorizontal: space.lg,
+    padding: space.md,
+  },
+  rewardBannerText: { color: colors.success, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   hello: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
   branch: { fontSize: font.small, color: colors.textSoft },

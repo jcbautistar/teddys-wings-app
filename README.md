@@ -3,20 +3,33 @@
 App móvil (iOS + Android) para pedir en Teddy's Wings: menú, pickup o delivery propio, puntos y cupones.
 Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — sucursal Calimaya.**
 
-## Estado actual (bloques 1 y 2)
+## Estado actual (bloques 1, 2 y 3)
 - Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
 - Pago **simulado** (aquí se conectará Mercado Pago), creación del pedido, puntos (1 por cada $10) y estado del pedido.
 - Pestañas: Menú, Pedidos, Puntos, Cuenta.
+- **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
+  pedido y los puntos se descuentan solo cuando el pago se aprueba.
+- **Estado del pedido animado** (☑️ → 🧑‍🍳🍔 → 🏍️🔥 → ✅, respeta "Reducir movimiento"), **código de 4 dígitos** para
+  decirle al repartidor (o mostrar en sucursal) y, al entregarse, tarjeta de **gracias + calificar en Google**.
+- **Fraccionamientos con caseta**: nombre, cómo entra el repartidor (sales / pase QR / la caseta llama) y captura opcional
+  del pase; se puede agregar o cambiar después desde el pedido.
 
 ## Modo de prueba (`TEST_MODE` en `src/core/config.ts`)
 Pagos simulados, cupones de ejemplo (PRUEBA10, TEDDY20) y se puede pedir fuera de horario. Apagar antes de publicar.
 
+## Reseñas en Google
+Cada pedido guarda su sucursal y el botón abre el enlace de **esa** sucursal (`reviewLink` en `src/core/config.ts`).
+Para que abra directo la ventana de reseña, pegar en `BRANCHES` el `googlePlaceId` (o `googleReviewUrl`) de la sucursal;
+mientras no esté, abre la ficha del negocio en Google Maps. No se filtra por calificación (Google no lo permite).
+
 ## Siguiente
-Servidor (Supabase: cuentas, pedidos, cupones del dueño, puntos), pago real con Mercado Pago, conexión con Loyverse,
-app de repartidores, panel del dueño, sucursal San Francisco del Rincón.
+Servidor (Supabase: cuentas con código de verificación por correo/SMS, pedidos, cupones del dueño, puntos, fotos del pase
+de acceso), pago real con Mercado Pago, conexión con Loyverse, app de repartidores (verá el código y el pase),
+panel del dueño, sucursal San Francisco del Rincón.
+Hoy el código de entrega, el pase de acceso y los puntos viven solo en el teléfono (modo de prueba).
 
 ## Reglas del negocio (un solo lugar para cambiarlas)
 - `src/core/config.ts` — datos de la sucursal y zona de entrega (centro 19.1793996, -99.600025; 2 km gratis, fuera solo pickup).

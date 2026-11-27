@@ -33,6 +33,7 @@ export default function OrdersScreen() {
           <Text style={[styles.badge, isActive(order) ? styles.badgeActive : styles.badgeDone]}>
             {statusLabel(order.status, order.mode)}
           </Text>
+          {order.status === 'delivered' && !order.reviewed ? <Text style={styles.rate}>⭐ Califícanos en Google</Text> : null}
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>
@@ -92,6 +93,7 @@ const styles = StyleSheet.create({
   },
   badgeActive: { backgroundColor: colors.honey, color: colors.brown },
   badgeDone: { backgroundColor: colors.cream, color: colors.textSoft },
+  rate: { fontSize: font.small, fontWeight: '700', color: colors.brownMid, marginTop: space.sm },
   chevron: { fontSize: 32, color: colors.tan, marginLeft: space.md },
   empty: { alignItems: 'center', paddingVertical: space.xxl },
   emptyTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.md },

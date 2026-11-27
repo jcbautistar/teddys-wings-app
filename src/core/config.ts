@@ -6,15 +6,53 @@ export const BUSINESS = {
   instagram: '@teddyswingsmx',
 };
 
-export const BRANCH = {
-  id: 'calimaya',
-  name: 'Calimaya',
-  address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
+export type Branch = {
+  id: string;
+  name: string;
+  address: string;
   /** Teléfono y WhatsApp (10 dígitos). */
-  phone: '5659281030',
+  phone: string;
   /** Horario de atención. */
-  hours: 'Martes a domingo, de 3:00 pm a 10:30 pm' as string | null,
+  hours: string | null;
+  /**
+   * Place ID de Google Maps de esta sucursal (Perfil de Negocio de Google > "Pedir reseñas").
+   * Con él, el botón abre directo la ventana para escribir la reseña.
+   */
+  googlePlaceId?: string;
+  /** Alternativa: el enlace corto de reseñas que da Google ("g.page/r/…/review"). */
+  googleReviewUrl?: string;
 };
+
+export const BRANCHES: Branch[] = [
+  {
+    id: 'calimaya',
+    name: 'Calimaya',
+    address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
+    phone: '5659281030',
+    hours: 'Martes a domingo, de 3:00 pm a 10:30 pm',
+    // PENDIENTE: pegar aquí el Place ID o el enlace de reseñas de Google de Calimaya.
+    googlePlaceId: undefined,
+    googleReviewUrl: undefined,
+  },
+  // Sucursal 2 (San Francisco del Rincón): se agrega cuando Calimaya esté al 100 %.
+];
+
+/** Sucursal activa mientras solo opera Calimaya. */
+export const BRANCH: Branch = BRANCHES[0];
+
+export const getBranch = (id: string | undefined): Branch => BRANCHES.find((b) => b.id === id) ?? BRANCH;
+
+/**
+ * Enlace para calificar a la sucursal en Google. Cada pedido guarda su sucursal,
+ * así que quien pida en otra sucursal verá el enlace de esa.
+ * Si aún no hay enlace de reseñas, abre la ficha del negocio en Google Maps.
+ */
+export function reviewLink(branch: Branch): string {
+  if (branch.googleReviewUrl) return branch.googleReviewUrl;
+  if (branch.googlePlaceId) return `https://search.google.com/local/writereview?placeid=${branch.googlePlaceId}`;
+  const query = encodeURIComponent(`${BUSINESS.name} ${branch.address}`);
+  return `https://www.google.com/maps/search/?api=1&query=${query}`;
+}
 
 export const DELIVERY = {
   /** Centro de la zona de reparto (no es el local, es el punto desde donde se mide). */

@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 
+import type { AccessInfo } from '@/core/access';
 import type { OrderMode } from '@/core/orders';
 import type { LatLng } from '@/core/types';
 
@@ -7,7 +8,7 @@ import type { LatLng } from '@/core/types';
 export type CheckoutDraft = {
   mode: OrderMode;
   contact: { name: string; phone: string };
-  delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number };
+  delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number; access?: AccessInfo };
   couponCode?: string;
   discount: number;
 };

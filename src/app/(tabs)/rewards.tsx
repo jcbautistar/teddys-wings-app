@@ -1,9 +1,12 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TEST_MODE } from '@/core/config';
 import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem } from '@/core/rewards';
 import { useRewards } from '@/state/rewards';
-import { Button, Card, Notice } from '@/ui/components';
+import { Button, Card, Chip, Notice } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const REASONS: Record<string, string> = {
@@ -15,7 +18,10 @@ const REASONS: Record<string, string> = {
 
 export default function RewardsScreen() {
   const insets = useSafeAreaInsets();
-  const { balance, ledger, addTestPoints } = useRewards();
+  const router = useRouter();
+  const { balance, ledger, addTestPoints, activeReward, selectReward, clearReward } = useRewards();
+  // Recompensa que está eligiendo su opción (aderezo, refresco…).
+  const [choosing, setChoosing] = useState<string | null>(null);
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: space.xxl }}>
@@ -27,10 +33,27 @@ export default function RewardsScreen() {
         <Text style={styles.rule}>Ganas 1 punto por cada ${REWARDS_CONFIG.pesosPerPoint} de comida.</Text>
       </View>
 
+      {activeReward ? (
+        <View style={styles.active}>
+          <Text style={styles.activeTitle}>🎁 Tu recompensa está lista</Text>
+          <Text style={styles.activeText}>
+            {activeReward.reward.name}
+            {activeReward.choice ? ` · ${activeReward.choice}` : ''} va gratis en tu siguiente pedido. Los{' '}
+            {activeReward.reward.points} puntos se descuentan cuando se aprueba tu pago.
+          </Text>
+          <View style={{ height: space.md }} />
+          <Button label="Pedir ahora" onPress={() => router.navigate('/')} />
+          <Pressable onPress={clearReward} hitSlop={10} style={{ alignSelf: 'center', padding: space.md }}>
+            <Text style={styles.cancel}>Quitar recompensa</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       <Text style={styles.section}>Lo que puedes canjear</Text>
       {REWARD_CATALOG.map((reward) => {
         const ok = canRedeem(balance, reward);
         const pct = Math.min(1, balance / reward.points);
+        const selected = activeReward?.reward.id === reward.id;
         return (
           <View key={reward.id} style={{ marginBottom: space.md }}>
             <Card>
@@ -42,14 +65,47 @@ export default function RewardsScreen() {
                 <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: colors.success }]} />
               </View>
               <Text style={[styles.rewardSub, ok && { color: colors.success, fontWeight: '700' }]}>
-                {ok ? '¡Ya te alcanza!' : `Te faltan ${reward.points - balance} puntos`}
+                {selected ? 'Seleccionada para tu siguiente pedido' : ok ? '¡Ya te alcanza!' : `Te faltan ${reward.points - balance} puntos`}
               </Text>
+
+              {ok && !selected ? (
+                <View style={{ marginTop: space.md }}>
+                  {choosing === reward.id && reward.choices ? (
+                    <View>
+                      <Text style={styles.choiceTitle}>{reward.choiceLabel ?? 'Elige una opción'}</Text>
+                      <View style={styles.choices}>
+                        {reward.choices.map((c) => (
+                          <Chip
+                            key={c}
+                            label={c}
+                            onPress={() => {
+                              if (selectReward(reward.id, c)) setChoosing(null);
+                            }}
+                          />
+                        ))}
+                      </View>
+                      <Pressable onPress={() => setChoosing(null)} hitSlop={10} style={{ padding: space.sm }}>
+                        <Text style={styles.cancel}>Cancelar</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <Button
+                      label="Canjear"
+                      variant="honey"
+                      onPress={() => {
+                        if (reward.choices) setChoosing(reward.id);
+                        else selectReward(reward.id);
+                      }}
+                    />
+                  )}
+                </View>
+              ) : null}
             </Card>
           </View>
         );
       })}
 
-      <Notice>Tus puntos se suman cuando se aprueba tu pago. El canje de recompensas se activa en una siguiente versión.</Notice>
+      <Notice>Tus puntos se suman cuando se aprueba tu pago. Elige tu recompensa aquí y se agrega gratis a tu siguiente pedido; solo se descuentan los puntos cuando el pago sale bien.</Notice>
 
       <Text style={[styles.section, { marginTop: space.xl }]}>Movimientos</Text>
       {ledger.length === 0 ? (
@@ -69,9 +125,9 @@ export default function RewardsScreen() {
         ))
       )}
 
-      {__DEV__ ? (
+      {TEST_MODE ? (
         <View style={{ marginTop: space.xl }}>
-          <Button label="+100 puntos de prueba (solo desarrollo)" variant="ghost" onPress={() => addTestPoints(100)} />
+          <Button label="+100 puntos de prueba (solo modo de prueba)" variant="ghost" onPress={() => addTestPoints(100)} />
         </View>
       ) : null}
     </ScrollView>
@@ -90,6 +146,19 @@ const styles = StyleSheet.create({
   balance: { fontSize: 56, fontWeight: '800', color: colors.honey, lineHeight: 64 },
   balanceLabel: { fontSize: font.body, color: colors.cream, fontWeight: '600' },
   rule: { fontSize: font.small, color: colors.cream, marginTop: space.md, textAlign: 'center' },
+  active: {
+    backgroundColor: '#EEF6EE',
+    borderColor: '#BFDDBF',
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginBottom: space.xl,
+  },
+  activeTitle: { fontSize: font.h3, fontWeight: '800', color: colors.success },
+  activeText: { fontSize: font.body - 1, color: colors.text, marginTop: space.xs, lineHeight: 22 },
+  cancel: { color: colors.danger, fontSize: font.small + 1, fontWeight: '700' },
+  choiceTitle: { fontSize: font.body - 1, fontWeight: '700', color: colors.text, marginBottom: space.sm },
+  choices: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.sm },
   section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginBottom: space.md },
   rewardName: { flex: 1, fontSize: font.body, fontWeight: '700', color: colors.text },
   rewardPts: { fontSize: font.body, fontWeight: '800', color: colors.brownMid },

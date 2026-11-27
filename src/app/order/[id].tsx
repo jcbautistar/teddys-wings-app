@@ -1,11 +1,15 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRANCH, TEST_MODE, phoneDisplay } from '@/core/config';
+import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
+import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { formatMXN } from '@/core/money';
-import { nextStatus, ORDER_FLOW, statusLabel } from '@/core/orders';
+import { isActive, nextStatus, ORDER_FLOW, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
 import { useOrders } from '@/state/orders';
+import { AccessForm } from '@/ui/AccessForm';
+import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -13,8 +17,12 @@ export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders, advance } = useOrders();
+  const { orders, advance, setAccess, markReviewed } = useOrders();
   const order = orders.find((o) => o.id === id);
+
+  const [editingAccess, setEditingAccess] = useState(false);
+  const [accessDraft, setAccessDraft] = useState<AccessInfo>({ community: '', method: 'meet_at_gate' });
+  const [accessError, setAccessError] = useState<string | undefined>();
 
   if (!order) {
     return (
@@ -26,29 +34,97 @@ export default function OrderScreen() {
     );
   }
 
+  const branch = getBranch(order.branchId);
   const flow = ORDER_FLOW[order.mode];
   const current = flow.indexOf(order.status);
   const cancelled = order.status === 'cancelled';
+  const delivered = order.status === 'delivered';
+  const active = isActive(order);
   const next = nextStatus(order.mode, order.status);
   const whatsapp = () =>
-    Linking.openURL(`https://wa.me/52${BRANCH.phone}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${order.number}`)}`);
-  const call = () => Linking.openURL(`tel:+52${BRANCH.phone}`);
+    Linking.openURL(`https://wa.me/52${branch.phone}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${order.number}`)}`);
+  const call = () => Linking.openURL(`tel:+52${branch.phone}`);
+  const rate = () => {
+    markReviewed(order.id);
+    Linking.openURL(reviewLink(branch));
+  };
+
+  const access = order.delivery?.access;
+  const startEditAccess = () => {
+    setAccessDraft(access ?? { community: '', method: 'meet_at_gate' });
+    setAccessError(undefined);
+    setEditingAccess(true);
+  };
+  const saveAccess = () => {
+    const errs = validateAccess(accessDraft);
+    if (errs.community) {
+      setAccessError(errs.community);
+      return;
+    }
+    setAccess(order.id, cleanAccess(accessDraft));
+    setEditingAccess(false);
+  };
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }}>
+    <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
       <Text style={styles.number}>Pedido {order.number}</Text>
-      <Text style={styles.status}>{statusLabel(order.status, order.mode)}</Text>
+
+      {!cancelled ? (
+        <View style={styles.hero}>
+          <AnimatedEmoji
+            key={order.status}
+            emoji={statusEmoji(order.status, order.mode)}
+            motion={statusMotion(order.status, order.mode)}
+            size={64}
+          />
+          <Text style={styles.status}>{statusLabel(order.status, order.mode)}</Text>
+        </View>
+      ) : (
+        <Text style={styles.status}>{statusLabel(order.status, order.mode)}</Text>
+      )}
+
+      {delivered ? (
+        <View style={styles.thanks}>
+          <Text style={styles.thanksTitle}>¡Gracias por tu pedido, {order.contact.name.split(' ')[0]}! 🧡</Text>
+          <Text style={styles.thanksText}>
+            Esperamos que lo hayas disfrutado. Tu opinión nos ayuda muchísimo: ¿nos calificas en Google? Toma menos de un minuto.
+          </Text>
+          <View style={{ height: space.md }} />
+          <Button label={order.reviewed ? '⭐ Calificar de nuevo en Google' : '⭐ Calificar en Google'} onPress={rate} />
+          <Text style={styles.thanksSmall}>Sucursal {branch.name}</Text>
+        </View>
+      ) : null}
+
+      {active ? (
+        <View style={styles.codeBox}>
+          <Text style={styles.codeTitle}>Tu código de {order.mode === 'delivery' ? 'entrega' : 'recolección'}</Text>
+          <Text style={styles.code} accessibilityLabel={`Código ${order.handoffCode.split('').join(' ')}`}>
+            {order.handoffCode}
+          </Text>
+          <Text style={styles.codeHelp}>
+            {order.mode === 'delivery'
+              ? 'Díselo al repartidor cuando te entregue tu pedido. Así sabemos que lo recibiste tú.'
+              : 'Díselo al equipo en sucursal cuando pases por tu pedido.'}
+          </Text>
+        </View>
+      ) : null}
 
       {!cancelled ? (
         <View style={styles.timeline}>
           {flow.map((step, i) => {
             const done = i <= current;
+            const isCurrent = i === current;
             return (
               <View key={step} style={styles.step}>
-                <View style={[styles.dot, done && styles.dotOn]}>{done ? <Text style={styles.dotCheck}>✓</Text> : null}</View>
-                <Text style={[styles.stepLabel, done && { color: colors.brown, fontWeight: '800' }]}>
-                  {statusLabel(step, order.mode)}
-                </Text>
+                <View style={[styles.emojiCol, !done && { opacity: 0.35 }]}>
+                  <AnimatedEmoji
+                    emoji={statusEmoji(step, order.mode)}
+                    motion={statusMotion(step, order.mode)}
+                    size={24}
+                    active={isCurrent && !delivered}
+                  />
+                </View>
+                <Text style={[styles.stepLabel, done && { color: colors.brown, fontWeight: '800' }]}>{statusLabel(step, order.mode)}</Text>
               </View>
             );
           })}
@@ -70,12 +146,57 @@ export default function OrderScreen() {
         ) : (
           <View>
             <Text style={styles.cardTitle}>Recoger en sucursal</Text>
-            <Text style={styles.line}>{BRANCH.address}</Text>
-            {BRANCH.hours ? <Text style={styles.line}>Horario: {BRANCH.hours}</Text> : null}
+            <Text style={styles.line}>{branch.address}</Text>
+            {branch.hours ? <Text style={styles.line}>Horario: {branch.hours}</Text> : null}
             <Text style={[styles.line, { marginTop: space.sm }]}>A nombre de {order.contact.name}.</Text>
           </View>
         )}
       </Card>
+
+      {order.mode === 'delivery' ? (
+        <View style={{ marginTop: space.md }}>
+          <Card>
+            <Text style={styles.cardTitle}>Acceso al fraccionamiento</Text>
+            {editingAccess ? (
+              <View style={{ marginTop: space.sm }}>
+                <AccessForm value={accessDraft} onChange={setAccessDraft} error={accessError} />
+                <Button label="Guardar" onPress={saveAccess} />
+                <View style={{ height: space.sm }} />
+                <Button label="Cancelar" variant="ghost" onPress={() => setEditingAccess(false)} />
+              </View>
+            ) : access ? (
+              <View>
+                <Text style={styles.line}>{access.community}</Text>
+                <Text style={styles.line}>{accessMethodLabel(access.method)}</Text>
+                {access.notes ? <Text style={styles.line}>{access.notes}</Text> : null}
+                {access.passUri ? (
+                  <Image source={{ uri: access.passUri }} style={styles.pass} resizeMode="contain" accessibilityLabel="Tu pase de acceso" />
+                ) : access.method === 'qr_pass' ? (
+                  <Text style={[styles.line, { marginTop: space.sm }]}>Aún no adjuntas tu pase. Puedes hacerlo cuando el repartidor vaya en camino.</Text>
+                ) : null}
+                {active ? (
+                  <View style={{ marginTop: space.md }}>
+                    <Button label={access.method === 'qr_pass' ? 'Adjuntar o cambiar pase' : 'Cambiar datos de acceso'} variant="ghost" onPress={startEditAccess} />
+                  </View>
+                ) : null}
+              </View>
+            ) : (
+              <View>
+                <Text style={styles.line}>
+                  {active
+                    ? '¿Vives en fraccionamiento o privada con caseta? Cuéntanos cómo entrar para que tu pedido llegue más rápido.'
+                    : 'Sin datos de acceso.'}
+                </Text>
+                {active ? (
+                  <View style={{ marginTop: space.md }}>
+                    <Button label="Agregar datos de acceso" variant="honey" onPress={startEditAccess} />
+                  </View>
+                ) : null}
+              </View>
+            )}
+          </Card>
+        </View>
+      ) : null}
 
       <Text style={styles.section}>Tu pedido</Text>
       <Card>
@@ -92,7 +213,9 @@ export default function OrderScreen() {
               ))}
               {l.note ? <Text style={[styles.detail, { fontStyle: 'italic' }]}>“{l.note}”</Text> : null}
             </View>
-            <Text style={styles.itemPrice}>{formatMXN(l.unitPrice * l.quantity)}</Text>
+            <Text style={[styles.itemPrice, l.isReward && { color: colors.success }]}>
+              {l.isReward ? 'Gratis' : formatMXN(l.unitPrice * l.quantity)}
+            </Text>
           </View>
         ))}
         <View style={styles.totals}>
@@ -117,6 +240,7 @@ export default function OrderScreen() {
         </View>
       </Card>
       {order.pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganaste {order.pointsEarned} puntos con este pedido</Text> : null}
+      {order.reward ? <Text style={styles.points}>🎁 Canjeaste {order.reward.points} puntos por {order.reward.name}</Text> : null}
 
       <View style={{ height: space.xl }} />
       <Button label="¿Dudas? Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />
@@ -136,24 +260,42 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   title: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   number: { fontSize: font.body, fontWeight: '700', color: colors.textSoft },
-  status: { fontSize: font.h1, fontWeight: '800', color: colors.brown, marginBottom: space.lg },
-  timeline: { marginBottom: space.xl },
-  step: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.sm },
-  dot: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  hero: { alignItems: 'center', paddingVertical: space.lg },
+  status: { fontSize: font.h1, fontWeight: '800', color: colors.brown, marginBottom: space.md, textAlign: 'center' },
+  thanks: {
+    backgroundColor: '#FFF6E0',
+    borderColor: colors.honey,
     borderWidth: 2,
-    borderColor: colors.greige,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    marginBottom: space.xl,
+  },
+  thanksTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  thanksText: { fontSize: font.body - 1, color: colors.text, marginTop: space.sm, lineHeight: 22 },
+  thanksSmall: { fontSize: font.small, color: colors.textSoft, textAlign: 'center', marginTop: space.sm },
+  codeBox: {
+    backgroundColor: colors.brown,
+    borderRadius: radius.lg,
+    padding: space.lg,
+    alignItems: 'center',
+    marginBottom: space.xl,
+  },
+  codeTitle: { color: colors.cream, fontSize: font.body - 1, fontWeight: '700' },
+  code: { color: colors.honey, fontSize: 52, fontWeight: '800', letterSpacing: 12, marginVertical: space.xs },
+  codeHelp: { color: colors.cream, fontSize: font.small, textAlign: 'center', lineHeight: 20 },
+  timeline: { marginBottom: space.xl },
+  step: { flexDirection: 'row', alignItems: 'center', paddingVertical: space.xs },
+  emojiCol: {
+    width: 74,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    marginRight: space.md,
+    marginRight: space.sm,
   },
-  dotOn: { backgroundColor: colors.brown, borderColor: colors.brown },
-  dotCheck: { color: colors.white, fontWeight: '800', fontSize: 15, lineHeight: 18 },
-  stepLabel: { fontSize: font.body, color: colors.textSoft },
+  stepLabel: { flex: 1, fontSize: font.body, color: colors.textSoft },
   cardTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text, marginBottom: space.xs },
   line: { fontSize: font.body - 1, color: colors.textSoft, lineHeight: 22 },
+  pass: { width: '100%', height: 220, marginTop: space.md, borderRadius: radius.md, backgroundColor: colors.cream },
   section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.xl, marginBottom: space.md },
   item: { flexDirection: 'row', paddingVertical: space.md },
   itemBorder: { borderTopWidth: 1, borderTopColor: colors.cream },

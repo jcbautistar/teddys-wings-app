@@ -35,6 +35,12 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Para que adjuntes la captura del pase de acceso de tu fraccionamiento."
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#E4DCC7",

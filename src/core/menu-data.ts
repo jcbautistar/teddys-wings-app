@@ -25,7 +25,7 @@ export const CATEGORIES: Category[] = [
 
 // ---------- Bebidas (también alimentan el combo) ----------
 
-const FRESH = [
+export const FRESH_NAMES = [
   'Pepino limón',
   'Frutos rojos',
   'Maracuyá',
@@ -35,9 +35,9 @@ const FRESH = [
   'Manzana verde',
   'Lichi',
 ];
-const SODAS = ['Coca-Cola', 'Coca-Cola Zero', 'Manzanita Mundet', 'Sprite'];
+export const SODA_NAMES = ['Coca-Cola', 'Coca-Cola Zero', 'Manzanita Mundet', 'Sprite'];
 
-const freshProducts: Product[] = FRESH.map((name) => ({
+const freshProducts: Product[] = FRESH_NAMES.map((name) => ({
   id: `fresh-${slug(name)}`,
   categoryId: 'bebidas',
   name,
@@ -46,7 +46,7 @@ const freshProducts: Product[] = FRESH.map((name) => ({
   optionGroups: [],
 }));
 
-const sodaProducts: Product[] = SODAS.map((name) => ({
+const sodaProducts: Product[] = SODA_NAMES.map((name) => ({
   id: `soda-${slug(name)}`,
   categoryId: 'bebidas',
   name,
@@ -57,18 +57,20 @@ const sodaProducts: Product[] = SODAS.map((name) => ({
 
 // Confirmado: la bebida del combo es cualquier refresco o bebida fresh (no malteadas).
 const comboDrinkChoices: OptionChoice[] = [
-  ...SODAS.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: 0 })),
-  ...FRESH.map((n) => ({ id: `fresh-${slug(n)}`, name: `${n} 470 ml`, price: 0 })),
+  ...SODA_NAMES.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: 0 })),
+  ...FRESH_NAMES.map((n) => ({ id: `fresh-${slug(n)}`, name: `${n} 470 ml`, price: 0 })),
 ];
 
 // ---------- Grupos de opciones reutilizables ----------
 
 // El aderezo extra (+$15) se ofrece en snacks y en alitas/boneless (confirmado por el dueño).
+export const ADEREZO_NAMES = ['Ranch', 'Queso azul', "Teddy's", 'BBQ', 'Cheddar'];
+
 const aderezoExtra: OptionGroup = {
   id: 'aderezo',
   name: 'Aderezo extra',
   max: 5,
-  choices: ['Ranch', 'Queso azul', "Teddy's", 'BBQ', 'Cheddar'].map((n) => ({
+  choices: ADEREZO_NAMES.map((n) => ({
     id: slug(n),
     name: n,
     price: 15,
@@ -92,32 +94,36 @@ const comboGroups: OptionGroup[] = [
   },
 ];
 
-const dobleCarne: OptionGroup = {
+// Doble carne: +$39 en general; la Chicken Teddy cuesta +$49 (confirmado por el dueño).
+const dobleCarne = (price = 39): OptionGroup => ({
   id: 'carne',
   name: 'Carne',
   max: 1,
-  choices: [{ id: 'doble', name: 'Doble carne (+100 g Angus)', price: 39 }],
-};
+  choices: [{ id: 'doble', name: 'Doble carne (+100 g)', price }],
+});
 
 // ---------- Hamburguesas ----------
 
-const burger = (name: string, price: number, description: string): Product => ({
+const burger = (name: string, price: number, description: string, doblePrice = 39): Product => ({
   id: slug(name),
   categoryId: 'burgers',
   name,
   description,
   basePrice: price,
-  optionGroups: [dobleCarne, ...comboGroups],
+  optionGroups: [dobleCarne(doblePrice), ...comboGroups],
 });
 
+// La verdura de las burgers es solo lechuga y tomate. Nada del menú lleva cebolla fresca.
+const VEGGIES = ' Con lechuga y tomate.';
+
 const burgers: Product[] = [
-  burger('Teddy Burger', 79, 'Mix de quesos gourmet y aderezo Teddy.'),
+  burger('Teddy Burger', 79, 'Mix de quesos gourmet y aderezo Teddy.' + VEGGIES),
   burger('Smash Teddy', 79, 'Quesos gourmet, mermelada de tocino y aderezo Teddy.'),
-  burger('Aloha Burger', 99, 'Piña asada, mix de quesos gourmet y aderezo Teddy.'),
-  burger('Porky Burger', 99, 'Tocino crujiente, mix de quesos gourmet y BBQ.'),
-  burger('Chicken Teddy', 99, 'Pollo crispy, mix de quesos gourmet y aderezo Teddy.'),
-  burger('Grill Burger', 119, '+100 g de arrachera, mix de quesos gourmet y aderezo Teddy.'),
-  burger('Cowboy Burger', 119, 'Mix de quesos gourmet, aros de cebolla, tocino crujiente y BBQ.'),
+  burger('Aloha Burger', 99, 'Piña asada, mix de quesos gourmet y aderezo Teddy.' + VEGGIES),
+  burger('Porky Burger', 99, 'Tocino crujiente, mix de quesos gourmet y BBQ.' + VEGGIES),
+  burger('Chicken Teddy', 99, 'Pollo crispy, mix de quesos gourmet y aderezo Teddy.' + VEGGIES, 49),
+  burger('Grill Burger', 119, '+100 g de arrachera, mix de quesos gourmet y aderezo Teddy.' + VEGGIES),
+  burger('Cowboy Burger', 119, 'Mix de quesos gourmet, aros de cebolla, tocino crujiente y BBQ.' + VEGGIES),
 ];
 
 // ---------- Gourmet ----------
@@ -143,15 +149,17 @@ const gourmet: Product[] = [
     name: 'Golden Burger',
     description: '200 g de carne Angus, mix de quesos gourmet, cubierta de cheddar y trozos de tocino crujiente.',
     basePrice: 199,
-    optionGroups: [],
+    // Las gourmet burgers también se pueden hacer combo (+$79).
+    optionGroups: [...comboGroups],
   },
   {
     id: 'marina-burger',
     categoryId: 'gourmet',
     name: 'Marina Burger',
-    description: '100 g de carne Angus, piña asada, camarones gratinados con mix de quesos gourmet y aderezo Teddy.',
+    description:
+      '100 g de carne Angus, piña asada, camarones gratinados con mix de quesos gourmet y aderezo Teddy.' + VEGGIES,
     basePrice: 179,
-    optionGroups: [],
+    optionGroups: [...comboGroups],
   },
 ];
 
@@ -325,3 +333,21 @@ export const getProduct = (id: string): Product | undefined => PRODUCTS_BY_ID[id
 
 export const productsByCategory = (categoryId: string): Product[] =>
   PRODUCTS.filter((p) => p.categoryId === categoryId);
+
+/**
+ * Texto de ayuda del campo "comentarios" de cada producto.
+ * Nada del menú lleva cebolla, así que no se sugiere "sin cebolla" en ningún lado.
+ */
+export function noteHintFor(product: Product): string {
+  switch (product.categoryId) {
+    case 'burgers':
+    case 'gourmet':
+      return 'Ej.: sin tomate, aderezo aparte, término de la carne…';
+    case 'alitas':
+      return 'Ej.: bien doradas, salsa aparte…';
+    case 'snacks':
+      return 'Ej.: bien doradas, aderezo aparte…';
+    default:
+      return 'Escríbelo aquí…';
+  }
+}

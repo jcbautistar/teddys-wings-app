@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
 import { validateCheckout, deliveryMessage } from '@/core/checkout';
 import { BRANCH, DELIVERY, SCHEDULE, TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, SAMPLE_COUPONS } from '@/core/coupons';
@@ -10,10 +11,12 @@ import { checkDelivery } from '@/core/delivery';
 import { closedMessage, isOpenAt } from '@/core/hours';
 import { formatMXN } from '@/core/money';
 import { computeTotals, type OrderMode } from '@/core/orders';
+import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
 import { normalizePhone } from '@/core/validation';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
+import { useRewards } from '@/state/rewards';
 import { geocodeAddress, getCurrentPoint } from '@/state/location';
 import { useSession } from '@/state/session';
 import { Button, Notice, TextField } from '@/ui/components';
@@ -44,6 +47,7 @@ export default function CheckoutScreen() {
   const { user } = useSession();
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
+  const { activeReward, clearReward } = useRewards();
 
   const [mode, setMode] = useState<OrderMode>('delivery');
   const [name, setName] = useState(user?.name ?? '');
@@ -52,6 +56,8 @@ export default function CheckoutScreen() {
   const [colonia, setColonia] = useState('');
   const [references, setReferences] = useState('');
   const [place, setPlace] = useState<Place | null>(null);
+  const [gated, setGated] = useState(false);
+  const [access, setAccess] = useState<AccessInfo>({ community: '', method: 'meet_at_gate' });
   const [locating, setLocating] = useState<'gps' | 'address' | null>(null);
   const [locError, setLocError] = useState<string | null>(null);
   const [couponInput, setCouponInput] = useState('');
@@ -76,8 +82,10 @@ export default function CheckoutScreen() {
     DELIVERY.center,
     DELIVERY.radiusKm,
   );
-  const errors = showErrors ? liveErrors : {};
-  const submitMsg = showErrors ? Object.values(liveErrors)[0] : undefined;
+  const accessErrors = mode === 'delivery' && gated ? validateAccess(access) : {};
+  const allErrors = { ...liveErrors, ...accessErrors };
+  const errors = showErrors ? allErrors : {};
+  const submitMsg = showErrors ? Object.values(allErrors)[0] : undefined;
   const discount = coupon?.discount ?? 0;
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0);
   const open = isOpenAt(new Date(), SCHEDULE);
@@ -124,13 +132,20 @@ export default function CheckoutScreen() {
 
   const submit = () => {
     setShowErrors(true);
-    if (Object.keys(liveErrors).length > 0) return;
+    if (Object.keys(allErrors).length > 0) return;
     setDraft({
       mode,
       contact: { name: name.trim(), phone: normalizePhone(phone) },
       delivery:
         mode === 'delivery' && place && check
-          ? { street: street.trim(), colonia: colonia.trim(), references: references.trim() || undefined, point: place.point, distanceKm: check.distanceKm }
+          ? {
+              street: street.trim(),
+              colonia: colonia.trim(),
+              references: references.trim() || undefined,
+              point: place.point,
+              distanceKm: check.distanceKm,
+              access: gated ? cleanAccess(access) : undefined,
+            }
           : undefined,
       couponCode: coupon?.code,
       discount,
@@ -213,6 +228,26 @@ export default function CheckoutScreen() {
             ) : errors.point ? (
               <Text style={styles.bad}>{errors.point}</Text>
             ) : null}
+
+            <View style={styles.gatedBox}>
+              <Pressable
+                onPress={() => setGated((g) => !g)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: gated }}
+                style={styles.gatedToggle}
+              >
+                <View style={[styles.check, gated && styles.checkOn]}>{gated ? <Text style={styles.checkMark}>✓</Text> : null}</View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.modeTitle}>Vivo en fraccionamiento o privada con caseta</Text>
+                  <Text style={styles.modeSub}>Así el repartidor llega directo y tu pedido no se retrasa en la entrada.</Text>
+                </View>
+              </Pressable>
+              {gated ? (
+                <View style={{ marginTop: space.lg }}>
+                  <AccessForm value={access} onChange={setAccess} error={errors.community} />
+                </View>
+              ) : null}
+            </View>
           </View>
         ) : (
           <View style={styles.pickupBox}>
@@ -222,6 +257,26 @@ export default function CheckoutScreen() {
             {BRANCH.hours ? <Text style={styles.modeSub}>Horario: {BRANCH.hours}</Text> : null}
           </View>
         )}
+
+        {activeReward ? (
+          <View>
+            <Text style={[styles.section, { marginTop: space.xl }]}>Tu recompensa</Text>
+            <View style={[styles.result, styles.resultOk, { flexDirection: 'row', alignItems: 'center', marginTop: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.resultText, { color: colors.success }]}>
+                  🎁 {activeReward.reward.name}
+                  {activeReward.choice ? ` · ${activeReward.choice}` : ''}
+                </Text>
+                <Text style={styles.modeSub}>
+                  Va gratis en este pedido. Se descuentan {activeReward.reward.points} puntos cuando se aprueba tu pago.
+                </Text>
+              </View>
+              <Pressable onPress={clearReward} hitSlop={10}>
+                <Text style={styles.remove}>Quitar</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         <Text style={[styles.section, { marginTop: space.xl }]}>Cupón</Text>
         {coupon ? (
@@ -322,6 +377,27 @@ const styles = StyleSheet.create({
   resultBad: { backgroundColor: '#FBEDEC', borderColor: '#EBC3C0' },
   resultText: { fontSize: font.body - 1, fontWeight: '700', lineHeight: 22 },
   remove: { color: colors.danger, fontSize: font.body - 1, fontWeight: '700', marginLeft: space.md },
+  gatedBox: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.cream,
+    padding: space.lg,
+    marginTop: space.xl,
+  },
+  gatedToggle: { flexDirection: 'row', alignItems: 'center', minHeight: 52 },
+  check: {
+    width: 26,
+    height: 26,
+    borderRadius: 7,
+    borderWidth: 2,
+    borderColor: colors.tan,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: space.md,
+  },
+  checkOn: { backgroundColor: colors.brown, borderColor: colors.brown },
+  checkMark: { color: colors.white, fontWeight: '800', fontSize: 15, lineHeight: 18 },
   pickupBox: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,
