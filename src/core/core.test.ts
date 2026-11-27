@@ -68,12 +68,25 @@ describe('opciones y precio', () => {
     expect(normalizeSelection(teddy, { bebida: ['soda-sprite'] })).toEqual({});
   });
 
-  it('alitas: el número de salsas depende del tamaño', () => {
-    const base = { tipo: ['alitas'], tamano: ['p12'] };
-    expect(validateSelection(alitas, base)).toEqual(['En "Salsas" elige 2.']);
-    expect(validateSelection(alitas, { ...base, salsas: ['diablo'] })).toEqual(['En "Salsas" elige 2.']);
-    expect(validateSelection(alitas, { ...base, salsas: ['diablo', 'bbq'] })).toEqual([]);
-    expect(unitPrice(alitas, { ...base, salsas: ['diablo', 'bbq'] })).toBe(179);
+  it('alitas: 6 piezas = 1 salsa; de 12 en adelante se puede elegir desde 1 hasta el máximo', () => {
+    const p6 = { tipo: ['alitas'], tamano: ['p6'] };
+    expect(validateSelection(alitas, p6)).toEqual(['En "Salsas" elige 1.']);
+    expect(validateSelection(alitas, { ...p6, salsas: ['diablo'] })).toEqual([]);
+
+    const p12 = { tipo: ['alitas'], tamano: ['p12'] };
+    expect(validateSelection(alitas, p12)).toEqual(['En "Salsas" elige al menos 1.']);
+    // 12 piezas de una sola salsa: válido
+    expect(validateSelection(alitas, { ...p12, salsas: ['diablo'] })).toEqual([]);
+    expect(validateSelection(alitas, { ...p12, salsas: ['diablo', 'bbq'] })).toEqual([]);
+    expect(unitPrice(alitas, { ...p12, salsas: ['diablo'] })).toBe(179);
+    expect(unitPrice(alitas, { ...p12, salsas: ['diablo', 'bbq'] })).toBe(179);
+    // pero no más de 2
+    expect(normalizeSelection(alitas, { ...p12, salsas: ['diablo', 'bbq', 'cajun'] }).salsas).toEqual(['diablo', 'bbq']);
+
+    const p32 = { tipo: ['boneless'], tamano: ['p32'] };
+    for (const n of [1, 2, 3, 4]) {
+      expect(validateSelection(alitas, { ...p32, salsas: ['diablo', 'bbq', 'cajun', 'bufalo'].slice(0, n) })).toEqual([]);
+    }
   });
 
   it('alitas: sin tamaño pide primero el tamaño', () => {
@@ -98,7 +111,7 @@ describe('opciones y precio', () => {
     };
     expect(validateSelection(alitas, sel)).toEqual([]);
     expect(unitPrice(alitas, sel)).toBe(299 + 79 + 30);
-    expect(describeSelection(alitas, sel)).toContain('Tamaño: 24 piezas · 3 salsas');
+    expect(describeSelection(alitas, sel)).toContain('Tamaño: 24 piezas');
     expect(describeSelection(alitas, sel)).toContain('Hazla combo: papas 200 g + bebida');
     expect(describeSelection(alitas, sel)).toContain('Aderezo extra: Ranch, Cheddar');
   });

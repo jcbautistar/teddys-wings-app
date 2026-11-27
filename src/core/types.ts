@@ -5,6 +5,8 @@ export type OptionChoice = {
   name: string;
   /** Monto que se SUMA al precio base del producto. */
   price: number;
+  /** Texto corto para el carrito y el ticket, si el nombre completo trae avisos (ej. "hasta 2 salsas"). */
+  summary?: string;
 };
 
 export type OptionGroup = {

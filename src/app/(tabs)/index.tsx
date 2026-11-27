@@ -9,6 +9,7 @@ import { formatMXN } from '@/core/money';
 import { startingPrice } from '@/core/options';
 import type { Product } from '@/core/types';
 import { useCart } from '@/state/cart';
+import { useAvailability } from '@/state/availability';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Chip, Logo } from '@/ui/components';
@@ -21,6 +22,7 @@ export default function MenuScreen() {
   const { user } = useSession();
   const { count, subtotal, add } = useCart();
   const { activeReward } = useRewards();
+  const { isSoldOut } = useAvailability();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
 
   const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
@@ -80,30 +82,42 @@ export default function MenuScreen() {
           if (!item) return <View style={{ flex: 1 }} />;
           const simple = item.optionGroups.length === 0;
           const photo = productImage(item.id);
+          const out = isSoldOut(item.id);
           return (
             <Pressable
-              onPress={() => open(item)}
+              onPress={out ? undefined : () => open(item)}
+              accessibilityState={{ disabled: out }}
               accessibilityRole="button"
-              accessibilityLabel={`${item.name}, desde ${formatMXN(startingPrice(item))}`}
+              accessibilityLabel={out ? `${item.name}, agotado` : `${item.name}, desde ${formatMXN(startingPrice(item))}`}
               style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
             >
               <View style={styles.photoBox}>
                 {photo ? (
-                  <Image source={photo} style={styles.photo} resizeMode="contain" accessibilityIgnoresInvertColors />
+                  <Image
+                    source={photo}
+                    style={[styles.photo, out && { opacity: 0.35 }]}
+                    resizeMode="contain"
+                    accessibilityIgnoresInvertColors
+                  />
                 ) : (
                   <Text style={{ fontSize: 48 }}>🍗</Text>
                 )}
+                {out ? (
+                  <View style={styles.soldBadge}>
+                    <Text style={styles.soldBadgeText}>Agotado</Text>
+                  </View>
+                ) : null}
               </View>
               <View style={styles.cardBody}>
                 <Text style={styles.name} numberOfLines={2}>
                   {item.name}
                 </Text>
                 <View style={styles.cardFoot}>
-                  <Text style={styles.price}>
+                  <Text style={[styles.price, out && { color: colors.textSoft, textDecorationLine: 'line-through' }]}>
                     {simple ? '' : 'Desde '}
                     {formatMXN(startingPrice(item))}
                   </Text>
-                  {simple ? (
+                  {simple && !out ? (
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Agregar ${item.name}`}
@@ -161,6 +175,15 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: '100%' },
   cardBody: { padding: space.md, paddingTop: space.xs },
   name: { fontSize: font.body - 1, fontWeight: '800', color: colors.text, minHeight: 40, lineHeight: 20 },
+  soldBadge: {
+    position: 'absolute',
+    alignSelf: 'center',
+    backgroundColor: colors.danger,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.lg,
+    paddingVertical: space.sm,
+  },
+  soldBadgeText: { color: colors.white, fontWeight: '800', fontSize: font.small + 1 },
   cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: space.xs },
   price: { fontSize: font.body, fontWeight: '800', color: colors.brownMid, flexShrink: 1 },
   addBtn: {

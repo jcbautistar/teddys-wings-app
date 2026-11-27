@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { ACCESS_METHODS, accessMethodLabel, cleanAccess, validateAccess } from './access';
+import { isChoiceSoldOut, isProductSoldOut, soldOutInSelection, stockSections, toggleKey } from './availability';
 import { BRANCH, getBranch, reviewLink } from './config';
 import { PRODUCTS, PRODUCTS_BY_ID, noteHintFor } from './menu-data';
 import { unitPrice, validateSelection } from './options';
@@ -10,6 +11,7 @@ import {
   rewardLine,
   statusEmoji,
   statusMotion,
+  verifyHandoff,
   ORDER_FLOW,
   type OrderStatus,
 } from './orders';
@@ -183,5 +185,76 @@ describe('fotos del menú', () => {
   it('no hay fotos sin usar en product-images.ts', () => {
     const keys = [...imagesModule.matchAll(/'([a-z0-9-]+)': require/g)].map((m) => m[1]);
     for (const k of keys) expect(PRODUCTS_BY_ID[k], `${k} no existe en el menú`).toBeDefined();
+  });
+});
+
+describe('productos agotados', () => {
+  const teddy = PRODUCTS_BY_ID['teddy-burger'];
+  const alitas = PRODUCTS_BY_ID['alitas-boneless'];
+  const rib = Object.values(PRODUCTS_BY_ID).find((p) => p.id.startsWith('rib-eye'))!;
+
+  it('un producto agotado se detecta por su id', () => {
+    expect(isProductSoldOut(['teddy-burger'], 'teddy-burger')).toBe(true);
+    expect(isProductSoldOut(['teddy-burger'], 'smash-teddy')).toBe(false);
+    expect(soldOutInSelection(teddy, {}, ['teddy-burger'])).toEqual([teddy.name]);
+  });
+
+  it('una salsa agotada solo afecta a quien la eligió', () => {
+    const sel = { tipo: ['alitas'], tamano: ['p12'], salsas: ['diablo', 'bbq'] };
+    expect(soldOutInSelection(alitas, sel, ['salsas:diablo'])).toEqual(['Diablo']);
+    expect(soldOutInSelection(alitas, sel, ['salsas:cajun'])).toEqual([]);
+    // la salsa BBQ y el aderezo BBQ son cosas distintas
+    expect(isChoiceSoldOut(['aderezo:bbq'], alitas.optionGroups.find((g) => g.id === 'salsas')!, 'bbq')).toBe(false);
+  });
+
+  it('agotar un refresco lo quita del producto, del combo y de los cortes premium', () => {
+    const combo = { combo: ['combo'], bebida: ['soda-sprite'] };
+    expect(soldOutInSelection(teddy, combo, ['soda-sprite']).length).toBe(1);
+    expect(soldOutInSelection(rib, { 'refresco-extra': ['soda-sprite'] }, ['soda-sprite']).length).toBe(1);
+    expect(isProductSoldOut(['soda-sprite'], 'soda-sprite')).toBe(true);
+    expect(soldOutInSelection(teddy, combo, ['soda-coca-cola'])).toEqual([]);
+  });
+
+  it('agotar el combo o la doble carne', () => {
+    expect(soldOutInSelection(teddy, { combo: ['combo'], bebida: ['soda-sprite'] }, ['combo:combo']).length).toBe(1);
+    expect(soldOutInSelection(teddy, { carne: ['doble'] }, ['carne:doble']).length).toBe(1);
+    expect(soldOutInSelection(teddy, {}, ['carne:doble'])).toEqual([]);
+  });
+
+  it('la lista del equipo cubre todos los productos, salsas y aderezos, sin llaves repetidas', () => {
+    const sections = stockSections();
+    const keys = sections.flatMap((s) => s.items.map((i) => i.key));
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const p of PRODUCTS) expect(keys, p.id).toContain(p.id);
+    expect(keys).toContain('salsas:diablo');
+    expect(keys).toContain('aderezo:ranch');
+    expect(keys).toContain('carne:doble');
+    expect(keys).toContain('combo:combo');
+    expect(keys.filter((k) => k.startsWith('salsas:')).length).toBe(22);
+  });
+
+  it('toggleKey agrega y quita sin repetir', () => {
+    expect(toggleKey([], 'a')).toEqual(['a']);
+    expect(toggleKey(['a', 'b'], 'a')).toEqual(['b']);
+  });
+});
+
+describe('confirmar entrega con el código', () => {
+  const order = (status: 'received' | 'preparing' | 'ready' | 'on_the_way' | 'delivered') => ({ status, handoffCode: '0472' });
+
+  it('solo entrega cuando está listo o en camino y el código coincide', () => {
+    expect(verifyHandoff(order('on_the_way'), '0472')).toBe('ok');
+    expect(verifyHandoff(order('ready'), '0 4 7 2')).toBe('ok');
+    expect(verifyHandoff(order('on_the_way'), '0473')).toBe('wrong');
+    expect(verifyHandoff(order('on_the_way'), '')).toBe('wrong');
+  });
+
+  it('antes de salir no se puede entregar, aunque el código sea correcto', () => {
+    expect(verifyHandoff(order('received'), '0472')).toBe('not_ready');
+    expect(verifyHandoff(order('preparing'), '0472')).toBe('not_ready');
+  });
+
+  it('un pedido ya entregado no se vuelve a cerrar', () => {
+    expect(verifyHandoff(order('delivered'), '0472')).toBe('closed');
   });
 });

@@ -3,10 +3,12 @@ import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isChoiceSoldOut, isProductSoldOut, soldOutInSelection } from '@/core/availability';
 import { getProduct, noteHintFor } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { limitsFor, normalizeSelection, unitPrice, validateSelection, visibleGroups } from '@/core/options';
 import type { OptionGroup, Selection } from '@/core/types';
+import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
 import { Button, Stepper } from '@/ui/components';
 import { productImage } from '@/ui/product-images';
@@ -16,6 +18,8 @@ function groupHint(group: OptionGroup, selection: Selection): string {
   const { min, max } = limitsFor(group, selection);
   if (group.limitBy && max === 0) return 'Elige primero el tamaño';
   if (min === max && min > 0) return `Elige ${min}`;
+  // Salsas: de 1 hasta el máximo del tamaño; con 1 sola, todas las piezas van con esa salsa.
+  if (group.limitBy && min === 1 && max > 1) return `Elige de 1 a ${max} · con 1 sola, todas iguales`;
   if (min > 0) return `Obligatorio · hasta ${max}`;
   return max > 1 ? `Opcional · hasta ${max}` : 'Opcional';
 }
@@ -26,6 +30,7 @@ export default function ProductScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { add } = useCart();
+  const { soldOut } = useAvailability();
   const [selection, setSelection] = useState<Selection>({});
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
@@ -41,10 +46,14 @@ export default function ProductScreen() {
   }
 
   const groups = visibleGroups(product, selection);
-  const errors = validateSelection(product, selection);
+  const productOut = isProductSoldOut(soldOut, product.id);
+  const goneNow = soldOutInSelection(product, selection, soldOut);
+  const soldMsgs = productOut ? ['Este producto está agotado por hoy.'] : goneNow.length > 0 ? [`Se agotó ${goneNow[0]}. Elige otra opción.`] : [];
+  const errors = [...soldMsgs, ...validateSelection(product, selection)];
   const total = unitPrice(product, selection) * quantity;
 
   const toggle = (group: OptionGroup, choiceId: string) => {
+    if (isChoiceSoldOut(soldOut, group, choiceId)) return;
     const { max } = limitsFor(group, selection);
     const current = selection[group.id] ?? [];
     let next: string[];
@@ -92,21 +101,26 @@ export default function ProductScreen() {
                 <View style={styles.groupBox}>
                   {group.choices.map((choice, i) => {
                     const on = picked.includes(choice.id);
-                    const blocked = !on && max > 1 && full;
+                    const gone = isChoiceSoldOut(soldOut, group, choice.id);
+                    const blocked = (!on && max > 1 && full) || (gone && !on);
                     const radio = max === 1;
                     return (
                       <Pressable
                         key={choice.id}
                         onPress={() => toggle(group, choice.id)}
                         accessibilityRole={radio ? 'radio' : 'checkbox'}
-                        accessibilityState={{ checked: on, disabled: blocked }}
+                        accessibilityState={{ checked: on, disabled: blocked || gone }}
                         style={[styles.choice, i > 0 && styles.choiceBorder, blocked && { opacity: 0.4 }]}
                       >
                         <View style={[styles.mark, radio ? styles.markRadio : styles.markBox, on && styles.markOn]}>
                           {on ? <Text style={styles.markCheck}>✓</Text> : null}
                         </View>
-                        <Text style={styles.choiceName}>{choice.name}</Text>
-                        {choice.price > 0 ? <Text style={styles.choicePrice}>+{formatMXN(choice.price)}</Text> : null}
+                        <Text style={[styles.choiceName, gone && { textDecorationLine: 'line-through', color: colors.textSoft }]}>{choice.name}</Text>
+                        {gone ? (
+                          <Text style={styles.choiceGone}>Agotado</Text>
+                        ) : choice.price > 0 ? (
+                          <Text style={styles.choicePrice}>+{formatMXN(choice.price)}</Text>
+                        ) : null}
                       </Pressable>
                     );
                   })}
@@ -131,7 +145,9 @@ export default function ProductScreen() {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-        {errors.length > 0 ? <Text style={styles.errorText}>Falta: {errors[0]}</Text> : null}
+        {errors.length > 0 ? (
+          <Text style={styles.errorText}>{soldMsgs.length > 0 ? soldMsgs[0] : `Falta: ${errors[0]}`}</Text>
+        ) : null}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <Stepper value={quantity} onChange={setQuantity} />
           <View style={{ flex: 1, marginLeft: space.lg }}>
@@ -170,6 +186,7 @@ const styles = StyleSheet.create({
   choice: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: space.lg, paddingVertical: space.sm },
   choiceBorder: { borderTopWidth: 1, borderTopColor: colors.cream },
   choiceName: { flex: 1, fontSize: font.body, color: colors.text, marginLeft: space.md },
+  choiceGone: { fontSize: font.small, fontWeight: '800', color: colors.danger },
   choicePrice: { fontSize: font.body - 1, fontWeight: '700', color: colors.brownMid },
   mark: { width: 26, height: 26, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
   markRadio: { borderRadius: 13 },

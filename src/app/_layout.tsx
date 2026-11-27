@@ -3,6 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { TEST_MODE } from '@/core/config';
+import { AvailabilityProvider } from '@/state/availability';
 import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
 import { OrdersProvider } from '@/state/orders';
@@ -40,6 +42,10 @@ function Navigation() {
         <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
       </Stack.Protected>
+      {/* Modo equipo: por ahora solo en modo de prueba. Con el servidor entrará solo personal con cuenta de equipo. */}
+      <Stack.Protected guard={!!user && TEST_MODE}>
+        <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
+      </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
@@ -51,17 +57,19 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SessionProvider>
-        <CartProvider>
-          <RewardsProvider>
-            <OrdersProvider>
-              <CheckoutProvider>
-                <Navigation />
-              </CheckoutProvider>
-            </OrdersProvider>
-          </RewardsProvider>
-        </CartProvider>
-      </SessionProvider>
+      <AvailabilityProvider>
+        <SessionProvider>
+          <CartProvider>
+            <RewardsProvider>
+              <OrdersProvider>
+                <CheckoutProvider>
+                  <Navigation />
+                </CheckoutProvider>
+              </OrdersProvider>
+            </RewardsProvider>
+          </CartProvider>
+        </SessionProvider>
+      </AvailabilityProvider>
     </SafeAreaProvider>
   );
 }

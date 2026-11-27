@@ -240,10 +240,10 @@ const alitas: Product = {
       required: true,
       max: 1,
       choices: [
-        { id: 'p6', name: '6 piezas · 1 salsa', price: 99 },
-        { id: 'p12', name: '12 piezas · 2 salsas', price: 179 },
-        { id: 'p24', name: '24 piezas · 3 salsas', price: 299 },
-        { id: 'p32', name: '32 piezas · 4 salsas', price: 389 },
+        { id: 'p6', name: '6 piezas · 1 salsa', summary: '6 piezas', price: 99 },
+        { id: 'p12', summary: '12 piezas', name: '12 piezas · hasta 2 salsas', price: 179 },
+        { id: 'p24', summary: '24 piezas', name: '24 piezas · hasta 3 salsas', price: 299 },
+        { id: 'p32', summary: '32 piezas', name: '32 piezas · hasta 4 salsas', price: 389 },
       ],
     },
     {

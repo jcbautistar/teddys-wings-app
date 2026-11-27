@@ -1,7 +1,8 @@
+import { useRouter } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRANCH, BUSINESS, phoneDisplay } from '@/core/config';
+import { BRANCH, BUSINESS, TEST_MODE, phoneDisplay } from '@/core/config';
 import { useCart } from '@/state/cart';
 import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
@@ -9,6 +10,7 @@ import { colors, font, space } from '@/ui/theme';
 
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { user, signOut } = useSession();
   const { clear } = useCart();
 
@@ -39,6 +41,12 @@ export default function AccountScreen() {
       <Button label="Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />
       <View style={{ height: space.md }} />
       <Button label="Llamar a la sucursal" variant="ghost" onPress={call} />
+
+      {TEST_MODE ? (
+        <View style={{ marginTop: space.xl }}>
+          <Button label="🧑‍🍳 Modo equipo (solo pruebas)" variant="ghost" onPress={() => router.push('/staff')} />
+        </View>
+      ) : null}
 
       <View style={{ height: space.xl }} />
       <Button

@@ -12,9 +12,10 @@ export function visibleGroups(product: Product, selection: Selection): OptionGro
 export function limitsFor(group: OptionGroup, selection: Selection): { min: number; max: number } {
   if (group.limitBy) {
     const picked = (selection[group.limitBy.groupId] ?? [])[0];
-    const exact = picked ? group.limitBy.byChoice[picked] : undefined;
-    if (exact === undefined) return { min: 0, max: 0 };
-    return { min: exact, max: exact };
+    const most = picked ? group.limitBy.byChoice[picked] : undefined;
+    if (most === undefined) return { min: 0, max: 0 };
+    // Se puede elegir desde 1 hasta el máximo del tamaño (ej. 12 piezas: 1 o 2 salsas).
+    return { min: Math.min(1, most), max: most };
   }
   const max = group.max ?? 1;
   const min = group.min ?? (group.required ? 1 : 0);
@@ -93,7 +94,10 @@ export function describeSelection(product: Product, selection: Selection): strin
   const lines: string[] = [];
   for (const group of product.optionGroups) {
     const names = (clean[group.id] ?? [])
-      .map((id) => group.choices.find((c) => c.id === id)?.name)
+      .map((id) => {
+        const c = group.choices.find((x) => x.id === id);
+        return c ? (c.summary ?? c.name) : undefined;
+      })
       .filter((n): n is string => Boolean(n));
     if (!names.length) continue;
     // Un grupo de una sola opción (ej. "Hazla combo") se lee mejor sin el título.

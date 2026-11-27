@@ -113,6 +113,18 @@ export function statusMotion(status: OrderStatus, mode: OrderMode): EmojiMotion 
   }
 }
 
+export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed';
+
+/**
+ * El equipo o el repartidor teclean el código que el cliente les dice.
+ * Solo se puede entregar cuando el pedido ya está listo / en camino.
+ */
+export function verifyHandoff(order: Pick<Order, 'status' | 'handoffCode'>, input: string): HandoffResult {
+  if (!isActive(order)) return 'closed';
+  if (order.status !== 'ready' && order.status !== 'on_the_way') return 'not_ready';
+  return input.replace(/\D/g, '') === order.handoffCode ? 'ok' : 'wrong';
+}
+
 /** Código de 4 dígitos (0000–9999). `random` se puede inyectar para pruebas. */
 export function makeHandoffCode(random: () => number = Math.random): string {
   return String(Math.floor(random() * 10000)).padStart(4, '0');

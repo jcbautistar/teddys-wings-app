@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, type ReactNode } from 
 
 import type { AccessInfo } from '@/core/access';
 import { BRANCH } from '@/core/config';
-import { makeHandoffCode, nextOrderNumber, nextStatus, type Order } from '@/core/orders';
+import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
 
 import { useSession } from './session';
 import { usePersistedState } from './storage';
@@ -17,6 +17,11 @@ type OrdersContext = {
   advance: (orderId: string) => void;
   /** Agrega o cambia los datos de acceso al fraccionamiento (ej. el QR cuando el repartidor ya va en camino). */
   setAccess: (orderId: string, access: AccessInfo | undefined) => void;
+  /**
+   * El equipo o el repartidor teclean el código que el cliente les dice. Si es correcto (y el pedido ya
+   * está listo o en camino) el pedido pasa a "Entregado".
+   */
+  confirmHandoff: (orderId: string, code: string) => HandoffResult;
   /** Marca que el cliente ya fue a calificar en Google. */
   markReviewed: (orderId: string) => void;
 };
@@ -73,9 +78,22 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [setOrders],
   );
 
+  const confirmHandoff = useCallback(
+    (orderId: string, code: string): HandoffResult => {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return 'closed';
+      const result = verifyHandoff(order, code);
+      if (result === 'ok') {
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'delivered' } : o)));
+      }
+      return result;
+    },
+    [orders, setOrders],
+  );
+
   const value = useMemo(
-    () => ({ orders, place, advance, setAccess, markReviewed }),
-    [orders, place, advance, setAccess, markReviewed],
+    () => ({ orders, place, advance, setAccess, markReviewed, confirmHandoff }),
+    [orders, place, advance, setAccess, markReviewed, confirmHandoff],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

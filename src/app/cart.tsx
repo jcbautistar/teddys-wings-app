@@ -2,18 +2,23 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { soldOutInSelection } from '@/core/availability';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { describeSelection, unitPrice } from '@/core/options';
 import { pointsForSubtotal } from '@/core/rewards';
+import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
-import { Button, Stepper } from '@/ui/components';
+import { useRewards } from '@/state/rewards';
+import { Button, Notice, Stepper } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { lines, subtotal, setQty, clear } = useCart();
+  const { activeReward, clearReward } = useRewards();
+  const { soldOut } = useAvailability();
 
   if (lines.length === 0) {
     return (
@@ -21,6 +26,14 @@ export default function CartScreen() {
         <Text style={{ fontSize: 56 }}>🍗</Text>
         <Text style={styles.emptyTitle}>Tu pedido está vacío</Text>
         <Text style={styles.emptySub}>Elige algo rico del menú para empezar.</Text>
+        {activeReward ? (
+          <View style={{ marginTop: space.lg }}>
+            <Notice>
+              🎁 Tienes tu {activeReward.reward.name}
+              {activeReward.choice ? ` (${activeReward.choice})` : ''} listo para tu siguiente pedido. Agrega algo del menú para usarlo.
+            </Notice>
+          </View>
+        ) : null}
         <View style={{ height: space.xl }} />
         <Button label="Ver el menú" onPress={() => router.back()} />
       </View>
@@ -28,6 +41,9 @@ export default function CartScreen() {
   }
 
   const points = pointsForSubtotal(subtotal);
+  // Si algo se agotó después de agregarlo, hay que quitarlo antes de continuar.
+  const gone = new Map(lines.map((l) => [l.id, soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut)]));
+  const anyGone = [...gone.values()].some((g) => g.length > 0);
 
   return (
     <View style={{ flex: 1 }}>
@@ -48,6 +64,9 @@ export default function CartScreen() {
                 </Text>
               ))}
               {line.note ? <Text style={[styles.detail, { fontStyle: 'italic' }]}>“{line.note}”</Text> : null}
+              {(gone.get(line.id) ?? []).length > 0 ? (
+                <Text style={styles.goneText}>Se agotó {gone.get(line.id)![0]}. Quita este producto o cámbialo desde el menú.</Text>
+              ) : null}
               <View style={styles.lineActions}>
                 <Stepper value={line.quantity} min={0} onChange={(q) => setQty(line.id, q)} />
                 <Pressable onPress={() => setQty(line.id, 0)} hitSlop={10} accessibilityRole="button">
@@ -57,6 +76,23 @@ export default function CartScreen() {
             </View>
           );
         })}
+
+        {activeReward ? (
+          <View style={[styles.line, styles.rewardLine]}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={styles.lineName}>🎁 {activeReward.reward.name}</Text>
+              <Text style={[styles.lineTotal, { color: colors.success }]}>Gratis</Text>
+            </View>
+            {activeReward.choice ? <Text style={styles.detail}>{activeReward.choice}</Text> : null}
+            <Text style={styles.detail}>Canje de {activeReward.reward.points} puntos · se descuentan cuando se aprueba tu pago</Text>
+            <View style={styles.lineActions}>
+              <Text style={[styles.detail, { color: colors.success, fontWeight: '700' }]}>Recompensa</Text>
+              <Pressable onPress={clearReward} hitSlop={10} accessibilityRole="button">
+                <Text style={styles.remove}>Quitar</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
 
         <Pressable onPress={clear} hitSlop={10} style={{ alignSelf: 'center', padding: space.md }}>
           <Text style={styles.remove}>Vaciar pedido</Text>
@@ -70,7 +106,7 @@ export default function CartScreen() {
         </View>
         {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {points} puntos</Text> : null}
         <View style={{ height: space.md }} />
-        <Button label="Continuar" onPress={() => router.push('/checkout')} />
+        <Button label="Continuar" onPress={() => router.push('/checkout')} disabled={anyGone} />
       </View>
     </View>
   );
@@ -88,10 +124,12 @@ const styles = StyleSheet.create({
     padding: space.lg,
     marginBottom: space.md,
   },
+  rewardLine: { backgroundColor: '#EEF6EE', borderColor: '#BFDDBF' },
   lineName: { flex: 1, fontSize: font.h3, fontWeight: '700', color: colors.text, marginRight: space.md },
   lineTotal: { fontSize: font.h3, fontWeight: '800', color: colors.brownMid },
   detail: { fontSize: font.small, color: colors.textSoft, marginTop: 4, lineHeight: 20 },
   lineActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space.md },
+  goneText: { fontSize: font.small, color: colors.danger, fontWeight: '700', marginTop: space.sm, lineHeight: 20 },
   remove: { color: colors.danger, fontSize: font.body - 1, fontWeight: '700' },
   footer: {
     position: 'absolute',

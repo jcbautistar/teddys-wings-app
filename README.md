@@ -5,7 +5,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 
 ## Estado actual (bloques 1, 2 y 3)
 - Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
-- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas, aderezos (snacks y alitas), notas.
+- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; con 1 sola, todas iguales), aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
 - Pago **simulado** (aquí se conectará Mercado Pago), creación del pedido, puntos (1 por cada $10) y estado del pedido.
@@ -13,6 +13,10 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Menú en cuadrícula con fotos** (2 columnas) y foto grande en el detalle de cada producto. Las fotos salen del menú en PDF y
   viven en `assets/products/<id>.jpg`; para cambiar una, se reemplaza el archivo con el mismo nombre
   (`src/ui/product-images.ts` las enlaza, y una prueba avisa si a un producto le falta su foto).
+- **Modo equipo (prototipo, solo en modo de prueba)**: en Cuenta → "Modo equipo". Pestaña **Agotados**: un toque marca un producto,
+  salsa, aderezo, doble carne o combo como agotado (con buscador y "Reactivar todo"); el menú lo muestra "Agotado" y el carrito
+  avisa si algo ya se agotó. Pestaña **Entregas**: se teclea el código de 4 dígitos que dice el cliente y, si coincide, el pedido
+  pasa a "Entregado". Hoy vive en este teléfono; con el servidor será compartido en tiempo real y solo para personal con cuenta de equipo.
 - **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
   pedido y los puntos se descuentan solo cuando el pago se aprueba.
 - **Estado del pedido animado** (☑️ → 🧑‍🍳🍔 → 🏍️🔥 → ✅, respeta "Reducir movimiento"), **código de 4 dígitos** para

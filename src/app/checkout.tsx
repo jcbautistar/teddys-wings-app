@@ -4,16 +4,19 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
+import { soldOutInSelection } from '@/core/availability';
 import { validateCheckout, deliveryMessage } from '@/core/checkout';
 import { BRANCH, DELIVERY, SCHEDULE, TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, SAMPLE_COUPONS } from '@/core/coupons';
 import { checkDelivery } from '@/core/delivery';
 import { closedMessage, isOpenAt } from '@/core/hours';
 import { formatMXN } from '@/core/money';
+import { getProduct } from '@/core/menu-data';
 import { computeTotals, type OrderMode } from '@/core/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
 import { normalizePhone } from '@/core/validation';
+import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useRewards } from '@/state/rewards';
@@ -48,6 +51,7 @@ export default function CheckoutScreen() {
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
   const { activeReward, clearReward } = useRewards();
+  const { soldOut } = useAvailability();
 
   const [mode, setMode] = useState<OrderMode>('delivery');
   const [name, setName] = useState(user?.name ?? '');
@@ -89,7 +93,8 @@ export default function CheckoutScreen() {
   const discount = coupon?.discount ?? 0;
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0);
   const open = isOpenAt(new Date(), SCHEDULE);
-  const canPay = open || TEST_MODE;
+  const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
+  const canPay = (open || TEST_MODE) && goneNames.length === 0;
 
   const useGps = async () => {
     setLocating('gps');
@@ -333,6 +338,7 @@ export default function CheckoutScreen() {
           <Text style={styles.sumValue}>{formatMXN(total)}</Text>
         </View>
         {pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganarás {pointsEarned} puntos</Text> : null}
+        {goneNames.length > 0 ? <Text style={styles.footerError}>Se agotó {goneNames[0]}. Regresa al pedido para quitarlo.</Text> : null}
         {submitMsg ? <Text style={styles.footerError}>{submitMsg}</Text> : null}
         <View style={{ height: space.sm }} />
         <Button label={`Continuar al pago · ${formatMXN(total)}`} onPress={submit} disabled={!canPay} />
