@@ -89,6 +89,20 @@ describe('opciones y precio', () => {
     }
   });
 
+  it('alitas: 24 piezas aceptan 1, 2 o 3 salsas y 32 piezas 1 a 4 (nunca más)', () => {
+    const salsas = ['diablo', 'bbq', 'cajun', 'bufalo', 'mezcal'];
+    for (const [tamano, max, price] of [['p24', 3, 299], ['p32', 4, 389]] as const) {
+      const base = { tipo: ['alitas'], tamano: [tamano] };
+      expect(validateSelection(alitas, base)).toEqual(['En "Salsas" elige al menos 1.']);
+      for (let n = 1; n <= max; n++) {
+        const sel = { ...base, salsas: salsas.slice(0, n) };
+        expect(validateSelection(alitas, sel), `${tamano} con ${n}`).toEqual([]);
+        expect(unitPrice(alitas, sel)).toBe(price);
+      }
+      expect(normalizeSelection(alitas, { ...base, salsas }).salsas).toHaveLength(max);
+    }
+  });
+
   it('alitas: sin tamaño pide primero el tamaño', () => {
     const errors = validateSelection(alitas, { tipo: ['boneless'] });
     expect(errors).toContain('En "Tamaño" elige 1.');

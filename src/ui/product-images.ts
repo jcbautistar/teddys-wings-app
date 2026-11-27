@@ -32,7 +32,10 @@ const IMAGES: Record<string, ImageSourcePropType> = {
   'nuggets': require('../../assets/products/nuggets.jpg'),
   'papas-francesa': require('../../assets/products/papas-francesa.jpg'),
   'papas-gajo': require('../../assets/products/papas-gajo.jpg'),
+  'picana': require('../../assets/products/picana.jpg'),
   'porky-burger': require('../../assets/products/porky-burger.jpg'),
+  'rib-eye': require('../../assets/products/rib-eye.jpg'),
+  'sirloin': require('../../assets/products/sirloin.jpg'),
   'smash-teddy': require('../../assets/products/smash-teddy.jpg'),
   'snack-box': require('../../assets/products/snack-box.jpg'),
   'soda-coca-cola': require('../../assets/products/soda-coca-cola.jpg'),
@@ -49,7 +52,7 @@ const CORTE = require('../../assets/products/corte-premium.jpg') as ImageSourceP
 /** Foto del producto, o undefined si todavía no tiene. */
 export function productImage(productId: string): ImageSourcePropType | undefined {
   if (IMAGES[productId]) return IMAGES[productId];
-  // Los 4 cortes premium comparten la misma foto.
-  if (/^(sirloin|picana|rib-eye|wagyu-cross)/.test(productId)) return CORTE;
+  // Wagyu Cross aún no tiene foto propia: usa la genérica de corte premium.
+  if (productId.startsWith('wagyu-cross')) return CORTE;
   return undefined;
 }
