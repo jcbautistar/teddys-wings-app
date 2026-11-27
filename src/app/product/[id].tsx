@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getProduct, noteHintFor } from '@/core/menu-data';
@@ -9,6 +9,7 @@ import { limitsFor, normalizeSelection, unitPrice, validateSelection, visibleGro
 import type { OptionGroup, Selection } from '@/core/types';
 import { useCart } from '@/state/cart';
 import { Button, Stepper } from '@/ui/components';
+import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 function groupHint(group: OptionGroup, selection: Selection): string {
@@ -69,6 +70,11 @@ export default function ProductScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: '' }} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 200 }} keyboardShouldPersistTaps="handled">
+        {productImage(product.id) ? (
+          <View style={styles.hero}>
+            <Image source={productImage(product.id)} style={styles.heroImg} resizeMode="contain" accessibilityLabel={product.name} />
+          </View>
+        ) : null}
         <Text style={styles.name}>{product.name}</Text>
         {product.description ? <Text style={styles.desc}>{product.description}</Text> : null}
 
@@ -139,6 +145,16 @@ export default function ProductScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
+  hero: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.cream,
+    overflow: 'hidden',
+    marginBottom: space.lg,
+    alignItems: 'center',
+  },
+  heroImg: { width: '100%', height: 250 },
   name: { fontSize: font.h1, fontWeight: '800', color: colors.brown },
   desc: { fontSize: font.body, color: colors.textSoft, marginTop: space.sm, lineHeight: 24 },
   groupHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: space.sm },

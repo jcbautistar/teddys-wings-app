@@ -131,7 +131,7 @@ const burgers: Product[] = [
 
 // ---------- Gourmet ----------
 
-// Malteadas: [nombre, precio, descripción]. Se usan en el menú y como extra de los cortes premium.
+// Malteadas: [nombre, precio, descripción].
 const SHAKE_DATA: [string, number, string][] = [
   ['Kinder', 139, 'Malteada premium Kinder.'],
   ['Magnum', 129, 'Malteada premium Magnum.'],
@@ -142,23 +142,14 @@ const SHAKE_DATA: [string, number, string][] = [
   ['Chocolate', 69, 'Malteada clásica.'],
 ];
 
-// Los cortes premium ya incluyen papas (no llevan combo), pero se les puede agregar bebida o malteada
-// al precio normal del menú. SUPUESTO: mismo precio que en la carta; confirmar con el dueño.
+// Los cortes premium ya incluyen papas (no llevan combo), pero se les puede agregar un refresco
+// al precio normal del menú (confirmado por el dueño: solo refrescos, sin malteadas ni fresh).
 const corteExtras: OptionGroup[] = [
   {
-    id: 'bebida-extra',
-    name: '¿Agregas una bebida?',
+    id: 'refresco-extra',
+    name: '¿Agregas un refresco?',
     max: 1,
-    choices: [
-      ...SODA_NAMES.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: SODA_PRICE })),
-      ...FRESH_NAMES.map((n) => ({ id: `fresh-${slug(n)}`, name: `${n} 470 ml`, price: FRESH_PRICE })),
-    ],
-  },
-  {
-    id: 'malteada-extra',
-    name: '¿Agregas una malteada?',
-    max: 1,
-    choices: SHAKE_DATA.map(([n, price]) => ({ id: `malteada-${slug(n)}`, name: n, price })),
+    choices: SODA_NAMES.map((n) => ({ id: `soda-${slug(n)}`, name: `${n} 355 ml`, price: SODA_PRICE })),
   },
 ];
 
@@ -166,7 +157,7 @@ const corteExtras: OptionGroup[] = [
 const cut = (name: string, grams: number, price: number): Product => ({
   id: slug(name),
   categoryId: 'gourmet',
-  name: `${name} ${grams} g`,
+  name: `${name} ${grams}\u00A0g`, // espacio sin salto: evita que la "g" quede sola en otra línea
   description:
     'Corte de carne, mix de quesos gourmet, mermelada de tocino y aderezo Teddy. Incluye 200 g de papas a la francesa.',
   basePrice: price,

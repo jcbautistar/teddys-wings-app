@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { ACCESS_METHODS, accessMethodLabel, cleanAccess, validateAccess } from './access';
@@ -31,17 +32,16 @@ describe('menú: comentarios del dueño', () => {
     }
   });
 
-  it('los cortes premium no llevan combo, pero aceptan bebida y/o malteada opcionales al precio del menú', () => {
+  it('los cortes premium no llevan combo; solo aceptan un refresco opcional al precio del menú', () => {
     for (const id of ['sirloin', 'picana', 'rib-eye', 'wagyu-cross']) {
       const p = Object.values(PRODUCTS_BY_ID).find((x) => x.id.startsWith(id))!;
       expect(p, id).toBeDefined();
-      expect(p.optionGroups.some((g) => g.id === 'combo')).toBe(false);
+      expect(p.optionGroups.map((g) => g.id)).toEqual(['refresco-extra']);
       expect(validateSelection(p, {})).toEqual([]);
-      expect(unitPrice(p, { 'bebida-extra': ['soda-sprite'] })).toBe(p.basePrice + PRODUCTS_BY_ID['soda-sprite'].basePrice);
-      expect(unitPrice(p, { 'malteada-extra': ['malteada-kinder'] })).toBe(p.basePrice + PRODUCTS_BY_ID['malteada-kinder'].basePrice);
-      expect(unitPrice(p, { 'bebida-extra': ['fresh-lichi'], 'malteada-extra': ['malteada-oreo'] })).toBe(
-        p.basePrice + PRODUCTS_BY_ID['fresh-lichi'].basePrice + PRODUCTS_BY_ID['malteada-oreo'].basePrice,
-      );
+      expect(unitPrice(p, { 'refresco-extra': ['soda-sprite'] })).toBe(p.basePrice + PRODUCTS_BY_ID['soda-sprite'].basePrice);
+      // solo refrescos: ni malteadas ni bebidas fresh
+      const ids = p.optionGroups[0].choices.map((c) => c.id);
+      expect(ids.every((c) => c.startsWith('soda-'))).toBe(true);
     }
   });
 
@@ -165,5 +165,23 @@ describe('canje de recompensas', () => {
     const fresh = REWARD_CATALOG.find((r) => r.id === 'fresh')!;
     const names = PRODUCTS.filter((p) => p.categoryId === 'bebidas').map((p) => p.name);
     for (const c of fresh.choices!) expect(names).toContain(c);
+  });
+});
+
+describe('fotos del menú', () => {
+  const imagesModule = readFileSync('src/ui/product-images.ts', 'utf8');
+
+  it('todos los productos tienen foto (los cortes premium comparten una)', () => {
+    for (const p of PRODUCTS) {
+      const isCorte = /^(sirloin|picana|rib-eye|wagyu-cross)/.test(p.id);
+      const file = isCorte ? 'corte-premium' : p.id;
+      expect(existsSync(`assets/products/${file}.jpg`), `falta la foto de ${p.id}`).toBe(true);
+      if (!isCorte) expect(imagesModule, `product-images.ts no incluye ${p.id}`).toContain(`'${p.id}': require(`);
+    }
+  });
+
+  it('no hay fotos sin usar en product-images.ts', () => {
+    const keys = [...imagesModule.matchAll(/'([a-z0-9-]+)': require/g)].map((m) => m[1]);
+    for (const k of keys) expect(PRODUCTS_BY_ID[k], `${k} no existe en el menú`).toBeDefined();
   });
 });

@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BRANCH, BUSINESS } from '@/core/config';
@@ -12,6 +12,7 @@ import { useCart } from '@/state/cart';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Chip, Logo } from '@/ui/components';
+import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function MenuScreen() {
@@ -61,8 +62,12 @@ export default function MenuScreen() {
       </View>
 
       <FlatList
-        data={products}
-        keyExtractor={(p) => p.id}
+        // Cuadrícula de 2 columnas; si la cantidad es impar se agrega un hueco para que el último no se estire.
+        data={products.length % 2 === 1 ? [...products, null] : products}
+        keyExtractor={(p, i) => p?.id ?? `hueco-${i}`}
+        numColumns={2}
+        key={category.id}
+        columnWrapperStyle={{ gap: space.md }}
         contentContainerStyle={{ padding: space.lg, paddingBottom: count > 0 ? 110 : space.xl }}
         ListHeaderComponent={
           <View style={{ marginBottom: space.md }}>
@@ -72,38 +77,45 @@ export default function MenuScreen() {
         }
         ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
         renderItem={({ item }) => {
+          if (!item) return <View style={{ flex: 1 }} />;
           const simple = item.optionGroups.length === 0;
+          const photo = productImage(item.id);
           return (
             <Pressable
               onPress={() => open(item)}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, desde ${formatMXN(startingPrice(item))}`}
-              style={({ pressed }) => [styles.row, pressed && { opacity: 0.9 }]}
+              style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={styles.name}>{item.name}</Text>
-                {item.description ? (
-                  <Text style={styles.desc} numberOfLines={3}>
-                    {item.description}
-                  </Text>
-                ) : null}
-                <Text style={styles.price}>
-                  {simple ? '' : 'Desde '}
-                  {formatMXN(startingPrice(item))}
-                </Text>
+              <View style={styles.photoBox}>
+                {photo ? (
+                  <Image source={photo} style={styles.photo} resizeMode="contain" accessibilityIgnoresInvertColors />
+                ) : (
+                  <Text style={{ fontSize: 48 }}>🍗</Text>
+                )}
               </View>
-              {simple ? (
-                <Pressable
-                  accessibilityLabel={`Agregar ${item.name}`}
-                  onPress={() => add(item, {}, 1)}
-                  style={styles.addBtn}
-                  hitSlop={8}
-                >
-                  <Text style={styles.addText}>+</Text>
-                </Pressable>
-              ) : (
-                <Text style={styles.chevron}>›</Text>
-              )}
+              <View style={styles.cardBody}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {item.name}
+                </Text>
+                <View style={styles.cardFoot}>
+                  <Text style={styles.price}>
+                    {simple ? '' : 'Desde '}
+                    {formatMXN(startingPrice(item))}
+                  </Text>
+                  {simple ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Agregar ${item.name}`}
+                      onPress={() => add(item, {}, 1)}
+                      style={styles.addBtn}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.addText}>+</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
             </Pressable>
           );
         }}
@@ -137,28 +149,28 @@ const styles = StyleSheet.create({
   branch: { fontSize: font.small, color: colors.textSoft },
   sectionTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   sectionSub: { fontSize: font.small, color: colors.textSoft, marginTop: 2 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  card: {
+    flex: 1,
     backgroundColor: colors.white,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.cream,
-    padding: space.lg,
-    minHeight: 84,
+    overflow: 'hidden',
   },
-  name: { fontSize: font.h3, fontWeight: '700', color: colors.text },
-  desc: { fontSize: font.small, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
-  price: { fontSize: font.body, fontWeight: '800', color: colors.brownMid, marginTop: space.sm },
-  chevron: { fontSize: 32, color: colors.tan, marginLeft: space.md },
+  photoBox: { aspectRatio: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: '100%', height: '100%' },
+  cardBody: { padding: space.md, paddingTop: space.xs },
+  name: { fontSize: font.body - 1, fontWeight: '800', color: colors.text, minHeight: 40, lineHeight: 20 },
+  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: space.xs },
+  price: { fontSize: font.body, fontWeight: '800', color: colors.brownMid, flexShrink: 1 },
   addBtn: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: colors.honey,
     alignItems: 'center',
     justifyContent: 'center',
-    marginLeft: space.md,
+    marginLeft: space.sm,
   },
   addText: { fontSize: 28, fontWeight: '700', color: colors.brown, lineHeight: 32 },
   cartBar: {
