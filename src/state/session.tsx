@@ -6,9 +6,13 @@ import {
   cleanEmail,
   cleanOtp,
   isStaffRole,
+  isUnconfirmedError,
   needsProfile as userNeedsProfile,
   validateEmailInput,
+  validatePassword,
   validateProfile,
+  validateRegistration,
+  type RegistrationInput,
   type StaffRole,
 } from '@/core/auth';
 import { TEST_MODE } from '@/core/config';
@@ -27,10 +31,21 @@ type SessionContext = {
   ready: boolean;
   /** Entró, pero todavía falta su nombre o celular. */
   needsProfile: boolean;
-  /** Manda el código de 6 dígitos al correo. Regresa un mensaje de error en español, o null si salió bien. */
-  requestCode: (email: string) => Promise<string | null>;
-  /** Confirma el código. Regresa un mensaje de error en español, o null si entró. */
-  verifyCode: (email: string, code: string) => Promise<string | null>;
+  /**
+   * Crea la cuenta (nombre, celular, correo, contraseña). Con "Confirmar correo" activo en Supabase,
+   * manda un código de 6 dígitos al correo y `needsCode` es true. Los errores vienen ya en español.
+   */
+  signUp: (input: RegistrationInput) => Promise<{ error: string | null; needsCode: boolean }>;
+  /** Confirma que el correo es suyo con el código del correo. Si sale bien, entra a la app. */
+  confirmEmail: (email: string, code: string) => Promise<string | null>;
+  /** Manda otro código de confirmación al correo. */
+  resendConfirmation: (email: string) => Promise<string | null>;
+  /** Entra con correo y contraseña. `unconfirmed` = la cuenta existe pero falta confirmar el correo. */
+  signIn: (email: string, password: string) => Promise<{ error: string | null; unconfirmed: boolean }>;
+  /** "Olvidé mi contraseña": manda un código de 6 dígitos al correo. */
+  requestPasswordReset: (email: string) => Promise<string | null>;
+  /** Cambia la contraseña con el código del correo; si sale bien, entra a la app. */
+  resetPassword: (email: string, code: string, newPassword: string) => Promise<string | null>;
   saveProfile: (name: string, phone: string) => Promise<string | null>;
   /** Solo en modo de prueba: entrar sin cuenta (los datos quedan en este teléfono). */
   startDemo: () => void;
@@ -48,8 +63,8 @@ const toAuthUser = (u: { id: string; email?: string | null } | null | undefined)
 const NETWORK_ERROR = 'No hay conexión con el servidor. Revisa tu internet e inténtalo otra vez.';
 
 /**
- * Sesión real con Supabase: el cliente escribe su correo, le llega un código de 6 dígitos y entra
- * (sin contraseñas). Nombre y celular se guardan en su perfil del servidor.
+ * Sesión real con Supabase: crear cuenta con correo y contraseña, confirmar que el correo es suyo con un
+ * código de 6 dígitos, y entrar con correo y contraseña. Nombre y celular se guardan en su perfil del servidor.
  * En modo de prueba además existe "entrar sin cuenta" (demo local), útil para enseñar la app.
  */
 export function SessionProvider({ children }: { children: ReactNode }) {
@@ -58,6 +73,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [staff, setStaff] = useState<StaffInfo | null>(null);
+  // Cambiando la contraseña: el código ya abrió una sesión, pero no se entra a la app hasta terminar.
+  const [recovering, setRecovering] = useState(false);
   const [demo, setDemo, demoReady] = usePersistedState<User | null>('tw:demo', null);
 
   // 1) Sesión guardada + cambios (entrar, salir, renovar).
@@ -118,41 +135,133 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [authId]);
 
   const user = useMemo<User | null>(() => {
+    if (recovering) return null;
     if (authUser) {
       return { id: authUser.id, email: authUser.email, name: profile?.name ?? '', phone: profile?.phone || undefined };
     }
     return demo;
-  }, [authUser, profile, demo]);
+  }, [authUser, profile, demo, recovering]);
 
-  const requestCode = useCallback(async (raw: string) => {
-    const invalid = validateEmailInput(raw);
+  const enter = useCallback((u: { id: string; email?: string | null } | null | undefined) => {
+    if (!u) return;
+    setAuthUser(toAuthUser(u));
+    setAuthReady(true);
+  }, []);
+
+  const signUp = useCallback(async (input: RegistrationInput) => {
+    const problem = Object.values(validateRegistration(input))[0];
+    if (problem) return { error: problem, needsCode: false };
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: cleanEmail(input.email),
+        password: input.password,
+        // El servidor copia estos datos al perfil (ver supabase/migrations).
+        options: { data: { name: input.name.trim(), phone: normalizePhone(input.phone) } },
+      });
+      if (error) return { error: authErrorMessage(error), needsCode: false };
+      // Correo que ya tenía cuenta confirmada: Supabase no avisa con error (para no revelar quién está registrado).
+      if (data.user && (data.user.identities?.length ?? 1) === 0) {
+        return { error: authErrorMessage({ code: 'user_already_exists' }), needsCode: false };
+      }
+      if (data.session?.user) {
+        enter(data.session.user); // "Confirmar correo" apagado: entra directo.
+        return { error: null, needsCode: false };
+      }
+      return { error: null, needsCode: true };
+    } catch {
+      return { error: NETWORK_ERROR, needsCode: false };
+    }
+  }, [enter]);
+
+  const confirmEmail = useCallback(
+    async (rawEmail: string, rawCode: string) => {
+      const token = cleanOtp(rawCode);
+      if (token.length !== OTP_LENGTH) return `Escribe los ${OTP_LENGTH} dígitos del código.`;
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail(rawEmail), token, type: 'signup' });
+        if (error) return authErrorMessage(error);
+        enter(data.session?.user);
+        return null;
+      } catch {
+        return NETWORK_ERROR;
+      }
+    },
+    [enter],
+  );
+
+  const resendConfirmation = useCallback(async (rawEmail: string) => {
+    const invalid = validateEmailInput(rawEmail);
     if (invalid) return invalid;
     try {
-      const { error } = await supabase.auth.signInWithOtp({
-        email: cleanEmail(raw),
-        options: { shouldCreateUser: true },
-      });
+      const { error } = await supabase.auth.resend({ type: 'signup', email: cleanEmail(rawEmail) });
       return error ? authErrorMessage(error) : null;
     } catch {
       return NETWORK_ERROR;
     }
   }, []);
 
-  const verifyCode = useCallback(async (rawEmail: string, rawCode: string) => {
-    const token = cleanOtp(rawCode);
-    if (token.length !== OTP_LENGTH) return `Escribe los ${OTP_LENGTH} dígitos del código.`;
-    try {
-      const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail(rawEmail), token, type: 'email' });
-      if (error) return authErrorMessage(error);
-      if (data.session?.user) {
-        setAuthUser(toAuthUser(data.session.user));
-        setAuthReady(true);
+  const signIn = useCallback(
+    async (rawEmail: string, password: string) => {
+      const invalid = validateEmailInput(rawEmail);
+      if (invalid) return { error: invalid, unconfirmed: false };
+      if (!password) return { error: 'Escribe tu contraseña.', unconfirmed: false };
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: cleanEmail(rawEmail), password });
+        if (error) return { error: authErrorMessage(error), unconfirmed: isUnconfirmedError(error) };
+        enter(data.session?.user);
+        return { error: null, unconfirmed: false };
+      } catch {
+        return { error: NETWORK_ERROR, unconfirmed: false };
       }
-      return null;
+    },
+    [enter],
+  );
+
+  const requestPasswordReset = useCallback(async (rawEmail: string) => {
+    const invalid = validateEmailInput(rawEmail);
+    if (invalid) return invalid;
+    try {
+      // Por seguridad Supabase responde igual exista o no la cuenta.
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail(rawEmail));
+      return error ? authErrorMessage(error) : null;
     } catch {
       return NETWORK_ERROR;
     }
   }, []);
+
+  const resetPassword = useCallback(
+    async (rawEmail: string, rawCode: string, newPassword: string) => {
+      const token = cleanOtp(rawCode);
+      if (token.length !== OTP_LENGTH) return `Escribe los ${OTP_LENGTH} dígitos del código.`;
+      const weak = validatePassword(newPassword);
+      if (weak) return weak;
+      // Mientras tanto no se muestra la app: el código abre una sesión, pero primero hay que cambiar la contraseña.
+      setRecovering(true);
+      try {
+        const { data, error } = await supabase.auth.verifyOtp({ email: cleanEmail(rawEmail), token, type: 'recovery' });
+        if (error || !data.session?.user) {
+          setRecovering(false);
+          return error ? authErrorMessage(error) : authErrorMessage({});
+        }
+        const { error: updateError } = await supabase.auth.updateUser({ password: newPassword });
+        if (updateError) {
+          await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+          setAuthUser(null);
+          setRecovering(false);
+          return `${authErrorMessage(updateError)} Pide un código nuevo para intentarlo otra vez.`;
+        }
+        enter(data.session.user);
+        setRecovering(false); // contraseña cambiada: entra a la app
+        return null;
+      } catch {
+        await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+        setAuthUser(null);
+        setRecovering(false);
+        return NETWORK_ERROR;
+      }
+    },
+    [enter],
+  );
 
   const saveProfile = useCallback(
     async (rawName: string, rawPhone: string) => {
@@ -206,15 +315,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       staff: authUser ? staff : null,
-      ready: authReady && demoReady && (!authUser || profileLoaded),
+      ready: authReady && demoReady && (!authUser || recovering || profileLoaded),
       needsProfile: userNeedsProfile(user),
-      requestCode,
-      verifyCode,
+      signUp,
+      confirmEmail,
+      resendConfirmation,
+      signIn,
+      requestPasswordReset,
+      resetPassword,
       saveProfile,
       startDemo,
       signOut,
     }),
-    [user, authUser, staff, authReady, demoReady, profileLoaded, requestCode, verifyCode, saveProfile, startDemo, signOut],
+    [
+      user,
+      authUser,
+      staff,
+      authReady,
+      demoReady,
+      profileLoaded,
+      recovering,
+      signUp,
+      confirmEmail,
+      resendConfirmation,
+      signIn,
+      requestPasswordReset,
+      resetPassword,
+      saveProfile,
+      startDemo,
+      signOut,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

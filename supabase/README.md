@@ -37,25 +37,34 @@ values ('<uuid del usuario>', 'manager', 'calimaya');
 
 3. Para quitarle el acceso: `update public.staff set active = false where user_id = '<uuid>';` (y cerrar sus sesiones).
 
-## Inicio de sesión (correo + código de 6 dígitos)
+## Cuentas: correo + contraseña, con correo de verificación
 
-La app llama a `signInWithOtp` (manda el código) y `verifyOtp` (lo confirma). Para que el correo lleve el **código** y no un enlace:
+Flujo de la app:
+1. **Crear cuenta** (`signUp`): nombre, celular, correo y contraseña (mínimo 8). Supabase guarda la cuenta como *sin confirmar* y manda un correo con un **código de 6 dígitos**.
+2. La persona escribe el código en la app (`verifyOtp` tipo `signup`) → el correo queda **confirmado** y entra. Sin confirmar no puede entrar (así no hay correos inventados).
+3. **Entrar** (`signInWithPassword`) con correo y contraseña. Si su correo quedó sin confirmar, la app le manda otro código y le pide escribirlo.
+4. **Olvidé mi contraseña** (`resetPasswordForEmail` + `verifyOtp` tipo `recovery` + `updateUser`): código por correo y contraseña nueva.
 
-1. Supabase → **Authentication → Emails → Templates**.
-2. Editar **Confirm signup** (clientes nuevos) y **Magic link** (clientes que regresan) y poner `{{ .Token }}` en el cuerpo, por ejemplo:
+Nombre y celular viajan como datos del registro y un *trigger* (`handle_new_user`) los copia a la tabla `profiles`.
+
+### Ajustes en el panel de Supabase (los hace el dueño, una sola vez)
+
+Enlaces directos (proyecto `qdgrxnxgwracccwwyydm`):
+- Proveedor Email: <https://supabase.com/dashboard/project/qdgrxnxgwracccwwyydm/auth/providers> → **Email**: activado, **Confirm email** activado, largo mínimo de contraseña **8**.
+- Plantillas: <https://supabase.com/dashboard/project/qdgrxnxgwracccwwyydm/auth/templates> → editar **Confirm signup** y **Reset password**
+  para que el correo lleve el **código** (`{{ .Token }}`) y no un enlace. Cuerpo de ejemplo (el mismo sirve para las dos, cambiando el título):
 
 ```html
 <h2>Tu código de Teddy's Wings</h2>
-<p>Escríbelo en la app para entrar:</p>
+<p>Escríbelo en la app para confirmar tu correo:</p>
 <p style="font-size:32px;letter-spacing:6px;font-weight:bold">{{ .Token }}</p>
 <p>Si no fuiste tú, ignora este correo.</p>
 ```
 
-   Asunto sugerido: `{{ .Token }} es tu código de Teddy's Wings`.
-3. **Authentication → Sign In / Providers → Email**: dejar activado el correo y el largo del código en 6.
-4. **Importante antes de abrir al público**: el envío de correos incluido en Supabase es solo para pruebas (muy pocos por hora y a veces
-   solo a miembros del equipo). Para clientes reales configurar un SMTP propio (Authentication → Emails → SMTP Settings), por ejemplo
-   Resend o Brevo con un correo del dominio `teddyswings.com`.
+  Asunto sugerido: `{{ .Token }} es tu código de Teddy's Wings`. (La plantilla *Magic link* ya no se usa.)
+- **Importante antes de abrir al público**: el envío de correos incluido en Supabase es solo para pruebas (muy pocos por hora y a veces
+  solo a miembros del equipo). Para clientes reales configurar un SMTP propio (Authentication → Emails → SMTP Settings), por ejemplo
+  Resend o Brevo con un correo del dominio `teddyswings.com`.
 
 ## Pendiente de conectar
 

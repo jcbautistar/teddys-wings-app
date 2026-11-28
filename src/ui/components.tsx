@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, font, radius, space, TOUCH } from './theme';
@@ -61,6 +61,37 @@ export function TextField({ label, error, hint, style, ...rest }: FieldProps) {
         {...rest}
         style={[styles.input, error ? { borderColor: colors.danger } : null, style]}
       />
+      {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+    </View>
+  );
+}
+
+/** Campo de contraseña con botón para ver lo que se escribe (importante para que nadie se equivoque al crearla). */
+export function PasswordField({ label, error, hint, style, ...rest }: FieldProps) {
+  const [shown, setShown] = useState(false);
+  return (
+    <View style={{ marginBottom: space.lg }}>
+      <Text style={styles.label}>{label}</Text>
+      <View>
+        <TextInput
+          placeholderTextColor="#9A8F80"
+          autoCapitalize="none"
+          autoCorrect={false}
+          maxLength={72}
+          {...rest}
+          secureTextEntry={!shown}
+          style={[styles.input, { paddingRight: 92 }, error ? { borderColor: colors.danger } : null, style]}
+        />
+        <Pressable
+          onPress={() => setShown((v) => !v)}
+          accessibilityRole="button"
+          accessibilityLabel={shown ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+          hitSlop={8}
+          style={styles.reveal}
+        >
+          <Text style={styles.revealText}>{shown ? 'Ocultar' : 'Mostrar'}</Text>
+        </Pressable>
+      </View>
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
   );
@@ -149,6 +180,8 @@ const styles = StyleSheet.create({
     fontSize: font.body,
     color: colors.text,
   },
+  reveal: { position: 'absolute', right: 0, top: 0, bottom: 0, paddingHorizontal: space.lg, justifyContent: 'center' },
+  revealText: { fontSize: font.small, fontWeight: '800', color: colors.brownMid },
   error: { color: colors.danger, fontSize: font.small, marginTop: space.xs },
   hint: { color: colors.textSoft, fontSize: font.small, marginTop: space.xs },
   chip: {
