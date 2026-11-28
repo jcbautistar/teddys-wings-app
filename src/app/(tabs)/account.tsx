@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRANCH, BUSINESS, TEST_MODE, phoneDisplay } from '@/core/config';
+import { ROLE_LABEL } from '@/core/auth';
+import { BRANCH, BUSINESS, TEST_MODE, getBranch, phoneDisplay } from '@/core/config';
 import { useCart } from '@/state/cart';
 import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
@@ -11,7 +12,7 @@ import { colors, font, space } from '@/ui/theme';
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, signOut } = useSession();
+  const { user, staff, signOut } = useSession();
   const { clear } = useCart();
 
   const whatsapp = () => Linking.openURL(`https://wa.me/52${BRANCH.phone}`);
@@ -25,6 +26,12 @@ export default function AccountScreen() {
         <Text style={styles.name}>{user?.name}</Text>
         {user?.phone ? <Text style={styles.line}>Celular: {phoneDisplay(user.phone)}</Text> : null}
         {user?.email ? <Text style={styles.line}>Correo: {user.email}</Text> : null}
+        {staff ? (
+          <Text style={styles.role}>
+            Cuenta de equipo: {ROLE_LABEL[staff.role]}
+            {staff.branchId ? ` · ${getBranch(staff.branchId).name}` : ''}
+          </Text>
+        ) : null}
       </Card>
 
       <Text style={styles.section}>Sucursal</Text>
@@ -59,7 +66,10 @@ export default function AccountScreen() {
       />
 
       <View style={{ height: space.xl }} />
-      <Notice>Versión de prueba 1.0. Tus datos se guardan solo en este teléfono.</Notice>
+      <Notice>
+        Versión de prueba 1.0. Tu cuenta ya es real; los pedidos, puntos y agotados de prueba se guardan solo en este
+        teléfono.
+      </Notice>
     </ScrollView>
   );
 }
@@ -69,4 +79,5 @@ const styles = StyleSheet.create({
   section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.xl, marginBottom: space.md },
   name: { fontSize: font.h3, fontWeight: '800', color: colors.text },
   line: { fontSize: font.body, color: colors.textSoft, marginTop: space.xs },
+  role: { fontSize: font.body, color: colors.brown, fontWeight: '800', marginTop: space.sm },
 });

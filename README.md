@@ -4,7 +4,10 @@ App móvil (iOS + Android) para pedir en Teddy's Wings: menú, pickup o delivery
 Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — sucursal Calimaya.**
 
 ## Estado actual (bloques 1, 2 y 3)
-- Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
+- **Inicio de sesión real con correo y código de 6 dígitos (Supabase, sin contraseñas)**: el cliente escribe su correo, le llega el
+  código y entra; la primera vez se le pide nombre y celular (se guardan en su perfil del servidor). Las cuentas de equipo (encargado,
+  cocina, repartidor) se reconocen por su rol en la tabla `staff` y se ve en Cuenta. En modo de prueba existe además "Probar sin cuenta".
+  Para que lleguen los correos hay que editar las plantillas de correo y, para clientes reales, configurar un SMTP propio (ver `supabase/README.md`).
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; las piezas se reparten en partes iguales y la app muestra cuántas lleva cada salsa, ej. 32 piezas con 3 salsas = 11, 11 y 10), aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).

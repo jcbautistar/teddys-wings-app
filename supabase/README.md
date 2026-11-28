@@ -37,8 +37,28 @@ values ('<uuid del usuario>', 'manager', 'calimaya');
 
 3. Para quitarle el acceso: `update public.staff set active = false where user_id = '<uuid>';` (y cerrar sus sesiones).
 
+## Inicio de sesión (correo + código de 6 dígitos)
+
+La app llama a `signInWithOtp` (manda el código) y `verifyOtp` (lo confirma). Para que el correo lleve el **código** y no un enlace:
+
+1. Supabase → **Authentication → Emails → Templates**.
+2. Editar **Confirm signup** (clientes nuevos) y **Magic link** (clientes que regresan) y poner `{{ .Token }}` en el cuerpo, por ejemplo:
+
+```html
+<h2>Tu código de Teddy's Wings</h2>
+<p>Escríbelo en la app para entrar:</p>
+<p style="font-size:32px;letter-spacing:6px;font-weight:bold">{{ .Token }}</p>
+<p>Si no fuiste tú, ignora este correo.</p>
+```
+
+   Asunto sugerido: `{{ .Token }} es tu código de Teddy's Wings`.
+3. **Authentication → Sign In / Providers → Email**: dejar activado el correo y el largo del código en 6.
+4. **Importante antes de abrir al público**: el envío de correos incluido en Supabase es solo para pruebas (muy pocos por hora y a veces
+   solo a miembros del equipo). Para clientes reales configurar un SMTP propio (Authentication → Emails → SMTP Settings), por ejemplo
+   Resend o Brevo con un correo del dominio `teddyswings.com`.
+
 ## Pendiente de conectar
 
-- Inicio de sesión real en la app (correo con código, Google, celular).
+- Inicio de sesión con Google y con celular (SMS tiene costo; se decide después).
 - Escribir los pedidos y puntos desde una función de servidor al confirmarse el pago (Mercado Pago).
 - Cupones y panel del dueño.

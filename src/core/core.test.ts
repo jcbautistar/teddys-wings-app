@@ -16,7 +16,7 @@ import {
 } from './options';
 import { REWARD_CATALOG, canRedeem, pointsBalance, pointsForSubtotal, redeem } from './rewards';
 import type { CartLine, LedgerEntry } from './types';
-import { isMxPhone, normalizePhone, parseIdentifier, validateRegistration } from './validation';
+import { isMxPhone, normalizePhone } from './validation';
 
 const teddy = PRODUCTS_BY_ID['teddy-burger'];
 const alitas = PRODUCTS_BY_ID['alitas-boneless'];
@@ -257,22 +257,5 @@ describe('validación de cuenta', () => {
     expect(normalizePhone('(722) 123-4567')).toBe('7221234567');
     expect(normalizePhone('5217221234567')).toBe('7221234567');
     expect(isMxPhone('722123456')).toBe(false);
-  });
-
-  it('el registro pide nombre, contraseña y correo o celular', () => {
-    const ok = { name: 'Ana', email: '', phone: '7221234567', password: 'abc123' };
-    expect(validateRegistration(ok)).toEqual({});
-    expect(validateRegistration({ ...ok, phone: '', email: 'ana@correo.com' })).toEqual({});
-    expect(validateRegistration({ ...ok, phone: '' }).contact).toBeDefined();
-    expect(validateRegistration({ ...ok, email: 'ana@' }).email).toBeDefined();
-    expect(validateRegistration({ ...ok, password: '123' }).password).toBeDefined();
-    expect(validateRegistration({ ...ok, name: ' ' }).name).toBeDefined();
-  });
-
-  it('el inicio de sesión distingue correo y celular', () => {
-    expect(parseIdentifier(' Ana@Correo.com ')).toEqual({ kind: 'email', value: 'ana@correo.com' });
-    expect(parseIdentifier('722 123 4567')).toEqual({ kind: 'phone', value: '7221234567' });
-    expect(parseIdentifier('hola')).toBeNull();
-    expect(parseIdentifier('')).toBeNull();
   });
 });

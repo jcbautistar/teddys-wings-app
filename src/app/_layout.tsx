@@ -14,7 +14,7 @@ import { Logo } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
 function Navigation() {
-  const { user, ready } = useSession();
+  const { user, ready, needsProfile } = useSession();
 
   if (!ready) {
     return (
@@ -34,7 +34,7 @@ function Navigation() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={!!user && !needsProfile}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="product/[id]" options={{ ...header, title: '' }} />
         <Stack.Screen name="cart" options={{ ...header, title: 'Tu pedido' }} />
@@ -43,8 +43,12 @@ function Navigation() {
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
       </Stack.Protected>
       {/* Modo equipo: por ahora solo en modo de prueba. Con el servidor entrará solo personal con cuenta de equipo. */}
-      <Stack.Protected guard={!!user && TEST_MODE}>
+      <Stack.Protected guard={!!user && !needsProfile && TEST_MODE}>
         <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
+      </Stack.Protected>
+      {/* Primera vez: falta su nombre y celular. */}
+      <Stack.Protected guard={!!user && needsProfile}>
+        <Stack.Screen name="complete-profile" />
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />

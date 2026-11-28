@@ -70,6 +70,16 @@ export const SCHEDULE = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes
  */
 export const TEST_MODE = true;
 
+/**
+ * Servidor (Supabase). La clave "publishable" es pública por diseño: va dentro de la app.
+ * Lo que protege los datos son las reglas de seguridad de la base (ver supabase/README.md).
+ * NUNCA poner aquí la clave "secret" ni la "service_role".
+ */
+export const SUPABASE = {
+  url: process.env.EXPO_PUBLIC_SUPABASE_URL ?? 'https://qdgrxnxgwracccwwyydm.supabase.co',
+  publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_HOERko6Rv52W6suRQMLHgA_C3BaerCp',
+};
+
 /** 55, 56, 33 y 81 se leen 2-4-4 (ej. 56 5928 1030); el resto del país, 3-3-4 (ej. 722 123 4567). */
 export const phoneDisplay = (digits: string) => {
   if (digits.length !== 10) return digits;
