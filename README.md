@@ -5,7 +5,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 
 ## Estado actual (bloques 1, 2 y 3)
 - Registro e inicio de sesión (modo de prueba: cuentas guardadas solo en el teléfono).
-- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; con 1 sola, todas iguales), aderezos (snacks y alitas), notas.
+- Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; las piezas se reparten en partes iguales y la app muestra cuántas lleva cada salsa, ej. 32 piezas con 3 salsas = 11, 11 y 10), aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
 - Pago **simulado** (aquí se conectará Mercado Pago), creación del pedido, puntos (1 por cada $10) y estado del pedido.

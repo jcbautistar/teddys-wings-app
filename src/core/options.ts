@@ -93,10 +93,14 @@ export function describeSelection(product: Product, selection: Selection): strin
   const clean = normalizeSelection(product, selection);
   const lines: string[] = [];
   for (const group of product.optionGroups) {
+    // Con 2 o más salsas se anota cuántas piezas lleva cada una (ej. "Diablo (11 pzas)").
+    const split = pieceSplit(product, clean, group);
     const names = (clean[group.id] ?? [])
       .map((id) => {
         const c = group.choices.find((x) => x.id === id);
-        return c ? (c.summary ?? c.name) : undefined;
+        if (!c) return undefined;
+        const n = split && split.length > 1 ? split.find((s) => s.id === id)?.pieces : undefined;
+        return `${c.summary ?? c.name}${n ? ` (${n} pzas)` : ''}`;
       })
       .filter((n): n is string => Boolean(n));
     if (!names.length) continue;
@@ -105,4 +109,43 @@ export function describeSelection(product: Product, selection: Selection): strin
     lines.push(single ? names[0] : `${group.name}: ${names.join(', ')}`);
   }
   return lines;
+}
+
+/** Reparte `total` piezas entre `count` salsas en partes iguales; las sobrantes van a las primeras. */
+export function splitPieces(total: number, count: number): number[] {
+  if (total <= 0 || count <= 0) return [];
+  const base = Math.floor(total / count);
+  const extra = total % count;
+  return Array.from({ length: count }, (_, i) => base + (i < extra ? 1 : 0));
+}
+
+/**
+ * Piezas que lleva cada opción elegida de un grupo que reparte piezas (las salsas),
+ * en el orden en que se eligieron. null si el grupo no reparte o aún no hay tamaño/elección.
+ */
+export function pieceSplit(
+  product: Product,
+  selection: Selection,
+  group: OptionGroup,
+): { id: string; pieces: number }[] | null {
+  if (!group.splitsPieces || !group.limitBy) return null;
+  const sizeGroup = product.optionGroups.find((g) => g.id === group.limitBy?.groupId);
+  const sizeId = (selection[group.limitBy.groupId] ?? [])[0];
+  const total = sizeGroup?.choices.find((c) => c.id === sizeId)?.pieces;
+  const picked = selection[group.id] ?? [];
+  if (!total || picked.length === 0) return null;
+  const parts = splitPieces(total, picked.length);
+  return picked.map((id, i) => ({ id, pieces: parts[i] }));
+}
+
+/** ¿Este tamaño deja piezas sobrantes con alguna cantidad de salsas? (ej. 32 piezas entre 3) */
+export function splitHasRemainder(product: Product, selection: Selection, group: OptionGroup): boolean {
+  if (!group.splitsPieces || !group.limitBy) return false;
+  const sizeGroup = product.optionGroups.find((g) => g.id === group.limitBy?.groupId);
+  const sizeId = (selection[group.limitBy.groupId] ?? [])[0];
+  const total = sizeGroup?.choices.find((c) => c.id === sizeId)?.pieces;
+  const { max } = limitsFor(group, selection);
+  if (!total) return false;
+  for (let k = 2; k <= max; k++) if (total % k !== 0) return true;
+  return false;
 }

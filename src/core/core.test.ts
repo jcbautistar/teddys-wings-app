@@ -4,7 +4,16 @@ import { addLine, cartCount, cartSubtotal, lineKey, setQuantity } from './cart';
 import { checkDelivery, distanceKm } from './delivery';
 import { PRODUCTS, PRODUCTS_BY_ID, getProduct } from './menu-data';
 import { formatMXN } from './money';
-import { describeSelection, normalizeSelection, startingPrice, unitPrice, validateSelection } from './options';
+import {
+  describeSelection,
+  normalizeSelection,
+  pieceSplit,
+  splitHasRemainder,
+  splitPieces,
+  startingPrice,
+  unitPrice,
+  validateSelection,
+} from './options';
 import { REWARD_CATALOG, canRedeem, pointsBalance, pointsForSubtotal, redeem } from './rewards';
 import type { CartLine, LedgerEntry } from './types';
 import { isMxPhone, normalizePhone, parseIdentifier, validateRegistration } from './validation';
@@ -101,6 +110,37 @@ describe('opciones y precio', () => {
       }
       expect(normalizeSelection(alitas, { ...base, salsas }).salsas).toHaveLength(max);
     }
+  });
+
+  it('alitas: reparte las piezas en partes iguales entre las salsas (las sobrantes, a las primeras)', () => {
+    expect(splitPieces(12, 2)).toEqual([6, 6]);
+    expect(splitPieces(24, 3)).toEqual([8, 8, 8]);
+    expect(splitPieces(32, 3)).toEqual([11, 11, 10]);
+    expect(splitPieces(32, 4)).toEqual([8, 8, 8, 8]);
+    expect(splitPieces(12, 1)).toEqual([12]);
+    expect(splitPieces(0, 2)).toEqual([]);
+
+    const group = alitas.optionGroups.find((g) => g.id === 'salsas')!;
+    const sel = { tipo: ['alitas'], tamano: ['p32'], salsas: ['diablo', 'bbq', 'cajun'] };
+    expect(pieceSplit(alitas, sel, group)).toEqual([
+      { id: 'diablo', pieces: 11 },
+      { id: 'bbq', pieces: 11 },
+      { id: 'cajun', pieces: 10 },
+    ]);
+    expect(pieceSplit(alitas, { tipo: ['alitas'], tamano: ['p32'] }, group)).toBeNull();
+    expect(splitHasRemainder(alitas, { tamano: ['p32'] }, group)).toBe(true); // 32 entre 3
+    expect(splitHasRemainder(alitas, { tamano: ['p24'] }, group)).toBe(false); // 24 entre 2, 3: exacto
+    expect(splitHasRemainder(alitas, { tamano: ['p12'] }, group)).toBe(false);
+  });
+
+  it('alitas: el carrito anota las piezas por salsa solo cuando hay 2 o más', () => {
+    const base = { tipo: ['boneless'], tamano: ['p24'] };
+    expect(describeSelection(alitas, { ...base, salsas: ['diablo'] })).toContain('Salsas: Diablo');
+    expect(describeSelection(alitas, { ...base, salsas: ['diablo', 'bbq', 'cajun'] })).toContain(
+      'Salsas: Diablo (8 pzas), BBQ (8 pzas), Cajún (8 pzas)',
+    );
+    const p32 = { tipo: ['alitas'], tamano: ['p32'], salsas: ['diablo', 'bbq', 'cajun'] };
+    expect(describeSelection(alitas, p32)).toContain('Salsas: Diablo (11 pzas), BBQ (11 pzas), Cajún (10 pzas)');
   });
 
   it('alitas: sin tamaño pide primero el tamaño', () => {

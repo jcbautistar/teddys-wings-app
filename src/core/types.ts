@@ -7,6 +7,8 @@ export type OptionChoice = {
   price: number;
   /** Texto corto para el carrito y el ticket, si el nombre completo trae avisos (ej. "hasta 2 salsas"). */
   summary?: string;
+  /** Piezas que trae esta opción (ej. el tamaño "12 piezas"). Sirve para repartirlas entre las salsas. */
+  pieces?: number;
 };
 
 export type OptionGroup = {
@@ -23,6 +25,11 @@ export type OptionGroup = {
    * Ej.: 12 piezas => exactamente 2 salsas.
    */
   limitBy?: { groupId: string; byChoice: Record<string, number> };
+  /**
+   * Las opciones elegidas se reparten en partes iguales las piezas del tamaño (limitBy):
+   * las que sobran van a las primeras que se eligieron.
+   */
+  splitsPieces?: boolean;
   /** El grupo solo aplica cuando en otro grupo se eligió esa opción. */
   visibleWhen?: { groupId: string; choiceId: string };
 };

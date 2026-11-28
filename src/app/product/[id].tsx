@@ -6,7 +6,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isChoiceSoldOut, isProductSoldOut, soldOutInSelection } from '@/core/availability';
 import { getProduct, noteHintFor } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
-import { limitsFor, normalizeSelection, unitPrice, validateSelection, visibleGroups } from '@/core/options';
+import {
+  limitsFor,
+  normalizeSelection,
+  pieceSplit,
+  splitHasRemainder,
+  unitPrice,
+  validateSelection,
+  visibleGroups,
+} from '@/core/options';
 import type { OptionGroup, Selection } from '@/core/types';
 import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
@@ -18,8 +26,8 @@ function groupHint(group: OptionGroup, selection: Selection): string {
   const { min, max } = limitsFor(group, selection);
   if (group.limitBy && max === 0) return 'Elige primero el tamaño';
   if (min === max && min > 0) return `Elige ${min}`;
-  // Salsas: de 1 hasta el máximo del tamaño; con 1 sola, todas las piezas van con esa salsa.
-  if (group.limitBy && min === 1 && max > 1) return `Elige de 1 a ${max} · con 1 sola, todas iguales`;
+  // Salsas: de 1 hasta el máximo del tamaño (el reparto de piezas se explica debajo del título).
+  if (group.limitBy && min === 1 && max > 1) return `Elige de 1 a ${max}`;
   if (min > 0) return `Obligatorio · hasta ${max}`;
   return max > 1 ? `Opcional · hasta ${max}` : 'Opcional';
 }
@@ -91,12 +99,22 @@ export default function ProductScreen() {
           const picked = selection[group.id] ?? [];
           const { max } = limitsFor(group, selection);
           const full = picked.length >= max;
+          const split = pieceSplit(product, selection, group);
+          const sharesPieces = !!group.splitsPieces && max > 1;
           return (
             <View key={group.id} style={{ marginTop: space.xl }}>
               <View style={styles.groupHead}>
                 <Text style={styles.groupTitle}>{group.name}</Text>
                 <Text style={styles.groupHint}>{groupHint(group, selection)}</Text>
               </View>
+              {sharesPieces ? (
+                <Text style={styles.splitNote}>
+                  Con 1 salsa, todas las piezas llevan esa salsa. Con 2 o más, se reparten en partes iguales.
+                  {splitHasRemainder(product, selection, group)
+                    ? ' Si no sale exacto, las piezas que sobran van con las primeras salsas que elijas.'
+                    : ''}
+                </Text>
+              ) : null}
               {group.limitBy && max === 0 ? null : (
                 <View style={styles.groupBox}>
                   {group.choices.map((choice, i) => {
@@ -118,6 +136,10 @@ export default function ProductScreen() {
                         <Text style={[styles.choiceName, gone && { textDecorationLine: 'line-through', color: colors.textSoft }]}>{choice.name}</Text>
                         {gone ? (
                           <Text style={styles.choiceGone}>Agotado</Text>
+                        ) : on && split ? (
+                          <Text style={styles.choicePieces}>
+                            {split.find((s) => s.id === choice.id)?.pieces} pzas
+                          </Text>
                         ) : choice.price > 0 ? (
                           <Text style={styles.choicePrice}>+{formatMXN(choice.price)}</Text>
                         ) : null}
@@ -188,6 +210,8 @@ const styles = StyleSheet.create({
   choiceName: { flex: 1, fontSize: font.body, color: colors.text, marginLeft: space.md },
   choiceGone: { fontSize: font.small, fontWeight: '800', color: colors.danger },
   choicePrice: { fontSize: font.body - 1, fontWeight: '700', color: colors.brownMid },
+  choicePieces: { fontSize: font.body - 1, fontWeight: '800', color: colors.brown },
+  splitNote: { fontSize: font.small, color: colors.textSoft, lineHeight: 20, marginBottom: space.sm },
   mark: { width: 26, height: 26, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
   markRadio: { borderRadius: 13 },
   markBox: { borderRadius: 7 },
