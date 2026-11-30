@@ -5,6 +5,20 @@ import type { LatLng } from '@/core/types';
 
 export type PointResult = { point: LatLng; error?: undefined } | { point?: undefined; error: string };
 
+/**
+ * Ubicación actual SOLO si el permiso ya estaba dado (no muestra ningún aviso al cliente).
+ * Sirve para volver a elegir la sucursal más cercana en silencio cada vez que abre la app.
+ */
+export async function getPointIfAllowed(): Promise<PointResult | null> {
+  try {
+    const perm = await Location.getForegroundPermissionsAsync();
+    if (perm.status !== 'granted') return null;
+    return await getCurrentPoint();
+  } catch {
+    return null;
+  }
+}
+
 /** Pide permiso y regresa la ubicación actual del teléfono. */
 export async function getCurrentPoint(): Promise<PointResult> {
   try {

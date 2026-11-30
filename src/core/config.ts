@@ -1,4 +1,6 @@
 /** Datos del negocio. Un solo lugar para cambiarlos. */
+import type { Schedule } from './hours';
+import type { LatLng } from './types';
 
 export const BUSINESS = {
   name: "Teddy's Wings",
@@ -10,6 +12,14 @@ export type Branch = {
   id: string;
   name: string;
   address: string;
+  /** Dónde está el local. Sirve para elegir la sucursal más cercana al cliente. */
+  location: LatLng;
+  /** Zona de reparto: centro desde donde se mide y radio de envío gratis (fuera de él, solo pickup). */
+  delivery: { center: LatLng; radiusKm: number };
+  /** Horario de atención. */
+  schedule: Schedule;
+  /** Aún no abre: se muestra como "Próximamente" y no se puede pedir. */
+  comingSoon?: boolean;
   /** Teléfono y WhatsApp (10 dígitos). */
   phone: string;
   /** Horario de atención. */
@@ -28,16 +38,33 @@ export const BRANCHES: Branch[] = [
     id: 'calimaya',
     name: 'Calimaya',
     address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
+    // Se usa el centro de la zona de reparto como ubicación del local (basta para elegir la sucursal más cercana).
+    location: { lat: 19.1793996, lng: -99.600025 },
+    delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2 },
+    // Hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes.
+    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
     phone: '5659281030',
     hours: 'Martes a domingo, de 3:00 pm a 10:30 pm',
     // Place ID de la ficha de Google de Teddy's Wings Calimaya (mismo domicilio y teléfono).
     googlePlaceId: 'ChIJuSTMSACNzYURvx-N2kXH5kI',
     googleReviewUrl: undefined,
   },
-  // Sucursal 2 (San Francisco del Rincón): se agrega cuando Calimaya esté al 100 %.
+  {
+    id: 'sfr',
+    name: 'San Francisco del Rincón',
+    // Coordenadas dadas por el dueño: 21°02'10.7"N 101°51'13.4"W.
+    location: { lat: 21.036306, lng: -101.853722 },
+    // PENDIENTE de confirmar al abrir: dirección, teléfono, horario y radio de envío.
+    delivery: { center: { lat: 21.036306, lng: -101.853722 }, radiusKm: 2 },
+    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
+    address: 'Dirección por confirmar',
+    phone: '',
+    hours: null,
+    comingSoon: true,
+  },
 ];
 
-/** Sucursal activa mientras solo opera Calimaya. */
+/** Sucursal por omisión (la única abierta por ahora) mientras el cliente no elige o no se detecta. */
 export const BRANCH: Branch = BRANCHES[0];
 
 export const getBranch = (id: string | undefined): Branch => BRANCHES.find((b) => b.id === id) ?? BRANCH;
@@ -54,15 +81,11 @@ export function reviewLink(branch: Branch): string {
   return `https://www.google.com/maps/search/?api=1&query=${query}`;
 }
 
-export const DELIVERY = {
-  /** Centro de la zona de reparto (no es el local, es el punto desde donde se mide). */
-  center: { lat: 19.1793996, lng: -99.600025 },
-  /** Dentro de este radio el delivery es gratis; fuera, solo pickup. */
-  radiusKm: 2,
-};
+/** Cuántos km a la redonda se elige sola la sucursal más cercana (más lejos, el cliente la elige a mano). */
+export const AUTO_BRANCH_KM = 20;
 
-/** Horario de atención en hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes. */
-export const SCHEDULE = { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] };
+/** Pago en efectivo al recibir (el repartidor o el encargado marca que lo recibió antes de entregar). */
+export const CASH_PAYMENTS_ENABLED = true;
 
 /**
  * MODO DE PRUEBA: pagos simulados, cupones de ejemplo y se puede pedir fuera de horario.

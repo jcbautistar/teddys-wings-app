@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
 import { soldOutInSelection } from '@/core/availability';
 import { validateCheckout, deliveryMessage } from '@/core/checkout';
-import { BRANCH, DELIVERY, SCHEDULE, TEST_MODE, phoneDisplay } from '@/core/config';
+import { TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, SAMPLE_COUPONS } from '@/core/coupons';
 import { checkDelivery } from '@/core/delivery';
 import { closedMessage, isOpenAt } from '@/core/hours';
@@ -17,6 +17,7 @@ import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
 import { normalizePhone } from '@/core/validation';
 import { useAvailability } from '@/state/availability';
+import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useRewards } from '@/state/rewards';
@@ -48,6 +49,7 @@ export default function CheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useSession();
+  const { branch } = useBranch();
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
   const { activeReward, clearReward } = useRewards();
@@ -80,11 +82,11 @@ export default function CheckoutScreen() {
     );
   }
 
-  const check = place ? checkDelivery(place.point, DELIVERY.center, DELIVERY.radiusKm) : null;
+  const check = place ? checkDelivery(place.point, branch.delivery.center, branch.delivery.radiusKm) : null;
   const liveErrors = validateCheckout(
     { mode, name, phone, street, colonia, references, point: place?.point ?? null },
-    DELIVERY.center,
-    DELIVERY.radiusKm,
+    branch.delivery.center,
+    branch.delivery.radiusKm,
   );
   const accessErrors = mode === 'delivery' && gated ? validateAccess(access) : {};
   const allErrors = { ...liveErrors, ...accessErrors };
@@ -92,7 +94,7 @@ export default function CheckoutScreen() {
   const submitMsg = showErrors ? Object.values(allErrors)[0] : undefined;
   const discount = coupon?.discount ?? 0;
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0);
-  const open = isOpenAt(new Date(), SCHEDULE);
+  const open = isOpenAt(new Date(), branch.schedule);
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
   const canPay = (open || TEST_MODE) && goneNames.length === 0;
 
@@ -164,7 +166,7 @@ export default function CheckoutScreen() {
         {!open ? (
           <View style={{ marginBottom: space.lg }}>
             <Notice>
-              {closedMessage(new Date(), SCHEDULE)}
+              {closedMessage(new Date(), branch.schedule)}
               {TEST_MODE ? ' (En modo de prueba puedes continuar de todas formas.)' : ''}
             </Notice>
           </View>
@@ -173,12 +175,12 @@ export default function CheckoutScreen() {
         <Text style={styles.section}>¿Cómo lo quieres?</Text>
         <ModeCard
           title="A domicilio"
-          subtitle={`Envío gratis a ${DELIVERY.radiusKm} km a la redonda`}
+          subtitle={`Envío gratis a ${branch.delivery.radiusKm} km a la redonda`}
           selected={mode === 'delivery'}
           onPress={() => setMode('delivery')}
         />
         <View style={{ height: space.sm }} />
-        <ModeCard title="Recoger en sucursal" subtitle={BRANCH.address} selected={mode === 'pickup'} onPress={() => setMode('pickup')} />
+        <ModeCard title="Recoger en sucursal" subtitle={branch.address} selected={mode === 'pickup'} onPress={() => setMode('pickup')} />
 
         <Text style={[styles.section, { marginTop: space.xl }]}>Tus datos</Text>
         <TextField label="Nombre" value={name} onChangeText={setName} autoCapitalize="words" error={errors.name} />
@@ -222,7 +224,7 @@ export default function CheckoutScreen() {
             {check ? (
               <View style={[styles.result, check.mode === 'free_delivery' ? styles.resultOk : styles.resultBad]}>
                 <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? colors.success : colors.danger }]}>
-                  {deliveryMessage(check, DELIVERY.radiusKm)}
+                  {deliveryMessage(check, branch.delivery.radiusKm)}
                 </Text>
                 {check.mode === 'pickup_only' ? (
                   <View style={{ marginTop: space.md }}>
@@ -257,9 +259,9 @@ export default function CheckoutScreen() {
         ) : (
           <View style={styles.pickupBox}>
             <Text style={styles.modeTitle}>Pasa por tu pedido a</Text>
-            <Text style={styles.modeSub}>{BRANCH.address}</Text>
-            <Text style={styles.modeSub}>Tel. {phoneDisplay(BRANCH.phone)}</Text>
-            {BRANCH.hours ? <Text style={styles.modeSub}>Horario: {BRANCH.hours}</Text> : null}
+            <Text style={styles.modeSub}>{branch.address}</Text>
+            <Text style={styles.modeSub}>Tel. {phoneDisplay(branch.phone)}</Text>
+            {branch.hours ? <Text style={styles.modeSub}>Horario: {branch.hours}</Text> : null}
           </View>
         )}
 

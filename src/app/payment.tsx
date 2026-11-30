@@ -1,22 +1,26 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRANCH, TEST_MODE } from '@/core/config';
+import { CASH_PAYMENTS_ENABLED, TEST_MODE } from '@/core/config';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
+import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
+import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
-import { Button, Card, Notice } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { colors, font, radius, space } from '@/ui/theme';
 
 /**
- * Pantalla de pago. HOY ES SIMULADA: aquí se conectará el pago con tarjeta de
- * Mercado Pago. El resto del flujo (crear pedido, puntos, limpiar carrito) ya es el real.
+ * Pantalla de pago. Dos formas de pagar:
+ *  - Tarjeta: HOY ES SIMULADA; aquí se conectará Mercado Pago.
+ *  - Efectivo: se paga al recibir. El repartidor (o el encargado) marca que recibió el dinero ANTES de entregar.
+ * El resto del flujo (crear pedido, puntos, limpiar carrito) ya es el real.
  */
 export default function PaymentScreen() {
   const router = useRouter();
@@ -24,8 +28,12 @@ export default function PaymentScreen() {
   const { lines, subtotal, clear } = useCart();
   const { draft, setDraft } = useCheckout();
   const { place } = useOrders();
+  const { branch } = useBranch();
   const { earnFromOrder, activeReward, redeemActive } = useRewards();
   const [declined, setDeclined] = useState(false);
+  const [method, setMethod] = useState<PaymentMethod>('card');
+  const [cashWith, setCashWith] = useState('');
+  const [cashError, setCashError] = useState<string | null>(null);
   const busy = useRef(false);
 
   if (!draft || lines.length === 0) {
@@ -40,8 +48,15 @@ export default function PaymentScreen() {
 
   const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0);
 
-  const approve = () => {
+  const createOrder = (paidWith: PaymentMethod) => {
     if (busy.current) return; // evita crear el pedido dos veces con doble toque
+    if (paidWith === 'cash') {
+      const problem = validateCashChangeFor(total, cashWith);
+      if (problem) {
+        setCashError(problem);
+        return;
+      }
+    }
     busy.current = true;
     const reward = activeReward; // se fija aquí: el canje se descuenta solo con el pago aprobado
     const order = place({
@@ -59,10 +74,13 @@ export default function PaymentScreen() {
       pointsEarned,
       contact: draft.contact,
       delivery: draft.delivery,
-      paymentRef: `SIM-${Date.now().toString(36).toUpperCase()}`,
+      paymentMethod: paidWith,
+      cashChangeFor: paidWith === 'cash' ? (parseCashAmount(cashWith) ?? undefined) : undefined,
+      paymentRef: paidWith === 'card' ? `SIM-${Date.now().toString(36).toUpperCase()}` : undefined,
     });
     redeemActive(order.id);
-    earnFromOrder(subtotal - draft.discount, order.id);
+    // Con tarjeta los puntos se dan al aprobarse el pago; en efectivo, hasta que se entrega y se cobra.
+    if (paidWith === 'card') earnFromOrder(subtotal - draft.discount, order.id);
     clear();
     setDraft(null);
     router.dismissAll();
@@ -70,15 +88,15 @@ export default function PaymentScreen() {
   };
 
   return (
-    <View style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 200 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 200 }} keyboardShouldPersistTaps="handled">
         <Card>
           <Text style={styles.small}>{draft.mode === 'delivery' ? 'A domicilio' : 'Recoger en sucursal'}</Text>
           <Text style={styles.total}>{formatMXN(total)}</Text>
           <Text style={styles.small}>
             {draft.mode === 'delivery' && draft.delivery
               ? `${draft.delivery.street}, ${draft.delivery.colonia}`
-              : BRANCH.address}
+              : branch.address}
           </Text>
           {activeReward ? (
             <Text style={[styles.small, { marginTop: space.sm }]}>
@@ -86,32 +104,127 @@ export default function PaymentScreen() {
               {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{activeReward.reward.points} puntos
             </Text>
           ) : null}
-          {pointsEarned > 0 ? <Text style={[styles.small, { marginTop: space.sm }]}>⭐ Ganarás {pointsEarned} puntos</Text> : null}
+          {pointsEarned > 0 ? (
+            <Text style={[styles.small, { marginTop: space.sm }]}>
+              ⭐ Ganarás {pointsEarned} puntos{method === 'cash' ? ' cuando recibas tu pedido' : ''}
+            </Text>
+          ) : null}
         </Card>
 
+        {CASH_PAYMENTS_ENABLED ? (
+          <>
+            <Text style={styles.section}>¿Cómo vas a pagar?</Text>
+            <PayOption
+              emoji="💳"
+              title="Tarjeta"
+              subtitle="Pago seguro con Mercado Pago"
+              selected={method === 'card'}
+              onPress={() => setMethod('card')}
+            />
+            <PayOption
+              emoji="💵"
+              title="Efectivo"
+              subtitle={draft.mode === 'delivery' ? 'Pagas al repartidor cuando llegue' : 'Pagas en sucursal cuando recojas'}
+              selected={method === 'cash'}
+              onPress={() => setMethod('cash')}
+            />
+          </>
+        ) : null}
+
         <View style={{ height: space.lg }} />
-        {TEST_MODE ? (
+        {method === 'cash' ? (
+          <View>
+            <TextField
+              label="¿Con cuánto vas a pagar? (opcional)"
+              value={cashWith}
+              onChangeText={(v) => {
+                setCashWith(v.replace(/[^\d]/g, '').slice(0, 6));
+                setCashError(null);
+              }}
+              keyboardType="number-pad"
+              placeholder={`Ej. ${cashSuggestions(total)[0] ?? total}`}
+              error={cashError ?? undefined}
+              hint="Así llevamos tu cambio. Si lo dejas vacío, pagas el total justo."
+            />
+            <View style={styles.chips}>
+              <Chip label="Justo" selected={cashWith === ''} onPress={() => { setCashWith(''); setCashError(null); }} />
+              {cashSuggestions(total).map((b) => (
+                <Chip
+                  key={b}
+                  label={`$${b}`}
+                  selected={cashWith === String(b)}
+                  onPress={() => {
+                    setCashWith(String(b));
+                    setCashError(null);
+                  }}
+                />
+              ))}
+            </View>
+            {parseCashAmount(cashWith) !== null && !validateCashChangeFor(total, cashWith) ? (
+              <Text style={styles.changeLine}>Tu cambio: {formatMXN(changeDue(total, parseCashAmount(cashWith) ?? undefined))}</Text>
+            ) : null}
+            <Notice>
+              Ten tu efectivo listo. El repartidor (o el equipo en sucursal) lo recibe primero y después te pide tu código de
+              4 dígitos para entregarte el pedido.
+            </Notice>
+          </View>
+        ) : TEST_MODE ? (
           <Notice>
             Modo de prueba: todavía no se cobra ninguna tarjeta. Aquí irá el pago seguro con Mercado Pago. Por ahora puedes
             simular que el pago sale bien o que es rechazado.
           </Notice>
         ) : (
-          <Notice>El pago con tarjeta aún no está disponible.</Notice>
+          <Notice>El pago con tarjeta aún no está disponible. Puedes pagar en efectivo al recibir.</Notice>
         )}
 
-        {declined ? (
+        {declined && method === 'card' ? (
           <Text style={styles.declined}>El pago fue rechazado. Revisa tu tarjeta o intenta con otra. Tu pedido sigue aquí.</Text>
         ) : null}
       </ScrollView>
 
-      {TEST_MODE ? (
+      {method === 'cash' ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label={`Simular pago aprobado · ${formatMXN(total)}`} onPress={approve} />
+          <Button label={`Hacer pedido · pagas ${formatMXN(total)} en efectivo`} onPress={() => createOrder('cash')} />
+        </View>
+      ) : TEST_MODE ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
+          <Button label={`Simular pago aprobado · ${formatMXN(total)}`} onPress={() => createOrder('card')} />
           <View style={{ height: space.md }} />
           <Button label="Simular pago rechazado" variant="ghost" onPress={() => setDeclined(true)} />
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+function PayOption({
+  emoji,
+  title,
+  subtitle,
+  selected,
+  onPress,
+}: {
+  emoji: string;
+  title: string;
+  subtitle: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected }}
+      accessibilityLabel={`${title}. ${subtitle}`}
+      style={[styles.pay, selected && styles.payOn]}
+    >
+      <Text style={styles.payEmoji}>{emoji}</Text>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.payTitle}>{title}</Text>
+        <Text style={styles.paySub}>{subtitle}</Text>
+      </View>
+      <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <Text style={styles.radioCheck}>✓</Text> : null}</View>
+    </Pressable>
   );
 }
 
@@ -120,6 +233,27 @@ const styles = StyleSheet.create({
   title: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   small: { fontSize: font.body - 1, color: colors.textSoft },
   total: { fontSize: 44, fontWeight: '800', color: colors.brown, marginVertical: space.xs },
+  section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.xl, marginBottom: space.md },
+  pay: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.cream,
+    padding: space.lg,
+    marginBottom: space.md,
+    minHeight: 72,
+  },
+  payOn: { borderColor: colors.brown },
+  payEmoji: { fontSize: 30, marginRight: space.md },
+  payTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  paySub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2 },
+  radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { backgroundColor: colors.brown, borderColor: colors.brown },
+  radioCheck: { color: colors.white, fontWeight: '800', fontSize: 15, lineHeight: 18 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.md },
+  changeLine: { fontSize: font.body, fontWeight: '800', color: colors.brown, marginBottom: space.md },
   declined: { color: colors.danger, fontSize: font.body - 1, fontWeight: '700', marginTop: space.lg, lineHeight: 24 },
   footer: {
     position: 'absolute',

@@ -14,6 +14,7 @@ son las reglas de seguridad por fila (RLS) de las migraciones. **Nunca** se guar
 | `…01_base_equipo_agotados.sql` | Sucursales, perfiles (se crean solos al registrarse), equipo con roles y productos agotados (en tiempo real). |
 | `…02_pedidos_codigo_puntos.sql` | Pedidos, código de entrega de 4 dígitos, `confirm_delivery`, `advance_order` y puntos. |
 | `…03_orders_una_politica_de_lectura.sql` | Junta en una sola regla la lectura de pedidos (cliente: los suyos; equipo: los de su sucursal). |
+| `…04_pago_efectivo.sql` | Pago en efectivo: columnas `payment_method`, `cash_change_for`, `cash_received_at/by`, función `mark_cash_received` y regla que impide entregar un pedido en efectivo sin haber cobrado. |
 
 ## Quién puede qué
 
@@ -23,6 +24,9 @@ son las reglas de seguridad por fila (RLS) de las migraciones. **Nunca** se guar
   - `manager`/`owner`: cancelan pedidos.
   - `driver` y los anteriores: confirman la entrega tecleando el código del cliente (`confirm_delivery`).
   - **Nadie del equipo ve el código**: solo lo compara el servidor. 5 intentos fallidos = bloqueo de 10 minutos.
+  - **Efectivo**: `owner`/`manager`/`driver` de esa sucursal marcan "efectivo recibido" (`mark_cash_received`, solo con el pedido listo o en camino, una sola vez).
+    `kitchen` no cobra. Mientras un pedido en efectivo no esté cobrado, `confirm_delivery` responde `cash_pending` (sin gastar intentos del código) y un
+    *trigger* impide marcarlo "entregado" por cualquier otra vía. El cliente no puede editar esos campos.
 - **Quién da los roles**: solo el dueño, desde el panel de Supabase (SQL) o una función de servidor. La app no puede darse un rol.
 
 ### Dar de alta a una persona del equipo (lo hace el dueño)
@@ -62,9 +66,13 @@ Enlaces directos (proyecto `qdgrxnxgwracccwwyydm`):
 ```
 
   Asunto sugerido: `{{ .Token }} es tu código de Teddy's Wings`. (La plantilla *Magic link* ya no se usa.)
-- **Importante antes de abrir al público**: el envío de correos incluido en Supabase es solo para pruebas (muy pocos por hora y a veces
-  solo a miembros del equipo). Para clientes reales configurar un SMTP propio (Authentication → Emails → SMTP Settings), por ejemplo
-  Resend o Brevo con un correo del dominio `teddyswings.com`.
+- **Largo del código**: en el proveedor Email, *Email OTP length* debe ser **6** (la app espera 6 dígitos; Supabase lo trae en 8 si alguien lo cambió).
+- **SMTP propio (necesario)**: desde el 3 de junio de 2026 los proyectos nuevos del plan gratuito que usan el correo de Supabase **no pueden editar
+  las plantillas**, y las de fábrica traen un enlace, no `{{ .Token }}`. Hay que configurar un SMTP propio en Authentication → Emails → SMTP Settings;
+  al guardarlo se desbloquean las plantillas. Con Resend: host `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = API key de Resend
+  (la escribe el dueño directo en el panel, nunca en el chat), remitente tipo `no-reply@teddyswings.com`, nombre "Teddy's Wings". Resend pide
+  verificar el dominio (registros DNS en GoDaddy; conviene un subdominio como `mail.teddyswings.com`). El correo incluido en Supabase es solo para
+  pruebas (muy pocos por hora, solo a miembros del equipo).
 
 ## Pendiente de conectar
 

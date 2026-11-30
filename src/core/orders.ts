@@ -1,5 +1,6 @@
 import type { AccessInfo } from './access';
 import { describeSelection, unitPrice } from './options';
+import { cashPending, type PaymentMethod } from './payment';
 import { pointsForSubtotal } from './rewards';
 import type { CartLine, LatLng, Product, Reward } from './types';
 
@@ -50,6 +51,12 @@ export type Order = {
   reviewed?: boolean;
   /** Referencia del pago (simulada en modo de prueba). */
   paymentRef?: string;
+  /** Tarjeta (Mercado Pago) o efectivo al recibir. Sin dato = tarjeta (pedidos anteriores). */
+  paymentMethod?: PaymentMethod;
+  /** Efectivo: con cuánto va a pagar el cliente (para llevar su cambio). Vacío = pago justo. */
+  cashChangeFor?: number;
+  /** Efectivo: cuándo recibió el dinero el repartidor o el encargado. Sin esto no se puede entregar. */
+  cashReceivedAt?: string;
 };
 
 /** Pasos del pedido. En pickup el paso 3 es "listo para recoger"; en delivery, "en camino". */
@@ -113,15 +120,20 @@ export function statusMotion(status: OrderStatus, mode: OrderMode): EmojiMotion 
   }
 }
 
-export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed';
+export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed' | 'cash_pending';
 
 /**
  * El equipo o el repartidor teclean el código que el cliente les dice.
- * Solo se puede entregar cuando el pedido ya está listo / en camino.
+ * Solo se puede entregar cuando el pedido ya está listo / en camino y, si es en efectivo,
+ * después de marcar que se recibió el dinero.
  */
-export function verifyHandoff(order: Pick<Order, 'status' | 'handoffCode'>, input: string): HandoffResult {
+export function verifyHandoff(
+  order: Pick<Order, 'status' | 'handoffCode' | 'paymentMethod' | 'cashReceivedAt'>,
+  input: string,
+): HandoffResult {
   if (!isActive(order)) return 'closed';
   if (order.status !== 'ready' && order.status !== 'on_the_way') return 'not_ready';
+  if (cashPending(order)) return 'cash_pending';
   return input.replace(/\D/g, '') === order.handoffCode ? 'ok' : 'wrong';
 }
 

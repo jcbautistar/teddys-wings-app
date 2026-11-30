@@ -4,7 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stockSections } from '@/core/availability';
 import { TEST_MODE } from '@/core/config';
+import { formatMXN } from '@/core/money';
 import { isActive, statusLabel, type HandoffResult, type Order } from '@/core/orders';
+import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
 import { useAvailability } from '@/state/availability';
 import { useOrders } from '@/state/orders';
 import { Button, Chip, TextField } from '@/ui/components';
@@ -19,6 +21,14 @@ const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok'>, string> = {
   wrong: 'Ese código no coincide. Pídeselo de nuevo al cliente.',
   not_ready: 'Este pedido todavía no está listo ni en camino.',
+  closed: 'Este pedido ya está cerrado.',
+  cash_pending: 'Primero recibe el efectivo y márcalo con "Ya recibí el efectivo". Después pide el código.',
+};
+
+const CASH_TEXT: Record<Exclude<CashResult, 'ok'>, string> = {
+  already: 'El efectivo de este pedido ya estaba marcado como recibido.',
+  not_cash: 'Este pedido no es en efectivo.',
+  not_ready: 'Marca el efectivo cuando el pedido ya esté listo o en camino.',
   closed: 'Este pedido ya está cerrado.',
 };
 
@@ -75,9 +85,18 @@ function SoldOutTab() {
 }
 
 function DeliveryRow({ order }: { order: Order }) {
-  const { confirmHandoff, advance } = useOrders();
+  const { confirmHandoff, markCashReceived, advance } = useOrders();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [cashMsg, setCashMsg] = useState<string | null>(null);
+  const cash = isCash(order);
+  const pending = cashPending(order);
+
+  const receiveCash = () => {
+    const r = markCashReceived(order.id);
+    setCashMsg(r === 'ok' ? null : CASH_TEXT[r]);
+    setMsg(null);
+  };
 
   const submit = () => {
     const r = confirmHandoff(order.id, code);
@@ -99,6 +118,25 @@ function DeliveryRow({ order }: { order: Order }) {
           {order.delivery.access ? ` · ${order.delivery.access.community}` : ''}
         </Text>
       ) : null}
+      {cash ? (
+        <View style={[styles.cashBox, !pending && styles.cashBoxDone]}>
+          {pending ? (
+            <>
+              <Text style={styles.cashTitle}>💵 Cobrar en efectivo: {formatMXN(order.total)}</Text>
+              <Text style={styles.cashLine}>
+                {order.cashChangeFor
+                  ? `Paga con ${formatMXN(order.cashChangeFor)} · lleva cambio de ${formatMXN(changeDue(order.total, order.cashChangeFor))}`
+                  : 'Paga justo, sin cambio.'}
+              </Text>
+              <View style={{ height: space.sm }} />
+              <Button label="Ya recibí el efectivo" variant="honey" onPress={receiveCash} />
+              {cashMsg ? <Text style={styles.cashError}>{cashMsg}</Text> : null}
+            </>
+          ) : (
+            <Text style={styles.cashDone}>✅ Efectivo recibido · {formatMXN(order.total)}</Text>
+          )}
+        </View>
+      ) : null}
       <View style={{ height: space.md }} />
       <TextField
         label="Código que te dice el cliente"
@@ -112,7 +150,8 @@ function DeliveryRow({ order }: { order: Order }) {
         placeholder="4 dígitos"
         error={msg ?? undefined}
       />
-      <Button label="Confirmar entrega" onPress={submit} disabled={code.length !== 4} />
+      <Button label="Confirmar entrega" onPress={submit} disabled={code.length !== 4 || pending} />
+      {pending ? <Text style={styles.cashHint}>Para entregar, primero marca que recibiste el efectivo.</Text> : null}
       {TEST_MODE ? (
         <View style={{ marginTop: space.sm }}>
           <Button label="Avanzar estado (solo pruebas)" variant="ghost" onPress={() => advance(order.id)} />
@@ -129,7 +168,8 @@ function DeliveriesTab() {
     <View>
       <Text style={styles.help}>
         Cuando entregues el pedido, pídele su <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> al cliente y tecléalo aquí. Si coincide, el
-        pedido se marca como entregado y al cliente le aparece el agradecimiento.
+        pedido se marca como entregado y al cliente le aparece el agradecimiento. Si el pedido es en{' '}
+        <Text style={{ fontWeight: '800' }}>efectivo</Text>, primero recibe el dinero y márcalo; sin eso no se puede entregar.
       </Text>
       {TEST_MODE ? (
         <Text style={[styles.help, { fontStyle: 'italic' }]}>Prueba: el código del cliente aparece en la pantalla de su pedido (pestaña Pedidos).</Text>
@@ -170,6 +210,13 @@ const styles = StyleSheet.create({
   pillOk: { backgroundColor: '#EEF6EE', color: colors.success },
   pillOut: { backgroundColor: '#FBEDEC', color: colors.danger },
   order: { backgroundColor: colors.white, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.cream, padding: space.lg, marginBottom: space.md },
+  cashBox: { backgroundColor: '#FFF6E0', borderColor: colors.honey, borderWidth: 1.5, borderRadius: radius.md, padding: space.md, marginTop: space.md },
+  cashBoxDone: { backgroundColor: '#EEF6EE', borderColor: '#BFDDBF' },
+  cashTitle: { fontSize: font.body, fontWeight: '800', color: colors.brown },
+  cashLine: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2 },
+  cashDone: { fontSize: font.body, fontWeight: '800', color: colors.success },
+  cashError: { color: colors.danger, fontSize: font.small + 1, fontWeight: '700', marginTop: space.sm },
+  cashHint: { color: colors.textSoft, fontSize: font.small + 1, marginTop: space.sm },
   orderTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
   orderSub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
 });

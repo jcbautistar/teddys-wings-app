@@ -3,7 +3,8 @@ import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ROLE_LABEL } from '@/core/auth';
-import { BRANCH, BUSINESS, TEST_MODE, getBranch, phoneDisplay } from '@/core/config';
+import { BUSINESS, TEST_MODE, getBranch, phoneDisplay } from '@/core/config';
+import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
@@ -14,9 +15,10 @@ export default function AccountScreen() {
   const router = useRouter();
   const { user, staff, signOut } = useSession();
   const { clear } = useCart();
+  const { branch } = useBranch();
 
-  const whatsapp = () => Linking.openURL(`https://wa.me/52${BRANCH.phone}`);
-  const call = () => Linking.openURL(`tel:+52${BRANCH.phone}`);
+  const whatsapp = () => Linking.openURL(`https://wa.me/52${branch.phone}`);
+  const call = () => Linking.openURL(`tel:+52${branch.phone}`);
 
   return (
     <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: space.xxl }}>
@@ -37,12 +39,14 @@ export default function AccountScreen() {
       <Text style={styles.section}>Sucursal</Text>
       <Card>
         <Text style={styles.name}>
-          {BUSINESS.name} {BRANCH.name}
+          {BUSINESS.name} {branch.name}
         </Text>
-        <Text style={styles.line}>{BRANCH.address}</Text>
-        <Text style={styles.line}>Tel. {phoneDisplay(BRANCH.phone)}</Text>
-        {BRANCH.hours ? <Text style={styles.line}>Horario: {BRANCH.hours}</Text> : null}
+        <Text style={styles.line}>{branch.address}</Text>
+        <Text style={styles.line}>Tel. {phoneDisplay(branch.phone)}</Text>
+        {branch.hours ? <Text style={styles.line}>Horario: {branch.hours}</Text> : null}
       </Card>
+      <View style={{ height: space.md }} />
+      <Button label="Cambiar sucursal" variant="ghost" onPress={() => router.push('/branch')} />
 
       <View style={{ height: space.lg }} />
       <Button label="Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />

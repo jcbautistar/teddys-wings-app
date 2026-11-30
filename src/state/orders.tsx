@@ -1,9 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
 
 import type { AccessInfo } from '@/core/access';
-import { BRANCH } from '@/core/config';
 import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
+import { verifyCashCollection, type CashResult } from '@/core/payment';
 
+import { useBranch } from './branch';
+import { useRewards } from './rewards';
 import { useSession } from './session';
 import { usePersistedState } from './storage';
 
@@ -22,6 +24,11 @@ type OrdersContext = {
    * está listo o en camino) el pedido pasa a "Entregado".
    */
   confirmHandoff: (orderId: string, code: string) => HandoffResult;
+  /**
+   * El repartidor (o el encargado en sucursal) marca que ya recibió el efectivo. Sin esto, un pedido en
+   * efectivo no se puede entregar. Solo cuando el pedido ya está listo o en camino.
+   */
+  markCashReceived: (orderId: string) => CashResult;
   /** Marca que el cliente ya fue a calificar en Google. */
   markReviewed: (orderId: string) => void;
 };
@@ -34,6 +41,8 @@ const Ctx = createContext<OrdersContext | null>(null);
  */
 export function OrdersProvider({ children }: { children: ReactNode }) {
   const { user } = useSession();
+  const { branch } = useBranch();
+  const { earnFromOrder } = useRewards();
   const [orders, setOrders] = usePersistedState<Order[]>(`tw:orders:${user?.id ?? 'anon'}`, []);
 
   const place = useCallback(
@@ -42,7 +51,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         ...input,
         id: `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
         number: nextOrderNumber(orders),
-        branchId: BRANCH.id,
+        branchId: branch.id,
         handoffCode: makeHandoffCode(),
         createdAt: new Date().toISOString(),
         status: 'received',
@@ -50,7 +59,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       setOrders((prev) => [order, ...prev]);
       return order;
     },
-    [orders, setOrders],
+    [orders, setOrders, branch.id],
   );
 
   const advance = useCallback(
@@ -85,6 +94,22 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       const result = verifyHandoff(order, code);
       if (result === 'ok') {
         setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'delivered' } : o)));
+        // En efectivo los puntos se dan hasta que se entrega y se cobra (con tarjeta, al aprobarse el pago).
+        if (order.paymentMethod === 'cash') earnFromOrder(order.subtotal - order.discount, order.id);
+      }
+      return result;
+    },
+    [orders, setOrders, earnFromOrder],
+  );
+
+  const markCashReceived = useCallback(
+    (orderId: string): CashResult => {
+      const order = orders.find((o) => o.id === orderId);
+      if (!order) return 'closed';
+      const result = verifyCashCollection(order);
+      if (result === 'ok') {
+        const at = new Date().toISOString();
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, cashReceivedAt: at } : o)));
       }
       return result;
     },
@@ -92,8 +117,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ orders, place, advance, setAccess, markReviewed, confirmHandoff }),
-    [orders, place, advance, setAccess, markReviewed, confirmHandoff],
+    () => ({ orders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived }),
+    [orders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

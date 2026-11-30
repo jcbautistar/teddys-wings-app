@@ -7,6 +7,7 @@ import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from 
 import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { isActive, nextStatus, ORDER_FLOW, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
+import { cashPending, changeDue, isCash } from '@/core/payment';
 import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
@@ -105,6 +106,22 @@ export default function OrderScreen() {
             {order.mode === 'delivery'
               ? 'Díselo al repartidor cuando te entregue tu pedido. Así sabemos que lo recibiste tú.'
               : 'Díselo al equipo en sucursal cuando pases por tu pedido.'}
+          </Text>
+        </View>
+      ) : null}
+
+      {isCash(order) && active ? (
+        <View style={styles.cashBox}>
+          <Text style={styles.cashTitle}>💵 Pagas en efectivo: {formatMXN(order.total)}</Text>
+          <Text style={styles.cashLine}>
+            {order.cashChangeFor
+              ? `Pagas con ${formatMXN(order.cashChangeFor)} · te llevamos ${formatMXN(changeDue(order.total, order.cashChangeFor))} de cambio.`
+              : 'Pago justo, sin cambio.'}
+          </Text>
+          <Text style={styles.cashLine}>
+            {cashPending(order)
+              ? `Ten tu efectivo listo: ${order.mode === 'delivery' ? 'el repartidor' : 'el equipo en sucursal'} lo recibe primero y después te pide tu código.`
+              : '✅ Efectivo recibido.'}
           </Text>
         </View>
       ) : null}
@@ -230,6 +247,10 @@ export default function OrderScreen() {
             </View>
           ) : null}
           <View style={styles.sumRow}>
+            <Text style={styles.detail}>Pago</Text>
+            <Text style={styles.detail}>{isCash(order) ? 'Efectivo al recibir' : 'Tarjeta'}</Text>
+          </View>
+          <View style={styles.sumRow}>
             <Text style={styles.detail}>Envío</Text>
             <Text style={styles.detail}>{order.mode === 'delivery' ? 'Gratis' : '—'}</Text>
           </View>
@@ -273,6 +294,9 @@ const styles = StyleSheet.create({
   thanksTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
   thanksText: { fontSize: font.body - 1, color: colors.text, marginTop: space.sm, lineHeight: 22 },
   thanksSmall: { fontSize: font.small, color: colors.textSoft, textAlign: 'center', marginTop: space.sm },
+  cashBox: { backgroundColor: '#FFF6E0', borderColor: colors.honey, borderWidth: 1.5, borderRadius: radius.lg, padding: space.lg, marginTop: space.md },
+  cashTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  cashLine: { fontSize: font.body - 1, color: colors.textSoft, marginTop: space.xs, lineHeight: 22 },
   codeBox: {
     backgroundColor: colors.brown,
     borderRadius: radius.lg,

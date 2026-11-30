@@ -5,6 +5,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { TEST_MODE } from '@/core/config';
 import { AvailabilityProvider } from '@/state/availability';
+import { BranchProvider } from '@/state/branch';
 import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
 import { OrdersProvider } from '@/state/orders';
@@ -41,6 +42,7 @@ function Navigation() {
         <Stack.Screen name="checkout" options={{ ...header, title: 'Finalizar pedido' }} />
         <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
+        <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
       </Stack.Protected>
       {/* Modo equipo: por ahora solo en modo de prueba. Con el servidor entrará solo personal con cuenta de equipo. */}
       <Stack.Protected guard={!!user && !needsProfile && TEST_MODE}>
@@ -63,15 +65,17 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       <AvailabilityProvider>
         <SessionProvider>
-          <CartProvider>
-            <RewardsProvider>
-              <OrdersProvider>
-                <CheckoutProvider>
-                  <Navigation />
-                </CheckoutProvider>
-              </OrdersProvider>
-            </RewardsProvider>
-          </CartProvider>
+          <BranchProvider>
+            <CartProvider>
+              <RewardsProvider>
+                <OrdersProvider>
+                  <CheckoutProvider>
+                    <Navigation />
+                  </CheckoutProvider>
+                </OrdersProvider>
+              </RewardsProvider>
+            </CartProvider>
+          </BranchProvider>
         </SessionProvider>
       </AvailabilityProvider>
     </SafeAreaProvider>

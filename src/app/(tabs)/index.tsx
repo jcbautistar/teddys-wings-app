@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BRANCH, BUSINESS } from '@/core/config';
+import { BUSINESS } from '@/core/config';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { startingPrice } from '@/core/options';
 import type { Product } from '@/core/types';
+import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useAvailability } from '@/state/availability';
 import { useRewards } from '@/state/rewards';
@@ -23,7 +24,13 @@ export default function MenuScreen() {
   const { count, subtotal, add } = useCart();
   const { activeReward } = useRewards();
   const { isSoldOut } = useAvailability();
+  const { branch, source, detecting, notice, autoDetect } = useBranch();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
+
+  // Al abrir la app, elige sola la sucursal más cercana (una vez por sesión).
+  useEffect(() => {
+    autoDetect();
+  }, [autoDetect]);
 
   const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
   const products = productsByCategory(category.id);
@@ -36,11 +43,24 @@ export default function MenuScreen() {
         <Logo size={48} />
         <View style={{ marginLeft: space.md, flex: 1 }}>
           <Text style={styles.hello}>Hola, {user?.name.split(' ')[0]}</Text>
-          <Text style={styles.branch} numberOfLines={1}>
-            {BUSINESS.name} · {BRANCH.name}
-          </Text>
+          <Pressable
+            onPress={() => router.push('/branch')}
+            accessibilityRole="button"
+            accessibilityLabel={`Sucursal ${branch.name}. Cambiar sucursal`}
+            hitSlop={8}
+          >
+            <Text style={styles.branch} numberOfLines={1}>
+              📍 {BUSINESS.name} · {branch.name} <Text style={styles.change}>· Cambiar</Text>
+            </Text>
+          </Pressable>
         </View>
       </View>
+
+      {source === 'default' && !detecting ? (
+        <Pressable onPress={() => router.push('/branch')} accessibilityRole="button" style={styles.pickBanner}>
+          <Text style={styles.pickBannerText}>{notice ?? '📍 Elige tu sucursal.'} Toca para elegir.</Text>
+        </Pressable>
+      ) : null}
 
       {activeReward ? (
         <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
@@ -157,9 +177,18 @@ const styles = StyleSheet.create({
     marginHorizontal: space.lg,
     padding: space.md,
   },
+  pickBanner: {
+    backgroundColor: colors.cream,
+    borderRadius: radius.md,
+    marginHorizontal: space.lg,
+    marginBottom: space.sm,
+    padding: space.md,
+  },
+  pickBannerText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   rewardBannerText: { color: colors.success, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
   hello: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  change: { fontWeight: '800', color: colors.brownMid },
   branch: { fontSize: font.small, color: colors.textSoft },
   sectionTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   sectionSub: { fontSize: font.small, color: colors.textSoft, marginTop: 2 },
