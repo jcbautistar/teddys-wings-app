@@ -13,7 +13,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; las piezas se reparten en partes iguales y la app muestra cuántas lleva cada salsa, ej. 32 piezas con 3 salsas = 11, 11 y 10), aderezos (snacks y alitas), notas.
 - Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
-- **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **20 km o menos**
+- **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **10 km o menos**
   (`AUTO_BRANCH_KM`). Si está más lejos, o no da permiso de ubicación, elige a mano en "Cambiar" / Cuenta → Cambiar sucursal.
   Una elección manual se respeta. San Francisco del Rincón ya está registrada como **"Próximamente"** (sin dirección, teléfono ni horario todavía).
 - Pago **simulado** con tarjeta (aquí se conectará Mercado Pago) o **en efectivo**, creación del pedido, puntos (1 por cada $10) y estado del pedido.
@@ -52,7 +52,7 @@ Hoy el código de entrega, el pase de acceso y los puntos viven solo en el telé
 
 ## Reglas del negocio (un solo lugar para cambiarlas)
 - `src/core/config.ts` — sucursales (`BRANCHES`: ubicación, zona de entrega, horario; Calimaya centro 19.1793996, -99.600025, 2 km gratis, fuera solo pickup),
-  radio de selección automática (`AUTO_BRANCH_KM = 20`) y pago en efectivo (`CASH_PAYMENTS_ENABLED`).
+  radio de selección automática (`AUTO_BRANCH_KM = 10`) y pago en efectivo (`CASH_PAYMENTS_ENABLED`).
 - `src/core/branches.ts` y `src/core/payment.ts` — sucursal más cercana y reglas del efectivo (con pruebas en `cash-branches.test.ts`).
 - `src/core/menu-data.ts` — menú y precios (cortes premium: sin combo, solo refresco opcional). Los supuestos por confirmar están marcados con `SUPUESTO`.
 - `src/core/rewards.ts` — puntos por compra y catálogo de recompensas.

@@ -78,6 +78,7 @@ describe('elegir sucursal por ubicación', () => {
   const LEON_CENTRO = { lat: 21.1236, lng: -101.6819 };
   const CDMX = { lat: 19.4326, lng: -99.1332 };
   const TOLUCA = { lat: 19.2826, lng: -99.6557 };
+  const METEPEC = { lat: 19.2527, lng: -99.6044 };
 
   it('las coordenadas de la sucursal de Guanajuato son las que dio el dueño (21°02\'10.7"N 101°51\'13.4"W)', () => {
     const sfr = BRANCHES.find((b) => b.id === 'sfr')!;
@@ -93,16 +94,26 @@ describe('elegir sucursal por ubicación', () => {
     }
   });
 
-  it('el radio automático es de 20 km', () => {
-    expect(AUTO_BRANCH_KM).toBe(20);
+  it('el radio automático es de 10 km', () => {
+    expect(AUTO_BRANCH_KM).toBe(10);
   });
 
-  it('en Calimaya o cerca (Toluca, ~13 km) se elige Calimaya sola', () => {
+  it('en Calimaya o a menos de 10 km (Metepec, ~8 km) se elige Calimaya sola', () => {
     const here = detectBranch(CALIMAYA, BRANCHES, AUTO_BRANCH_KM);
     expect(here.kind).toBe('near');
     if (here.kind === 'near') expect(here.branch.id).toBe('calimaya');
+    const metepec = detectBranch(METEPEC, BRANCHES, AUTO_BRANCH_KM);
+    expect(metepec.kind).toBe('near');
+    if (metepec.kind === 'near') expect(metepec.branch.id).toBe('calimaya');
+  });
+
+  it('pasando los 10 km (Toluca, ~13 km) ya no se elige sola: se pide elegir a mano', () => {
     const toluca = detectBranch(TOLUCA, BRANCHES, AUTO_BRANCH_KM);
-    expect(toluca.kind).toBe('near');
+    expect(toluca.kind).toBe('far');
+    if (toluca.kind === 'far') {
+      expect(toluca.nearest?.id).toBe('calimaya');
+      expect(toluca.distanceKm).toBeGreaterThan(10);
+    }
   });
 
   it('lejos de todas (CDMX está a ~56 km) pide elegir a mano y dice cuál es la más cercana', () => {
@@ -127,14 +138,12 @@ describe('elegir sucursal por ubicación', () => {
     if (r.kind === 'near') expect(r.branch.id).toBe('sfr');
   });
 
-  it('el centro de León queda un poco más allá de 20 km de la sucursal (límite del radio)', () => {
+  it('la sucursal está en San Francisco del Rincón: el centro de León (~20 km) queda fuera del radio, aun abierta', () => {
     const [first] = branchesByDistance(LEON_CENTRO, BRANCHES.filter((b) => b.id === 'sfr'));
     expect(first.distanceKm).toBeGreaterThan(20);
-    expect(first.distanceKm).toBeLessThan(21);
-    expect(detectBranch(LEON_CENTRO, BRANCHES, AUTO_BRANCH_KM).kind).toBe('far');
-    // con un radio de 25 km ya la tomaría
     const opened = BRANCHES.map((b) => ({ ...b, comingSoon: false }));
-    expect(detectBranch(LEON_CENTRO, opened, 25).kind).toBe('near');
+    expect(detectBranch(LEON_CENTRO, BRANCHES, AUTO_BRANCH_KM).kind).toBe('far');
+    expect(detectBranch(LEON_CENTRO, opened, AUTO_BRANCH_KM).kind).toBe('far');
   });
 
   it('ordena de la más cercana a la más lejana', () => {

@@ -82,7 +82,7 @@ export function reviewLink(branch: Branch): string {
 }
 
 /** Cuántos km a la redonda se elige sola la sucursal más cercana (más lejos, el cliente la elige a mano). */
-export const AUTO_BRANCH_KM = 20;
+export const AUTO_BRANCH_KM = 10;
 
 /** Pago en efectivo al recibir (el repartidor o el encargado marca que lo recibió antes de entregar). */
 export const CASH_PAYMENTS_ENABLED = true;
