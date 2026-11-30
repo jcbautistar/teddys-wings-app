@@ -41,7 +41,8 @@ export function cashSuggestions(total: number): number[] {
   return [100, 200, 500, 1000, 2000].filter((b) => b >= total).slice(0, 3);
 }
 
-export type CashResult = 'ok' | 'already' | 'not_cash' | 'not_ready' | 'closed';
+/** 'denied' solo lo responde el servidor (la persona no es dueño, encargado ni repartidor de esa sucursal). */
+export type CashResult = 'ok' | 'already' | 'not_cash' | 'not_ready' | 'closed' | 'denied';
 
 /**
  * El repartidor (o el encargado en sucursal) marca que ya recibió el efectivo.

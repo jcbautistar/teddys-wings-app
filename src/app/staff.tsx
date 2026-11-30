@@ -7,14 +7,17 @@ import { TEST_MODE } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { isActive, statusLabel, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
+import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
 import { useOrders } from '@/state/orders';
+import { useSession } from '@/state/session';
 import { Button, Chip, TextField } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /**
- * MODO EQUIPO (prototipo). Hoy corre en este teléfono para probar el flujo; con el servidor será
- * una app/pantalla para el personal de la sucursal y los repartidores, con su propia cuenta.
+ * MODO EQUIPO. Con cuenta de equipo (dueño, encargado, cocina o repartidor) trabaja con los pedidos reales de la
+ * sucursal, en vivo: ver la comanda, avanzar el pedido, cobrar el efectivo y entregar con el código del cliente.
+ * Quien entra con "Probar sin cuenta" lo usa solo en este teléfono, para enseñar el flujo.
  */
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -22,6 +25,8 @@ const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok'>, string> = {
   wrong: 'Ese código no coincide. Pídeselo de nuevo al cliente.',
   not_ready: 'Este pedido todavía no está listo ni en camino.',
   closed: 'Este pedido ya está cerrado.',
+  locked: 'Demasiados intentos con un código equivocado. Espera 10 minutos o pídele al cliente que revise su código.',
+  denied: 'No tienes permiso para entregar pedidos de esta sucursal.',
   cash_pending: 'Primero recibe el efectivo y márcalo con "Ya recibí el efectivo". Después pide el código.',
 };
 
@@ -30,10 +35,11 @@ const CASH_TEXT: Record<Exclude<CashResult, 'ok'>, string> = {
   not_cash: 'Este pedido no es en efectivo.',
   not_ready: 'Marca el efectivo cuando el pedido ya esté listo o en camino.',
   closed: 'Este pedido ya está cerrado.',
+  denied: 'Solo el dueño, el encargado o el repartidor pueden cobrar en efectivo.',
 };
 
 function SoldOutTab() {
-  const { soldOut, isSoldOut, toggle, clearAll } = useAvailability();
+  const { soldOut, isSoldOut, toggle, clearAll, error } = useAvailability();
   const [query, setQuery] = useState('');
   const q = norm(query.trim());
   const sections = stockSections()
@@ -46,6 +52,7 @@ function SoldOutTab() {
         Toca un producto para marcarlo como <Text style={{ fontWeight: '800' }}>agotado</Text>. Los clientes ya no podrán pedirlo.
         Vuelve a tocarlo para reactivarlo.
       </Text>
+      {error ? <Text style={styles.cashError}>{error}</Text> : null}
       <TextField label="Buscar" value={query} onChangeText={setQuery} placeholder="Ej.: diablo, sprite, kinder…" autoCorrect={false} />
       <View style={styles.summary}>
         <Text style={styles.summaryText}>{soldOut.length === 0 ? 'Todo disponible' : `${soldOut.length} agotado${soldOut.length === 1 ? '' : 's'}`}</Text>
@@ -84,24 +91,51 @@ function SoldOutTab() {
   );
 }
 
+const ADVANCE_TEXT: Record<'invalid' | 'denied', string> = {
+  invalid: 'Ese pedido ya cambió de paso. Se actualizó la lista.',
+  denied: 'No tienes permiso para avanzar pedidos de esta sucursal.',
+};
+
 function DeliveryRow({ order }: { order: Order }) {
-  const { confirmHandoff, markCashReceived, advance } = useOrders();
+  const { confirmHandoff, markCashReceived, advance, server } = useOrders();
+  const { staff } = useSession();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [cashMsg, setCashMsg] = useState<string | null>(null);
+  const [stepMsg, setStepMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const cash = isCash(order);
   const pending = cashPending(order);
+  const atCounter = order.status === 'ready' || order.status === 'on_the_way';
+  // Con cuenta real los permisos los decide el servidor; aquí solo se esconden los botones que no te tocan.
+  const canCollect = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'driver';
+  const canAdvance = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'kitchen';
+  const nextStep = server ? nextKitchenStatus(order) : null;
 
-  const receiveCash = () => {
-    const r = markCashReceived(order.id);
+  const receiveCash = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await markCashReceived(order.id);
+    setBusy(false);
     setCashMsg(r === 'ok' ? null : CASH_TEXT[r]);
     setMsg(null);
   };
 
-  const submit = () => {
-    const r = confirmHandoff(order.id, code);
+  const submit = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await confirmHandoff(order.id, code);
+    setBusy(false);
     setMsg(r === 'ok' ? null : RESULT_TEXT[r]);
     if (r === 'ok') setCode('');
+  };
+
+  const step = async () => {
+    if (busy) return;
+    setBusy(true);
+    const r = await advance(order.id);
+    setBusy(false);
+    setStepMsg(r === 'ok' ? null : ADVANCE_TEXT[r]);
   };
 
   return (
@@ -115,9 +149,29 @@ function DeliveryRow({ order }: { order: Order }) {
       {order.delivery ? (
         <Text style={styles.orderSub}>
           {order.delivery.street}, {order.delivery.colonia}
+          {order.delivery.references ? ` (${order.delivery.references})` : ''}
           {order.delivery.access ? ` · ${order.delivery.access.community}` : ''}
         </Text>
       ) : null}
+
+      <View style={styles.ticket}>
+        <Text style={styles.ticketTitle}>Comanda</Text>
+        {order.lines.map((l, i) => (
+          <View key={`${l.name}-${i}`} style={{ marginTop: space.xs }}>
+            <Text style={styles.ticketLine}>
+              {l.quantity}× {l.name}
+              {l.isReward ? ' 🎁' : ''}
+            </Text>
+            {l.details.map((d) => (
+              <Text key={d} style={styles.ticketDetail}>
+                · {d}
+              </Text>
+            ))}
+            {l.note ? <Text style={styles.ticketNote}>📝 {l.note}</Text> : null}
+          </View>
+        ))}
+      </View>
+
       {cash ? (
         <View style={[styles.cashBox, !pending && styles.cashBoxDone]}>
           {pending ? (
@@ -128,52 +182,72 @@ function DeliveryRow({ order }: { order: Order }) {
                   ? `Paga con ${formatMXN(order.cashChangeFor)} · lleva cambio de ${formatMXN(changeDue(order.total, order.cashChangeFor))}`
                   : 'Paga justo, sin cambio.'}
               </Text>
-              <View style={{ height: space.sm }} />
-              <Button label="Ya recibí el efectivo" variant="honey" onPress={receiveCash} />
+              {canCollect && atCounter ? (
+                <>
+                  <View style={{ height: space.sm }} />
+                  <Button label="Ya recibí el efectivo" variant="honey" onPress={receiveCash} disabled={busy} />
+                </>
+              ) : null}
               {cashMsg ? <Text style={styles.cashError}>{cashMsg}</Text> : null}
             </>
           ) : (
             <Text style={styles.cashDone}>✅ Efectivo recibido · {formatMXN(order.total)}</Text>
           )}
         </View>
+      ) : (
+        <Text style={styles.paidLine}>💳 Pagado con tarjeta · {formatMXN(order.total)}</Text>
+      )}
+
+      {atCounter ? (
+        <>
+          <View style={{ height: space.md }} />
+          <TextField
+            label="Código que te dice el cliente"
+            value={code}
+            onChangeText={(v) => {
+              setCode(v.replace(/\D/g, '').slice(0, 4));
+              setMsg(null);
+            }}
+            keyboardType="number-pad"
+            maxLength={4}
+            placeholder="4 dígitos"
+            error={msg ?? undefined}
+          />
+          <Button label="Confirmar entrega" onPress={submit} disabled={code.length !== 4 || pending || busy} />
+          {pending ? <Text style={styles.cashHint}>Para entregar, primero marca que recibiste el efectivo.</Text> : null}
+        </>
       ) : null}
-      <View style={{ height: space.md }} />
-      <TextField
-        label="Código que te dice el cliente"
-        value={code}
-        onChangeText={(v) => {
-          setCode(v.replace(/\D/g, '').slice(0, 4));
-          setMsg(null);
-        }}
-        keyboardType="number-pad"
-        maxLength={4}
-        placeholder="4 dígitos"
-        error={msg ?? undefined}
-      />
-      <Button label="Confirmar entrega" onPress={submit} disabled={code.length !== 4 || pending} />
-      {pending ? <Text style={styles.cashHint}>Para entregar, primero marca que recibiste el efectivo.</Text> : null}
-      {TEST_MODE ? (
-        <View style={{ marginTop: space.sm }}>
-          <Button label="Avanzar estado (solo pruebas)" variant="ghost" onPress={() => advance(order.id)} />
+
+      {server && nextStep && canAdvance ? (
+        <View style={{ marginTop: space.md }}>
+          <Button label={`Pasar a "${statusLabel(nextStep, order.mode)}"`} onPress={step} disabled={busy} />
         </View>
       ) : null}
+      {!server && TEST_MODE ? (
+        <View style={{ marginTop: space.sm }}>
+          <Button label="Avanzar estado (solo pruebas)" variant="ghost" onPress={step} />
+        </View>
+      ) : null}
+      {stepMsg ? <Text style={styles.cashError}>{stepMsg}</Text> : null}
     </View>
   );
 }
 
 function DeliveriesTab() {
-  const { orders } = useOrders();
-  const active = orders.filter(isActive);
+  const { staffOrders, server } = useOrders();
+  const active = staffOrders.filter(isActive);
   return (
     <View>
       <Text style={styles.help}>
-        Cuando entregues el pedido, pídele su <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> al cliente y tecléalo aquí. Si coincide, el
-        pedido se marca como entregado y al cliente le aparece el agradecimiento. Si el pedido es en{' '}
+        Aquí están los pedidos en curso. Cocina los pasa de <Text style={{ fontWeight: '800' }}>recibido</Text> a{' '}
+        <Text style={{ fontWeight: '800' }}>preparando</Text> y a <Text style={{ fontWeight: '800' }}>listo</Text>. Al entregar, pídele al cliente su{' '}
+        <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> y tecléalo. Si el pedido es en{' '}
         <Text style={{ fontWeight: '800' }}>efectivo</Text>, primero recibe el dinero y márcalo; sin eso no se puede entregar.
       </Text>
       {TEST_MODE ? (
         <Text style={[styles.help, { fontStyle: 'italic' }]}>Prueba: el código del cliente aparece en la pantalla de su pedido (pestaña Pedidos).</Text>
       ) : null}
+      {server ? <Text style={styles.live}>● En vivo: los pedidos nuevos aparecen solos.</Text> : null}
       {active.length === 0 ? <Text style={styles.empty}>No hay pedidos en curso.</Text> : active.map((o) => <DeliveryRow key={o.id} order={o} />)}
     </View>
   );
@@ -187,7 +261,7 @@ export default function StaffScreen() {
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', marginBottom: space.lg }}>
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
-          <Chip label="Entregas" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
+          <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
         </View>
         {tab === 'soldout' ? <SoldOutTab /> : <DeliveriesTab />}
       </ScrollView>
@@ -217,6 +291,13 @@ const styles = StyleSheet.create({
   cashDone: { fontSize: font.body, fontWeight: '800', color: colors.success },
   cashError: { color: colors.danger, fontSize: font.small + 1, fontWeight: '700', marginTop: space.sm },
   cashHint: { color: colors.textSoft, fontSize: font.small + 1, marginTop: space.sm },
+  live: { fontSize: font.small + 1, color: colors.success, fontWeight: '700', marginBottom: space.md },
+  paidLine: { fontSize: font.body - 1, color: colors.textSoft, fontWeight: '700', marginTop: space.md },
+  ticket: { backgroundColor: colors.paper, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream, padding: space.md, marginTop: space.md },
+  ticketTitle: { fontSize: font.small + 1, fontWeight: '800', color: colors.textSoft, textTransform: 'uppercase', letterSpacing: 0.5 },
+  ticketLine: { fontSize: font.body, fontWeight: '800', color: colors.text },
+  ticketDetail: { fontSize: font.small + 1, color: colors.textSoft, marginLeft: space.sm, lineHeight: 20 },
+  ticketNote: { fontSize: font.small + 1, color: colors.brown, fontWeight: '700', marginLeft: space.sm, marginTop: 2 },
   orderTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
   orderSub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
 });

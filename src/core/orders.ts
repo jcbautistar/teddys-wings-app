@@ -120,7 +120,8 @@ export function statusMotion(status: OrderStatus, mode: OrderMode): EmojiMotion 
   }
 }
 
-export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed' | 'cash_pending';
+/** 'locked' (5 intentos fallidos, espera 10 min) y 'denied' (no es del equipo de esa sucursal) solo los responde el servidor. */
+export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed' | 'cash_pending' | 'locked' | 'denied';
 
 /**
  * El equipo o el repartidor teclean el código que el cliente les dice.

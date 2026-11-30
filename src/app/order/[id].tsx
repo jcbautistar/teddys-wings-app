@@ -18,7 +18,7 @@ export default function OrderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders, advance, setAccess, markReviewed } = useOrders();
+  const { orders, server, advance, setAccess, markReviewed } = useOrders();
   const order = orders.find((o) => o.id === id);
 
   const [editingAccess, setEditingAccess] = useState(false);
@@ -176,7 +176,7 @@ export default function OrderScreen() {
             <Text style={styles.cardTitle}>Acceso al fraccionamiento</Text>
             {editingAccess ? (
               <View style={{ marginTop: space.sm }}>
-                <AccessForm value={accessDraft} onChange={setAccessDraft} error={accessError} />
+                <AccessForm value={accessDraft} onChange={setAccessDraft} error={accessError} allowPass={!server} />
                 <Button label="Guardar" onPress={saveAccess} />
                 <View style={{ height: space.sm }} />
                 <Button label="Cancelar" variant="ghost" onPress={() => setEditingAccess(false)} />
@@ -268,9 +268,9 @@ export default function OrderScreen() {
       <View style={{ height: space.md }} />
       <Button label="Llamar a la sucursal" variant="ghost" onPress={call} />
 
-      {TEST_MODE && next ? (
+      {TEST_MODE && !server && next ? (
         <View style={{ marginTop: space.xl }}>
-          <Button label={`Avanzar a "${statusLabel(next, order.mode)}" (solo pruebas)`} variant="ghost" onPress={() => advance(order.id)} />
+          <Button label={`Avanzar a "${statusLabel(next, order.mode)}" (solo pruebas)`} variant="ghost" onPress={() => void advance(order.id)} />
         </View>
       ) : null}
     </ScrollView>

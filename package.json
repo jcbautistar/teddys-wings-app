@@ -35,6 +35,7 @@
   "devDependencies": {
     "@types/node": "^22.20.7",
     "@types/react": "~19.3.0",
+    "esbuild": "^0.28.2",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
@@ -45,7 +46,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:functions": "esbuild supabase/functions/create-order/index.ts --bundle --minify-whitespace --minify-syntax --format=esm --platform=neutral --target=es2022 --external:npm:* --define:process.env.EXPO_PUBLIC_SUPABASE_URL=undefined --define:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=undefined --outfile=dist-functions/create-order.js"
   },
   "private": true
 }

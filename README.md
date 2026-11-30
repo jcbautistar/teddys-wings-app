@@ -24,10 +24,15 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Menú en cuadrícula con fotos** (2 columnas) y foto grande en el detalle de cada producto. Las fotos salen del menú en PDF y
   viven en `assets/products/<id>.jpg`; para cambiar una, se reemplaza el archivo con el mismo nombre
   (`src/ui/product-images.ts` las enlaza, y una prueba avisa si a un producto le falta su foto).
-- **Modo equipo (prototipo, solo en modo de prueba)**: en Cuenta → "Modo equipo". Pestaña **Agotados**: un toque marca un producto,
-  salsa, aderezo, doble carne o combo como agotado (con buscador y "Reactivar todo"); el menú lo muestra "Agotado" y el carrito
-  avisa si algo ya se agotó. Pestaña **Entregas**: se teclea el código de 4 dígitos que dice el cliente y, si coincide, el pedido
-  pasa a "Entregado". Hoy vive en este teléfono; con el servidor será compartido en tiempo real y solo para personal con cuenta de equipo.
+- **Pedidos, puntos y agotados viven en el servidor (Supabase)**: con una cuenta real, el pedido lo crea la función de servidor `create-order`,
+  que **vuelve a calcular precios, cupón, canje, zona de envío, horario y agotados** (la app no puede mandar un total inventado), es idempotente
+  (un doble toque no duplica el pedido) y limita a 5 pedidos activos por persona. Estado del pedido, puntos y agotados se actualizan **en vivo**
+  (realtime, con respaldo cada 30 s). "Probar sin cuenta" sigue guardando todo solo en el teléfono.
+- **Modo equipo** (Cuenta → "Modo equipo"; solo aparece a quien tiene rol en la tabla `staff`, y en modo de prueba también a "Probar sin cuenta").
+  Pestaña **Agotados**: un toque marca un producto, salsa, aderezo, doble carne o combo como agotado (compartido por todo el equipo y visible al instante en
+  el menú de los clientes). Pestaña **Pedidos**: lista en vivo con la **comanda** (productos, salsas, notas), cómo paga, dirección y acceso;
+  la cocina pasa el pedido a "Preparando" y "Listo / En camino"; quien entrega cobra el efectivo y teclea el código de 4 dígitos del cliente.
+  Cada botón se muestra solo al rol que puede usarlo, y el servidor lo vuelve a comprobar.
 - **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
   pedido y los puntos se descuentan solo cuando el pago se aprueba.
 - **Estado del pedido animado** (☑️ → 🧑‍🍳🍔 → 🏍️🔥 → ✅, respeta "Reducir movimiento"), **código de 4 dígitos** para
@@ -35,8 +40,9 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Fraccionamientos con caseta**: nombre, cómo entra el repartidor (sales / pase QR / la caseta llama) y captura opcional
   del pase; se puede agregar o cambiar después desde el pedido.
 
-## Modo de prueba (`TEST_MODE` en `src/core/config.ts`)
-Pagos simulados, cupones de ejemplo (PRUEBA10, TEDDY20) y se puede pedir fuera de horario. Apagar antes de publicar.
+## Modo de prueba (`TEST_MODE` en `src/core/config.ts` **y** `app_settings.test_mode` en el servidor)
+Pagos con tarjeta simulados, cupones de ejemplo (PRUEBA10, TEDDY20), puntos de prueba y se puede pedir fuera de horario. El servidor solo acepta pago
+con tarjeta mientras `test_mode` esté en `true`; antes de publicar se apagan los dos (ver `supabase/README.md`).
 
 ## Reseñas en Google
 Cada pedido guarda su sucursal y el botón abre el enlace de **esa** sucursal (`reviewLink` en `src/core/config.ts`).
@@ -44,11 +50,10 @@ Calimaya ya tiene su `googlePlaceId` en `BRANCHES` y abre directo la ventana de 
 `googlePlaceId` (o `googleReviewUrl`); mientras no esté, abre la ficha del negocio en Google Maps. No se filtra por calificación (Google no lo permite).
 
 ## Siguiente
-Servidor (Supabase: pedidos, cupones del dueño, puntos, fotos del pase
-de acceso), pago real con Mercado Pago, conexión con Loyverse (probar si la venta enviada por API llega a la cocina; si no,
-pantalla de cocina propia en Modo equipo), app de repartidores (verá el código y el pase),
-panel del dueño, abrir la sucursal San Francisco del Rincón (dirección, teléfono, horario, zona de entrega y precios).
-Hoy el código de entrega, el pase de acceso y los puntos viven solo en el teléfono (modo de prueba).
+1. **Pago real con Mercado Pago** (Checkout Pro con la API de Orders): el pedido nace "esperando pago" y se confirma con el aviso (webhook) de Mercado Pago.
+2. Cupones del dueño (tabla + panel), conexión con Loyverse (probar si la venta enviada por API llega a la cocina; si no, pantalla de cocina propia en Modo equipo),
+   app de repartidores, panel del dueño, foto del pase de acceso con cuenta real (hoy solo se guarda el método y las notas; la captura se sube después con Storage),
+   abrir la sucursal San Francisco del Rincón (dirección, teléfono, horario, zona de entrega y precios) y publicar en App Store / Google Play.
 
 ## Reglas del negocio (un solo lugar para cambiarlas)
 - `src/core/config.ts` — sucursales (`BRANCHES`: ubicación, zona de entrega, horario; Calimaya centro 19.1793996, -99.600025, 2 km gratis, fuera solo pickup),

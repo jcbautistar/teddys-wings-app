@@ -1,0 +1,205 @@
+import { describe, expect, it } from 'vitest';
+
+import { SAMPLE_COUPONS } from './coupons';
+import { BRANCHES } from './config';
+import { PRODUCTS_BY_ID } from './menu-data';
+import { unitPrice } from './options';
+import { buildOrder, findOrderableBranch, parsePlaceRequest, type PlaceContext, type PlaceRequest } from './place-order';
+
+// Martes 2026-12-01 18:00 hora de México (abierto) y lunes 2026-11-30 18:00 (descansan).
+const OPEN = new Date('2026-12-01T18:00:00-06:00');
+const MONDAY = new Date('2026-11-30T18:00:00-06:00');
+const CENTER = BRANCHES[0].delivery.center;
+
+const ctx = (over: Partial<PlaceContext> = {}): PlaceContext => ({
+  now: OPEN,
+  testMode: false,
+  soldOut: [],
+  pointsBalance: 0,
+  coupons: [],
+  testPaymentRef: 'TEST-ABC123',
+  ...over,
+});
+
+const base = (over: Partial<PlaceRequest> = {}): PlaceRequest => ({
+  clientRef: 'ref-12345678',
+  branchId: 'calimaya',
+  mode: 'pickup',
+  lines: [{ productId: 'teddy-burger', selection: {}, quantity: 1 }],
+  contact: { name: 'Mario Prueba', phone: '7221234567' },
+  payment: { method: 'cash' },
+  ...over,
+});
+
+const ok = (r: ReturnType<typeof buildOrder>) => {
+  if (!r.ok) throw new Error(`esperaba éxito: ${r.code} ${r.message}`);
+  return r;
+};
+
+describe('parsePlaceRequest: lo que llega de la app', () => {
+  const good = {
+    clientRef: 'ref-12345678',
+    branchId: 'calimaya',
+    mode: 'pickup',
+    lines: [{ productId: 'teddy-burger', selection: { carne: ['doble'] }, quantity: 2, note: ' sin jitomate ' }],
+    contact: { name: ' Mario ', phone: '+52 722 123 4567' },
+    payment: { method: 'cash', cashChangeFor: 500 },
+  };
+
+  it('acepta un pedido bien formado y limpia los datos', () => {
+    const r = parsePlaceRequest(good);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.request.contact).toEqual({ name: 'Mario', phone: '7221234567' });
+      expect(r.request.lines[0].note).toBe('sin jitomate');
+      expect(r.request.payment.cashChangeFor).toBe(500);
+    }
+  });
+
+  it.each([
+    ['no es un objeto', 'hola'],
+    ['sin clientRef', { ...good, clientRef: undefined }],
+    ['clientRef corto', { ...good, clientRef: 'abc' }],
+    ['modo raro', { ...good, mode: 'volando' }],
+    ['carrito vacío', { ...good, lines: [] }],
+    ['cantidad 0', { ...good, lines: [{ productId: 'teddy-burger', selection: {}, quantity: 0 }] }],
+    ['cantidad con decimales', { ...good, lines: [{ productId: 'teddy-burger', selection: {}, quantity: 1.5 }] }],
+    ['cantidad enorme', { ...good, lines: [{ productId: 'teddy-burger', selection: {}, quantity: 999 }] }],
+    ['nombre muy corto', { ...good, contact: { name: 'A', phone: '7221234567' } }],
+    ['celular inválido', { ...good, contact: { name: 'Mario', phone: '123' } }],
+    ['sin forma de pago', { ...good, payment: {} }],
+    ['pago en efectivo negativo', { ...good, payment: { method: 'cash', cashChangeFor: -5 } }],
+    ['selección que no es lista', { ...good, lines: [{ productId: 'teddy-burger', selection: { carne: 'doble' }, quantity: 1 }] }],
+    ['domicilio sin dirección', { ...good, mode: 'delivery' }],
+    [
+      'domicilio con ubicación inventada',
+      { ...good, mode: 'delivery', delivery: { street: 'Calle 1', colonia: 'Centro', point: { lat: 'x', lng: 1 } } },
+    ],
+  ])('rechaza: %s', (_label, body) => {
+    expect(parsePlaceRequest(body).ok).toBe(false);
+  });
+
+  it('el límite de piezas por pedido evita pedidos absurdos', () => {
+    const lines = Array.from({ length: 4 }, () => ({ productId: 'teddy-burger', selection: {}, quantity: 20 }));
+    expect(parsePlaceRequest({ ...good, lines }).ok).toBe(false);
+  });
+});
+
+describe('buildOrder: el servidor calcula todo', () => {
+  it('recalcula el precio con las reglas del menú (la app no manda precios)', () => {
+    const selection = { carne: ['doble'], combo: ['combo'], bebida: ['soda-sprite'] };
+    const r = ok(buildOrder(base({ lines: [{ productId: 'teddy-burger', selection, quantity: 2 }] }), ctx()));
+    const unit = unitPrice(PRODUCTS_BY_ID['teddy-burger'], selection);
+    expect(r.record.subtotal).toBe(unit * 2);
+    expect(r.record.total).toBe(unit * 2);
+    expect(r.record.pointsEarned).toBe(Math.floor((unit * 2) / 10));
+    expect(r.record.lines[0].unitPrice).toBe(unit);
+    expect(r.record.branchId).toBe('calimaya');
+  });
+
+  it('quita opciones inventadas en vez de cobrarlas raro', () => {
+    const r = ok(buildOrder(base({ lines: [{ productId: 'teddy-burger', selection: { regalo: ['gratis'] }, quantity: 1 }] }), ctx()));
+    expect(r.record.total).toBe(79);
+  });
+
+  it('un producto que no existe se rechaza', () => {
+    const r = buildOrder(base({ lines: [{ productId: 'pizza', selection: {}, quantity: 1 }] }), ctx());
+    expect(r).toMatchObject({ ok: false, code: 'product' });
+  });
+
+  it('no deja saltarse una opción obligatoria (alitas sin tamaño no salen gratis)', () => {
+    const r = buildOrder(base({ lines: [{ productId: 'alitas-boneless', selection: {}, quantity: 1 }] }), ctx());
+    expect(r).toMatchObject({ ok: false, code: 'selection' });
+    const withSize = buildOrder(
+      base({ lines: [{ productId: 'alitas-boneless', selection: { tipo: ['alitas'], tamano: ['p12'], salsas: ['diablo'] }, quantity: 1 }] }),
+      ctx(),
+    );
+    // si "diablo" existe como salsa, el pedido es válido; si no, es un error de selección, nunca un precio menor
+    if (withSize.ok) expect(withSize.record.total).toBeGreaterThanOrEqual(179);
+  });
+
+  it('respeta lo agotado de esa sucursal', () => {
+    const r = buildOrder(base(), ctx({ soldOut: ['teddy-burger'] }));
+    expect(r).toMatchObject({ ok: false, code: 'sold_out' });
+  });
+
+  it('fuera de horario no se puede pedir (el lunes descansan), salvo en modo de prueba', () => {
+    expect(buildOrder(base(), ctx({ now: MONDAY }))).toMatchObject({ ok: false, code: 'closed' });
+    expect(buildOrder(base(), ctx({ now: MONDAY, testMode: true })).ok).toBe(true);
+  });
+
+  it('una sucursal que aún no abre o que no existe se rechaza', () => {
+    expect(buildOrder(base({ branchId: 'sfr' }), ctx())).toMatchObject({ ok: false, code: 'branch' });
+    expect(buildOrder(base({ branchId: 'nadie' }), ctx())).toMatchObject({ ok: false, code: 'branch' });
+    expect(findOrderableBranch('calimaya')?.id).toBe('calimaya');
+  });
+
+  describe('domicilio', () => {
+    const delivery = (point: { lat: number; lng: number }) => ({
+      street: 'Av. Hidalgo 12',
+      colonia: 'Centro',
+      point,
+      access: { community: 'Las Torres', method: 'meet_at_gate' as const },
+    });
+
+    it('dentro de 2 km: envío gratis y se guarda la distancia', () => {
+      const r = ok(buildOrder(base({ mode: 'delivery', delivery: delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng }) }), ctx()));
+      expect(r.record.deliveryFee).toBe(0);
+      expect(r.record.delivery?.distanceKm).toBeGreaterThan(1);
+      expect(r.record.delivery?.distanceKm).toBeLessThanOrEqual(2);
+      expect(r.record.delivery?.access?.community).toBe('Las Torres');
+    });
+
+    it('fuera de la zona se rechaza aunque la app diga que sí', () => {
+      const r = buildOrder(base({ mode: 'delivery', delivery: delivery({ lat: CENTER.lat + 0.1, lng: CENTER.lng }) }), ctx());
+      expect(r).toMatchObject({ ok: false, code: 'zone' });
+    });
+  });
+
+  describe('cupones y puntos', () => {
+    it('aplica un cupón válido y rechaza uno inventado', () => {
+      const r = ok(buildOrder(base({ couponCode: 'prueba10' }), ctx({ coupons: SAMPLE_COUPONS })));
+      expect(r.record.couponCode).toBe('PRUEBA10');
+      expect(r.record.discount).toBe(7);
+      expect(r.record.total).toBe(72);
+      expect(buildOrder(base({ couponCode: 'GRATIS100' }), ctx({ coupons: SAMPLE_COUPONS }))).toMatchObject({ ok: false, code: 'coupon' });
+      // sin cupones vigentes en el servidor, ningún código sirve
+      expect(buildOrder(base({ couponCode: 'PRUEBA10' }), ctx())).toMatchObject({ ok: false, code: 'coupon' });
+    });
+
+    it('un canje agrega la línea gratis y guarda cuántos puntos cuesta', () => {
+      const r = ok(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 100 })));
+      expect(r.record.reward).toEqual({ id: 'papas', name: 'Papas a la francesa 200 g', points: 90 });
+      const free = r.record.lines.find((l) => l.isReward);
+      expect(free?.unitPrice).toBe(0);
+      expect(r.record.total).toBe(79);
+    });
+
+    it('sin puntos suficientes, o con una recompensa a medias, se rechaza', () => {
+      expect(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 10 }))).toMatchObject({ ok: false, code: 'points' });
+      expect(buildOrder(base({ reward: { id: 'aderezo' } }), ctx({ pointsBalance: 500 }))).toMatchObject({ ok: false, code: 'points' });
+      expect(buildOrder(base({ reward: { id: 'no-existe' } }), ctx({ pointsBalance: 500 }))).toMatchObject({ ok: false, code: 'points' });
+    });
+  });
+
+  describe('forma de pago', () => {
+    it('efectivo: guarda con cuánto paga, y los puntos se dan hasta entregar', () => {
+      const r = ok(buildOrder(base({ payment: { method: 'cash', cashChangeFor: 200 } }), ctx()));
+      expect(r.record.paymentMethod).toBe('cash');
+      expect(r.record.cashChangeFor).toBe(200);
+      expect(r.record.paymentRef).toBeNull();
+      expect(r.creditPointsNow).toBe(false);
+    });
+
+    it('efectivo: no puede pagar con menos que el total', () => {
+      expect(buildOrder(base({ payment: { method: 'cash', cashChangeFor: 50 } }), ctx())).toMatchObject({ ok: false, code: 'cash' });
+    });
+
+    it('tarjeta: sin Mercado Pago activo solo funciona en modo de prueba y abona puntos al instante', () => {
+      expect(buildOrder(base({ payment: { method: 'card' } }), ctx())).toMatchObject({ ok: false, code: 'card_unavailable' });
+      const r = ok(buildOrder(base({ payment: { method: 'card' } }), ctx({ testMode: true })));
+      expect(r.record.paymentRef).toBe('TEST-ABC123');
+      expect(r.creditPointsNow).toBe(true);
+    });
+  });
+});

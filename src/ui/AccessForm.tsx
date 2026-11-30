@@ -11,6 +11,8 @@ type Props = {
   value: AccessInfo;
   onChange: (next: AccessInfo) => void;
   error?: string;
+  /** false = no se puede adjuntar la captura del pase (con cuenta real todavía no se sube al servidor). */
+  allowPass?: boolean;
 };
 
 /**
@@ -18,7 +20,7 @@ type Props = {
  * Se usa en "Finalizar pedido" y también desde el pedido ya pagado
  * (muchos pases QR se generan cuando el repartidor ya va en camino).
  */
-export function AccessForm({ value, onChange, error }: Props) {
+export function AccessForm({ value, onChange, error, allowPass = true }: Props) {
   const [pickError, setPickError] = useState<string | null>(null);
 
   const pickPass = async () => {
@@ -61,7 +63,13 @@ export function AccessForm({ value, onChange, error }: Props) {
         );
       })}
 
-      {value.method === 'qr_pass' ? (
+      {value.method === 'qr_pass' && !allowPass ? (
+        <View style={styles.pass}>
+          <Text style={styles.passHint}>Cuando el repartidor vaya en camino, te escribirá o te llamará para que le mandes tu pase de acceso.</Text>
+        </View>
+      ) : null}
+
+      {value.method === 'qr_pass' && allowPass ? (
         <View style={styles.pass}>
           {value.passUri ? (
             <View>

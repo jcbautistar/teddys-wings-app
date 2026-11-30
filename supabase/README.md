@@ -15,6 +15,9 @@ son las reglas de seguridad por fila (RLS) de las migraciones. **Nunca** se guar
 | `…02_pedidos_codigo_puntos.sql` | Pedidos, código de entrega de 4 dígitos, `confirm_delivery`, `advance_order` y puntos. |
 | `…03_orders_una_politica_de_lectura.sql` | Junta en una sola regla la lectura de pedidos (cliente: los suyos; equipo: los de su sucursal). |
 | `…04_pago_efectivo.sql` | Pago en efectivo: columnas `payment_method`, `cash_change_for`, `cash_received_at/by`, función `mark_cash_received` y regla que impide entregar un pedido en efectivo sin haber cobrado. |
+| `…05_pedidos_servidor.sql` | Pedidos creados por el servidor: `app_settings` (`test_mode`), numeración `TW-###`, columna `client_ref` (idempotencia), `place_order_internal` (solo la función de servidor), `set_order_access`, `owner_adjust_points`, cancelar devuelve/revierte puntos, y realtime para pedidos, puntos y agotados. |
+| `…06_saldo_puntos.sql` | `my_points_balance()`: el saldo se suma en el servidor. |
+| `…07_indice_efectivo_recibido_por.sql` | Índice de la llave `orders.cash_received_by` (sugerencia del asesor de rendimiento). |
 
 ## Quién puede qué
 
@@ -40,6 +43,41 @@ values ('<uuid del usuario>', 'manager', 'calimaya');
 ```
 
 3. Para quitarle el acceso: `update public.staff set active = false where user_id = '<uuid>';` (y cerrar sus sesiones).
+
+## Función de servidor `create-order` (Edge Function)
+
+Crea el pedido de un cliente con cuenta. Código: `supabase/functions/create-order/index.ts`; usa las mismas reglas que la app (`src/core/place-order.ts`,
+con pruebas en `place-order.test.ts`). Qué hace: verifica la sesión del cliente, **recalcula todo** (precios del menú, cupón, canje de puntos, zona de envío,
+horario, agotados), rechaza tarjeta si `test_mode` está apagado y no hay pago real, y llama a `place_order_internal` (idempotente por `clientRef`).
+Las llaves `SUPABASE_URL` y `SUPABASE_SERVICE_ROLE_KEY` las inyecta Supabase solas; **no se pega ninguna llave en el repo ni en el chat**.
+
+Para actualizarla: `npm run build:functions` (genera `dist-functions/create-order.js`, un solo archivo) y se publica con el panel de Supabase
+(Edge Functions → create-order → Code) o con la herramienta de despliegue. `verify_jwt` va en `false` porque la función valida el token ella misma.
+Prueba local sin red: `/home/claude/e2e/fn-test.mjs` (Supabase simulado).
+
+### Modo de prueba en el servidor
+
+`public.app_settings` guarda `test_mode` (solo la función de servidor lo lee; los clientes no tienen acceso). Con `true` se permiten pagos con tarjeta
+**simulados** y los botones de prueba. Cuando el pago con Mercado Pago esté listo:
+
+```sql
+update public.app_settings set value = 'false' where key = 'test_mode';
+```
+
+(y poner `TEST_MODE = false` en `src/core/config.ts`).
+
+### Reiniciar la numeración de pedidos (antes de abrir al público)
+
+```sql
+alter sequence private.order_number_seq restart with 101;
+```
+
+## Notas del asesor de seguridad de Supabase
+
+- *RLS Enabled No Policy* en `app_settings`: **es a propósito**; sin políticas nadie con la clave pública puede leerla ni escribirla.
+- *SECURITY DEFINER ejecutable por `authenticated`* (`advance_order`, `confirm_delivery`, `mark_cash_received`, `owner_adjust_points`, `set_order_access`):
+  **es a propósito**; cada función comprueba dentro el rol de quien la llama (`private.staff_can`) y el dueño del pedido. `place_order_internal` solo la puede ejecutar la función de servidor.
+- *Leaked password protection*: se activa en Authentication → Providers → Email → "Prevent use of leaked passwords" (según el plan de Supabase puede no estar disponible).
 
 ## Cuentas: correo + contraseña, con correo de verificación
 
@@ -77,5 +115,5 @@ Enlaces directos (proyecto `qdgrxnxgwracccwwyydm`):
 ## Pendiente de conectar
 
 - Inicio de sesión con Google y con celular (SMS tiene costo; se decide después).
-- Escribir los pedidos y puntos desde una función de servidor al confirmarse el pago (Mercado Pago).
-- Cupones y panel del dueño.
+- Pago con Mercado Pago: pedido "esperando pago" + aviso (webhook) que lo confirma; la tarjeta hoy es simulada.
+- Cupones (tabla y panel del dueño) y foto del pase de acceso (Supabase Storage).

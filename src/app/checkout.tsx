@@ -20,6 +20,7 @@ import { useAvailability } from '@/state/availability';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
+import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { geocodeAddress, getCurrentPoint } from '@/state/location';
 import { useSession } from '@/state/session';
@@ -54,6 +55,7 @@ export default function CheckoutScreen() {
   const { setDraft } = useCheckout();
   const { activeReward, clearReward } = useRewards();
   const { soldOut } = useAvailability();
+  const { server } = useOrders();
 
   const [mode, setMode] = useState<OrderMode>('delivery');
   const [name, setName] = useState(user?.name ?? '');
@@ -251,7 +253,7 @@ export default function CheckoutScreen() {
               </Pressable>
               {gated ? (
                 <View style={{ marginTop: space.lg }}>
-                  <AccessForm value={access} onChange={setAccess} error={errors.community} />
+                  <AccessForm value={access} onChange={setAccess} error={errors.community} allowPass={!server} />
                 </View>
               ) : null}
             </View>

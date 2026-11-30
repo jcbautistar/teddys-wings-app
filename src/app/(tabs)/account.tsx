@@ -13,7 +13,7 @@ import { colors, font, space } from '@/ui/theme';
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { user, staff, signOut } = useSession();
+  const { user, staff, isDemo, signOut } = useSession();
   const { clear } = useCart();
   const { branch } = useBranch();
 
@@ -53,9 +53,9 @@ export default function AccountScreen() {
       <View style={{ height: space.md }} />
       <Button label="Llamar a la sucursal" variant="ghost" onPress={call} />
 
-      {TEST_MODE ? (
+      {staff || (TEST_MODE && isDemo) ? (
         <View style={{ marginTop: space.xl }}>
-          <Button label="🧑‍🍳 Modo equipo (solo pruebas)" variant="ghost" onPress={() => router.push('/staff')} />
+          <Button label={staff ? '🧑‍🍳 Modo equipo' : '🧑‍🍳 Modo equipo (solo pruebas)'} variant="ghost" onPress={() => router.push('/staff')} />
         </View>
       ) : null}
 
@@ -71,8 +71,11 @@ export default function AccountScreen() {
 
       <View style={{ height: space.xl }} />
       <Notice>
-        Versión de prueba 1.0. Tu cuenta ya es real; los pedidos, puntos y agotados de prueba se guardan solo en este
-        teléfono.
+        {isDemo
+          ? 'Versión de prueba 1.0. Entraste sin cuenta: tus pedidos y puntos de prueba se guardan solo en este teléfono.'
+          : TEST_MODE
+            ? 'Versión de prueba 1.0. Tu cuenta, tus pedidos y tus puntos ya viven en el servidor. El pago con tarjeta todavía es simulado.'
+            : 'Teddy\'s Wings'}
       </Notice>
     </ScrollView>
   );

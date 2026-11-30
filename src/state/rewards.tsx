@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import {
   canRedeem,
@@ -9,10 +9,14 @@ import {
   redeem,
   type PendingReward,
 } from '@/core/rewards';
+import { TEST_MODE } from '@/core/config';
+import { ledgerFromRow, type LedgerRow } from '@/core/server-orders';
 import type { LedgerEntry, Reward } from '@/core/types';
 
+import { useLiveRefresh } from './realtime';
 import { useSession } from './session';
 import { usePersistedState } from './storage';
+import { supabase } from './supabase';
 
 /** Recompensa elegida lista para usarse en el siguiente pedido. */
 export type ActiveReward = { reward: Reward; choice?: string };
@@ -28,23 +32,46 @@ type RewardsContext = {
   clearReward: () => void;
   /** Descuenta los puntos de la recompensa activa. Se llama cuando el pago se aprueba. */
   redeemActive: (orderId: string) => ActiveReward | null;
-  /** Solo para pruebas. */
+  /** Solo para pruebas. En cuenta real solo lo puede hacer el dueño (lo valida el servidor). */
   addTestPoints: (points: number) => void;
+  canAddTestPoints: boolean;
 };
 
 const Ctx = createContext<RewardsContext | null>(null);
 
 /**
- * MODO DE PRUEBA: los puntos se guardan en el teléfono. En producción el
- * saldo lo calcula el servidor, para que nadie pueda modificarlo.
+ * Cuenta real: el saldo y los movimientos los lleva el servidor (los puntos se suman al pagar o entregar y se descuentan
+ * al canjear, siempre desde el servidor, para que nadie pueda modificarlos). "Probar sin cuenta": todo en este teléfono.
  */
 export function RewardsProvider({ children }: { children: ReactNode }) {
-  const { user } = useSession();
+  const { user, staff, isDemo } = useSession();
   const uid = user?.id ?? 'anon';
-  const [ledger, setLedger] = usePersistedState<LedgerEntry[]>(`tw:ledger:${uid}`, []);
+  const server = !!user && !isDemo;
+  const [localLedger, setLedger] = usePersistedState<LedgerEntry[]>(`tw:ledger:${uid}`, []);
   const [pending, setPending] = usePersistedState<PendingReward | null>(`tw:pending-reward:${uid}`, null);
 
-  const balance = pointsBalance(ledger);
+  const [remoteLedger, setRemoteLedger] = useState<LedgerEntry[]>([]);
+  const [remoteBalance, setRemoteBalance] = useState(0);
+  const [seenUid, setSeenUid] = useState(uid);
+  if (seenUid !== uid) {
+    setSeenUid(uid);
+    setRemoteLedger([]);
+    setRemoteBalance(0);
+  }
+
+  const refresh = useCallback(async () => {
+    if (!server) return;
+    const [rows, bal] = await Promise.all([
+      supabase.from('points_ledger').select('id, delta, reason, order_id, note, created_at').order('created_at', { ascending: false }).limit(100),
+      supabase.rpc('my_points_balance'),
+    ]);
+    if (!rows.error && rows.data) setRemoteLedger(rows.data.map((r) => ledgerFromRow(r as LedgerRow)));
+    if (!bal.error && typeof bal.data === 'number') setRemoteBalance(bal.data);
+  }, [server]);
+  useLiveRefresh({ channel: `points-${uid}`, table: 'points_ledger', filter: `user_id=eq.${uid}`, enabled: server, onChange: refresh });
+
+  const ledger = server ? remoteLedger : localLedger;
+  const balance = server ? remoteBalance : pointsBalance(localLedger);
 
   // Solo vale la recompensa si existe, está completa y todavía alcanzan los puntos.
   const activeReward = useMemo<ActiveReward | null>(() => {
@@ -65,10 +92,11 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   const earnFromOrder = useCallback(
     (subtotal: number, orderId: string) => {
       const pts = pointsForSubtotal(subtotal);
-      if (pts > 0) setLedger((prev) => [entry(pts, 'purchase', { orderId }), ...prev]);
+      // En cuenta real los puntos los abona el servidor.
+      if (!server && pts > 0) setLedger((prev) => [entry(pts, 'purchase', { orderId }), ...prev]);
       return pts;
     },
-    [setLedger],
+    [server, setLedger],
   );
 
   const selectReward = useCallback(
@@ -86,27 +114,40 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   const redeemActive = useCallback(
     (orderId: string): ActiveReward | null => {
       if (!activeReward) return null;
-      setLedger((prev) => {
-        try {
-          return redeem(prev, activeReward.reward, new Date(), orderId);
-        } catch {
-          return prev; // sin puntos suficientes: no se descuenta nada
-        }
-      });
+      // En cuenta real el servidor ya descontó los puntos al crear el pedido; aquí solo se limpia la recompensa elegida.
+      if (!server) {
+        setLedger((prev) => {
+          try {
+            return redeem(prev, activeReward.reward, new Date(), orderId);
+          } catch {
+            return prev; // sin puntos suficientes: no se descuenta nada
+          }
+        });
+      }
       setPending(null);
+      if (server) void refresh();
       return activeReward;
     },
-    [activeReward, setLedger, setPending],
+    [activeReward, server, setLedger, setPending, refresh],
   );
 
   const addTestPoints = useCallback(
-    (points: number) => setLedger((prev) => [entry(points, 'adjust', { note: 'Puntos de prueba' }), ...prev]),
-    [setLedger],
+    (points: number) => {
+      if (!server) {
+        setLedger((prev) => [entry(points, 'adjust', { note: 'Puntos de prueba' }), ...prev]);
+        return;
+      }
+      void supabase
+        .rpc('owner_adjust_points', { p_user: uid, p_delta: points, p_note: 'Puntos de prueba' })
+        .then(() => refresh());
+    },
+    [server, uid, setLedger, refresh],
   );
+  const canAddTestPoints = TEST_MODE && (!server || staff?.role === 'owner');
 
   const value = useMemo(
-    () => ({ ledger, balance, earnFromOrder, activeReward, selectReward, clearReward, redeemActive, addTestPoints }),
-    [ledger, balance, earnFromOrder, activeReward, selectReward, clearReward, redeemActive, addTestPoints],
+    () => ({ ledger, balance, earnFromOrder, activeReward, selectReward, clearReward, redeemActive, addTestPoints, canAddTestPoints }),
+    [ledger, balance, earnFromOrder, activeReward, selectReward, clearReward, redeemActive, addTestPoints, canAddTestPoints],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { TEST_MODE } from '@/core/config';
 import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem } from '@/core/rewards';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice } from '@/ui/components';
@@ -19,7 +18,7 @@ const REASONS: Record<string, string> = {
 export default function RewardsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { balance, ledger, addTestPoints, activeReward, selectReward, clearReward } = useRewards();
+  const { balance, ledger, addTestPoints, canAddTestPoints, activeReward, selectReward, clearReward } = useRewards();
   // Recompensa que está eligiendo su opción (aderezo, refresco…).
   const [choosing, setChoosing] = useState<string | null>(null);
 
@@ -125,7 +124,7 @@ export default function RewardsScreen() {
         ))
       )}
 
-      {TEST_MODE ? (
+      {canAddTestPoints ? (
         <View style={{ marginTop: space.xl }}>
           <Button label="+100 puntos de prueba (solo modo de prueba)" variant="ghost" onPress={() => addTestPoints(100)} />
         </View>

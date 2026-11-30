@@ -15,7 +15,9 @@ import { Logo } from '@/ui/components';
 import { colors } from '@/ui/theme';
 
 function Navigation() {
-  const { user, ready, needsProfile } = useSession();
+  const { user, ready, needsProfile, staff, isDemo } = useSession();
+  // Modo equipo: personal con cuenta de equipo (rol en el servidor) y, en modo de prueba, quien entra sin cuenta.
+  const canStaff = !!staff || (TEST_MODE && isDemo);
 
   if (!ready) {
     return (
@@ -44,8 +46,7 @@ function Navigation() {
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
         <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
       </Stack.Protected>
-      {/* Modo equipo: por ahora solo en modo de prueba. Con el servidor entrará solo personal con cuenta de equipo. */}
-      <Stack.Protected guard={!!user && !needsProfile && TEST_MODE}>
+      <Stack.Protected guard={!!user && !needsProfile && canStaff}>
         <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
       </Stack.Protected>
       {/* Primera vez: falta su nombre y celular. */}
@@ -63,9 +64,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <AvailabilityProvider>
-        <SessionProvider>
-          <BranchProvider>
+      <SessionProvider>
+        <BranchProvider>
+          <AvailabilityProvider>
             <CartProvider>
               <RewardsProvider>
                 <OrdersProvider>
@@ -75,9 +76,9 @@ export default function RootLayout() {
                 </OrdersProvider>
               </RewardsProvider>
             </CartProvider>
-          </BranchProvider>
-        </SessionProvider>
-      </AvailabilityProvider>
+          </AvailabilityProvider>
+        </BranchProvider>
+      </SessionProvider>
     </SafeAreaProvider>
   );
 }

@@ -44,3 +44,6 @@ example
 
 # local Claude settings
 .claude/
+
+# Funciones de servidor (se generan con npm run build:functions)
+dist-functions/

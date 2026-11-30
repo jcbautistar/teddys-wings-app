@@ -28,6 +28,8 @@ type SessionContext = {
   user: User | null;
   /** Rol de equipo (encargado, cocina, repartidor, dueño), si la cuenta lo tiene en el servidor. */
   staff: StaffInfo | null;
+  /** "Probar sin cuenta": datos solo en este teléfono, sin servidor. false = cuenta real (pedidos, puntos y agotados en el servidor). */
+  isDemo: boolean;
   ready: boolean;
   /** Entró, pero todavía falta su nombre o celular. */
   needsProfile: boolean;
@@ -315,6 +317,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     () => ({
       user,
       staff: authUser ? staff : null,
+      isDemo: !authUser && !!demo,
       ready: authReady && demoReady && (!authUser || recovering || profileLoaded),
       needsProfile: userNeedsProfile(user),
       signUp,
@@ -331,6 +334,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       authUser,
       staff,
+      demo,
       authReady,
       demoReady,
       profileLoaded,

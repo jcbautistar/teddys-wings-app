@@ -8,6 +8,7 @@ import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
 import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
+import { buildPlaceRequest } from '@/core/server-orders';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
@@ -15,6 +16,9 @@ import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
+
+/** Identificador de este intento de pedido: si se reintenta por mala señal, el servidor no lo duplica. */
+const newClientRef = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
 /**
  * Pantalla de pago. Dos formas de pagar:
@@ -34,7 +38,10 @@ export default function PaymentScreen() {
   const [method, setMethod] = useState<PaymentMethod>('card');
   const [cashWith, setCashWith] = useState('');
   const [cashError, setCashError] = useState<string | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [placeError, setPlaceError] = useState<string | null>(null);
   const busy = useRef(false);
+  const clientRef = useRef(newClientRef());
 
   if (!draft || lines.length === 0) {
     return (
@@ -48,7 +55,7 @@ export default function PaymentScreen() {
 
   const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0);
 
-  const createOrder = (paidWith: PaymentMethod) => {
+  const createOrder = async (paidWith: PaymentMethod) => {
     if (busy.current) return; // evita crear el pedido dos veces con doble toque
     if (paidWith === 'cash') {
       const problem = validateCashChangeFor(total, cashWith);
@@ -58,26 +65,50 @@ export default function PaymentScreen() {
       }
     }
     busy.current = true;
-    const reward = activeReward; // se fija aquí: el canje se descuenta solo con el pago aprobado
-    const order = place({
-      mode: draft.mode,
-      lines: [
-        ...toOrderLines(lines, getProduct),
-        ...(reward ? [rewardLine(reward.reward, reward.choice)] : []),
-      ],
-      reward: reward ? { id: reward.reward.id, name: reward.reward.name, points: reward.reward.points } : undefined,
-      subtotal,
-      discount: draft.discount,
-      couponCode: draft.couponCode,
-      deliveryFee: 0,
-      total,
-      pointsEarned,
-      contact: draft.contact,
-      delivery: draft.delivery,
-      paymentMethod: paidWith,
-      cashChangeFor: paidWith === 'cash' ? (parseCashAmount(cashWith) ?? undefined) : undefined,
-      paymentRef: paidWith === 'card' ? `SIM-${Date.now().toString(36).toUpperCase()}` : undefined,
+    setPlacing(true);
+    setPlaceError(null);
+    const reward = activeReward; // se fija aquí: el canje se descuenta solo con el pedido hecho
+    const cashChangeFor = paidWith === 'cash' ? (parseCashAmount(cashWith) ?? undefined) : undefined;
+    const res = await place({
+      // Con cuenta real el servidor vuelve a calcular todo; esta vista previa solo se usa en "Probar sin cuenta".
+      preview: {
+        mode: draft.mode,
+        lines: [
+          ...toOrderLines(lines, getProduct),
+          ...(reward ? [rewardLine(reward.reward, reward.choice)] : []),
+        ],
+        reward: reward ? { id: reward.reward.id, name: reward.reward.name, points: reward.reward.points } : undefined,
+        subtotal,
+        discount: draft.discount,
+        couponCode: draft.couponCode,
+        deliveryFee: 0,
+        total,
+        pointsEarned,
+        contact: draft.contact,
+        delivery: draft.delivery,
+        paymentMethod: paidWith,
+        cashChangeFor,
+        paymentRef: paidWith === 'card' ? `SIM-${Date.now().toString(36).toUpperCase()}` : undefined,
+      },
+      request: buildPlaceRequest({
+        clientRef: clientRef.current,
+        branchId: branch.id,
+        mode: draft.mode,
+        lines,
+        couponCode: draft.couponCode,
+        reward: reward ? { id: reward.reward.id, choice: reward.choice } : null,
+        contact: draft.contact,
+        delivery: draft.delivery,
+        payment: { method: paidWith, cashChangeFor },
+      }),
     });
+    if (!res.ok) {
+      busy.current = false;
+      setPlacing(false);
+      setPlaceError(res.message);
+      return;
+    }
+    const order = res.order;
     redeemActive(order.id);
     // Con tarjeta los puntos se dan al aprobarse el pago; en efectivo, hasta que se entrega y se cobra.
     if (paidWith === 'card') earnFromOrder(subtotal - draft.discount, order.id);
@@ -177,6 +208,11 @@ export default function PaymentScreen() {
           <Notice>El pago con tarjeta aún no está disponible. Puedes pagar en efectivo al recibir.</Notice>
         )}
 
+        {placeError ? (
+          <Text style={styles.declined} accessibilityRole="alert">
+            {placeError}
+          </Text>
+        ) : null}
         {declined && method === 'card' ? (
           <Text style={styles.declined}>El pago fue rechazado. Revisa tu tarjeta o intenta con otra. Tu pedido sigue aquí.</Text>
         ) : null}
@@ -184,13 +220,21 @@ export default function PaymentScreen() {
 
       {method === 'cash' ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label={`Hacer pedido · pagas ${formatMXN(total)} en efectivo`} onPress={() => createOrder('cash')} />
+          <Button
+            label={placing ? 'Haciendo tu pedido…' : `Hacer pedido · pagas ${formatMXN(total)} en efectivo`}
+            onPress={() => createOrder('cash')}
+            disabled={placing}
+          />
         </View>
       ) : TEST_MODE ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
-          <Button label={`Simular pago aprobado · ${formatMXN(total)}`} onPress={() => createOrder('card')} />
+          <Button
+            label={placing ? 'Haciendo tu pedido…' : `Simular pago aprobado · ${formatMXN(total)}`}
+            onPress={() => createOrder('card')}
+            disabled={placing}
+          />
           <View style={{ height: space.md }} />
-          <Button label="Simular pago rechazado" variant="ghost" onPress={() => setDeclined(true)} />
+          <Button label="Simular pago rechazado" variant="ghost" onPress={() => setDeclined(true)} disabled={placing} />
         </View>
       ) : null}
     </KeyboardAvoidingView>
