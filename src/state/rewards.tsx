@@ -114,7 +114,7 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
   const redeemActive = useCallback(
     (orderId: string): ActiveReward | null => {
       if (!activeReward) return null;
-      // En cuenta real el servidor ya descontó los puntos al crear el pedido; aquí solo se limpia la recompensa elegida.
+      // En cuenta real el servidor descuenta los puntos (al crear el pedido, o al confirmarse el pago con tarjeta); aquí solo se limpia la recompensa elegida.
       if (!server) {
         setLedger((prev) => {
           try {

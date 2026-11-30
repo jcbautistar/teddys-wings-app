@@ -55,6 +55,8 @@ export type PlaceContext = {
   coupons: Coupon[];
   /** Referencia del pago simulado (solo modo de prueba). */
   testPaymentRef: string;
+  /** Quién cobra las tarjetas: 'simulated' (pruebas) o 'mercadopago' (cobro real). Sin dato = simulado. */
+  cardProvider?: 'simulated' | 'mercadopago';
 };
 
 export type PlaceErrorCode =
@@ -104,8 +106,10 @@ export type OrderRecord = {
 export type PlaceSuccess = {
   ok: true;
   record: OrderRecord;
-  /** true = los puntos del pedido se abonan ya (tarjeta aprobada). false = al entregar (efectivo). */
+  /** true = los puntos del pedido se abonan ya (tarjeta simulada aprobada). false = al entregar (efectivo) o al confirmarse el pago (Mercado Pago). */
   creditPointsNow: boolean;
+  /** true = tarjeta con Mercado Pago: el pedido nace "esperando pago" y la cocina lo ve hasta que se confirme. */
+  pendingPayment: boolean;
 };
 
 // ───────────────────────── Revisar la forma de lo que llega
@@ -313,20 +317,26 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   const method = req.payment.method;
   let cashChangeFor: number | null = null;
   let paymentRef: string | null = null;
+  let pendingPayment = false;
   if (method === 'cash') {
     if (!CASH_PAYMENTS_ENABLED) return fail('cash', 'Por ahora no recibimos pagos en efectivo.');
     const problem = validateCashChangeFor(total, req.payment.cashChangeFor === undefined ? '' : String(req.payment.cashChangeFor));
     if (problem) return fail('cash', problem);
     cashChangeFor = req.payment.cashChangeFor ?? null;
+  } else if (ctx.cardProvider === 'mercadopago') {
+    // Cobro real: el pedido espera a que Mercado Pago confirme el pago.
+    if (total < 1) return fail('bad_request', 'El total de tu pedido no es válido. Revisa tu carrito.');
+    pendingPayment = true;
   } else {
-    // El cobro real con tarjeta (Mercado Pago) se activa después. Mientras tanto, solo en modo de prueba.
+    // Tarjeta simulada: solo en modo de prueba.
     if (!ctx.testMode) return fail('card_unavailable', 'El pago con tarjeta se activa muy pronto. Por ahora paga en efectivo.');
     paymentRef = ctx.testPaymentRef;
   }
 
   return {
     ok: true,
-    creditPointsNow: method === 'card',
+    pendingPayment,
+    creditPointsNow: method === 'card' && !pendingPayment,
     record: {
       branchId: branch.id,
       mode: req.mode,

@@ -200,6 +200,31 @@ describe('buildOrder: el servidor calcula todo', () => {
       const r = ok(buildOrder(base({ payment: { method: 'card' } }), ctx({ testMode: true })));
       expect(r.record.paymentRef).toBe('TEST-ABC123');
       expect(r.creditPointsNow).toBe(true);
+      expect(r.pendingPayment).toBe(false);
+    });
+
+    it('tarjeta con Mercado Pago: nace esperando pago, sin referencia de prueba y sin puntos todavía', () => {
+      const r = ok(buildOrder(base({ payment: { method: 'card' } }), ctx({ cardProvider: 'mercadopago' })));
+      expect(r.pendingPayment).toBe(true);
+      expect(r.creditPointsNow).toBe(false);
+      expect(r.record.paymentRef).toBeNull();
+      expect(r.record.paymentMethod).toBe('card');
+    });
+
+    it('tarjeta con Mercado Pago funciona aunque el modo de prueba esté apagado (cobro real)', () => {
+      const r = ok(buildOrder(base({ payment: { method: 'card' } }), ctx({ testMode: false, cardProvider: 'mercadopago' })));
+      expect(r.pendingPayment).toBe(true);
+    });
+
+    it('efectivo nunca queda esperando pago aunque Mercado Pago esté activo', () => {
+      const r = ok(buildOrder(base({ payment: { method: 'cash' } }), ctx({ cardProvider: 'mercadopago' })));
+      expect(r.pendingPayment).toBe(false);
+    });
+
+    it('con Mercado Pago activo el canje de puntos se valida igual (se descuenta al pagar)', () => {
+      expect(
+        buildOrder(base({ payment: { method: 'card' }, reward: { id: 'aderezo' } }), ctx({ cardProvider: 'mercadopago', pointsBalance: 0 })),
+      ).toMatchObject({ ok: false, code: 'points' });
     });
   });
 });

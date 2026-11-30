@@ -103,6 +103,20 @@ export const SUPABASE = {
   publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? 'sb_publishable_HOERko6Rv52W6suRQMLHgA_C3BaerCp',
 };
 
+/**
+ * Mercado Pago. La llave pública (Public Key) es pública por diseño; la que NUNCA va aquí es el Access Token
+ * (vive solo en los secretos de las funciones de Supabase). Con Checkout Pro por redirección esta llave todavía no se usa;
+ * queda registrada para cuando se agregue el pago dentro de la app.
+ */
+export const MP_PUBLIC_KEY = 'APP_USR-b69c328f-de97-4d70-977a-004c0269a21f';
+
+/**
+ * Dirección de la versión web de la app (ej. https://tu-sitio.netlify.app). Mercado Pago regresa al cliente aquí después de pagar.
+ * En la web se toma sola del navegador; en iOS/Android se define con la variable EXPO_PUBLIC_WEB_URL (sin esto, el cliente
+ * cierra la ventana de pago y la app confirma el pago sola).
+ */
+export const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? '';
+
 /** 55, 56, 33 y 81 se leen 2-4-4 (ej. 56 5928 1030); el resto del país, 3-3-4 (ej. 722 123 4567). */
 export const phoneDisplay = (digits: string) => {
   if (digits.length !== 10) return digits;

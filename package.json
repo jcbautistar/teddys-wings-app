@@ -47,7 +47,7 @@
     "lint": "expo lint",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build:functions": "esbuild supabase/functions/create-order/index.ts --bundle --minify-whitespace --minify-syntax --format=esm --platform=neutral --target=es2022 --external:npm:* --define:process.env.EXPO_PUBLIC_SUPABASE_URL=undefined --define:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=undefined --outfile=dist-functions/create-order.js"
+    "build:functions": "esbuild supabase/functions/create-order/index.ts --bundle --minify-whitespace --minify-syntax --format=esm --platform=neutral --target=es2022 --external:npm:* --define:process.env.EXPO_PUBLIC_SUPABASE_URL=undefined --define:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=undefined --outfile=dist-functions/create-order.js && esbuild supabase/functions/mp-webhook/index.ts --bundle --minify-whitespace --minify-syntax --format=esm --platform=neutral --target=es2022 --external:npm:* --define:process.env.EXPO_PUBLIC_SUPABASE_URL=undefined --define:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=undefined --outfile=dist-functions/mp-webhook.js && esbuild supabase/functions/check-payment/index.ts --bundle --minify-whitespace --minify-syntax --format=esm --platform=neutral --target=es2022 --external:npm:* --define:process.env.EXPO_PUBLIC_SUPABASE_URL=undefined --define:process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=undefined --outfile=dist-functions/check-payment.js"
   },
   "private": true
 }

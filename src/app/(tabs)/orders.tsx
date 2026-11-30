@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMXN } from '@/core/money';
-import { isActive, statusLabel, type Order } from '@/core/orders';
+import { isActive, orderStatusText, type Order } from '@/core/orders';
 import { useOrders } from '@/state/orders';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -31,7 +31,7 @@ export default function OrdersScreen() {
             {when(order.createdAt)} · {count} {count === 1 ? 'producto' : 'productos'} · {formatMXN(order.total)}
           </Text>
           <Text style={[styles.badge, isActive(order) ? styles.badgeActive : styles.badgeDone]}>
-            {statusLabel(order.status, order.mode)}
+            {orderStatusText(order)}
           </Text>
           {order.status === 'delivered' && !order.reviewed ? <Text style={styles.rate}>⭐ Califícanos en Google</Text> : null}
         </View>

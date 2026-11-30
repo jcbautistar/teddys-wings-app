@@ -1,25 +1,44 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
 import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { formatMXN } from '@/core/money';
-import { isActive, nextStatus, ORDER_FLOW, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
+import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
 import { cashPending, changeDue, isCash } from '@/core/payment';
 import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
+import { openCheckout } from '@/ui/open-checkout';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function OrderScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, pago } = useLocalSearchParams<{ id: string; pago?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders, server, advance, setAccess, markReviewed } = useOrders();
+  const { orders, server, advance, setAccess, markReviewed, checkPayment } = useOrders();
   const order = orders.find((o) => o.id === id);
+  const orderId = order?.id;
+  const pending = !!order && awaitingPayment(order);
+  const [checking, setChecking] = useState(false);
+
+  // Mientras falta el pago, le preguntamos al servidor cada pocos segundos (y al regresar de Mercado Pago).
+  useEffect(() => {
+    if (!pending || !orderId) return;
+    void checkPayment(orderId);
+    const timer = setInterval(() => void checkPayment(orderId), 5000);
+    return () => clearInterval(timer);
+  }, [pending, orderId, checkPayment]);
+
+  const reviewPayment = async () => {
+    if (!orderId) return;
+    setChecking(true);
+    await checkPayment(orderId);
+    setChecking(false);
+  };
 
   const [editingAccess, setEditingAccess] = useState(false);
   const [accessDraft, setAccessDraft] = useState<AccessInfo>({ community: '', method: 'meet_at_gate' });
@@ -39,6 +58,7 @@ export default function OrderScreen() {
   const flow = ORDER_FLOW[order.mode];
   const current = flow.indexOf(order.status);
   const cancelled = order.status === 'cancelled';
+  const failedPayment = paymentFailed(order);
   const delivered = order.status === 'delivered';
   const active = isActive(order);
   const next = nextStatus(order.mode, order.status);
@@ -70,7 +90,12 @@ export default function OrderScreen() {
     <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
       <Text style={styles.number}>Pedido {order.number}</Text>
 
-      {!cancelled ? (
+      {pending ? (
+        <View style={styles.hero}>
+          <AnimatedEmoji key="pago" emoji="💳" motion="wiggle" size={64} />
+          <Text style={styles.status}>{orderStatusText(order)}</Text>
+        </View>
+      ) : !cancelled ? (
         <View style={styles.hero}>
           <AnimatedEmoji
             key={order.status}
@@ -78,11 +103,40 @@ export default function OrderScreen() {
             motion={statusMotion(order.status, order.mode)}
             size={64}
           />
-          <Text style={styles.status}>{statusLabel(order.status, order.mode)}</Text>
+          <Text style={styles.status}>{orderStatusText(order)}</Text>
         </View>
       ) : (
-        <Text style={styles.status}>{statusLabel(order.status, order.mode)}</Text>
+        <Text style={styles.status}>{orderStatusText(order)}</Text>
       )}
+
+      {pending ? (
+        <View style={styles.cashBox}>
+          <Text style={styles.cashTitle}>💳 Falta tu pago con tarjeta: {formatMXN(order.total)}</Text>
+          <Text style={styles.cashLine}>
+            {pago === 'error'
+              ? 'El pago no se aprobó. Puedes intentarlo otra vez con el botón de abajo; no se te ha cobrado.'
+              : pago === 'ok'
+                ? 'Gracias. Estamos confirmando tu pago, tarda solo unos segundos.'
+                : 'Tu pedido pasa a la cocina en cuanto se aprueba el pago. Si ya pagaste, esta pantalla se actualiza sola.'}
+          </Text>
+          <Text style={styles.cashLine}>Si no pagas en 45 minutos, el pedido se cancela y no se cobra nada.</Text>
+          <View style={{ height: space.md }} />
+          {order.checkoutUrl ? <Button label="Pagar con tarjeta" onPress={() => void openCheckout(order.checkoutUrl!)} /> : null}
+          <View style={{ height: space.sm }} />
+          <Button label={checking ? 'Revisando…' : 'Ya pagué, revisar mi pago'} variant="ghost" disabled={checking} onPress={() => void reviewPayment()} />
+        </View>
+      ) : null}
+
+      {failedPayment ? (
+        <View style={styles.cashBox}>
+          <Text style={styles.cashTitle}>El pago no se completó</Text>
+          <Text style={styles.cashLine}>
+            Tu pedido no se envió a la cocina y no se te cobró. Si ves un cargo en tu tarjeta, escríbenos por WhatsApp con tu número de pedido y lo resolvemos.
+          </Text>
+          <View style={{ height: space.md }} />
+          <Button label="Volver al menú" onPress={() => router.dismissAll()} />
+        </View>
+      ) : null}
 
       {delivered ? (
         <View style={styles.thanks}>
@@ -96,7 +150,7 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
-      {active ? (
+      {active && !pending ? (
         <View style={styles.codeBox}>
           <Text style={styles.codeTitle}>Tu código de {order.mode === 'delivery' ? 'entrega' : 'recolección'}</Text>
           <Text style={styles.code} accessibilityLabel={`Código ${order.handoffCode.split('').join(' ')}`}>
@@ -126,7 +180,7 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
-      {!cancelled ? (
+      {!cancelled && !pending ? (
         <View style={styles.timeline}>
           {flow.map((step, i) => {
             const done = i <= current;

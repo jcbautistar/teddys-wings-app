@@ -29,8 +29,11 @@ export type PlaceInput = {
   preview: NewOrder;
   /** Lo que se manda al servidor, que vuelve a calcular todo (ver core/place-order.ts). */
   request: PlaceRequest;
+  /** Dirección (https) de la app web, para que Mercado Pago regrese ahí después de pagar. */
+  returnOrigin?: string;
 };
-export type PlaceResponse = { ok: true; order: Order } | { ok: false; message: string };
+/** `checkoutUrl` solo viene con tarjeta real: la página de Mercado Pago donde hay que pagar. */
+export type PlaceResponse = { ok: true; order: Order; checkoutUrl?: string } | { ok: false; message: string };
 
 type OrdersContext = {
   /** Mis pedidos, más recientes primero. */
@@ -57,6 +60,8 @@ type OrdersContext = {
   markCashReceived: (orderId: string) => Promise<CashResult>;
   /** Marca que el cliente ya fue a calificar en Google. */
   markReviewed: (orderId: string) => void;
+  /** Tarjeta: le pregunta al servidor (que le pregunta a Mercado Pago) cómo va el pago de ese pedido. */
+  checkPayment: (orderId: string) => Promise<void>;
 };
 
 const Ctx = createContext<OrdersContext | null>(null);
@@ -120,7 +125,13 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const isStaff = server && !!staff;
   const refreshStaff = useCallback(async () => {
     if (!isStaff) return;
-    let q = supabase.from('orders').select('*').in('status', ACTIVE).order('created_at', { ascending: true }).limit(100);
+    let q = supabase
+      .from('orders')
+      .select('*')
+      .in('status', ACTIVE)
+      .in('payment_state', ['paid', 'on_delivery']) // la cocina no ve pedidos que todavía esperan pago
+      .order('created_at', { ascending: true })
+      .limit(100);
     if (staffBranch) q = q.eq('branch_id', staffBranch);
     const { data, error } = await q;
     if (error || !data) return;
@@ -148,7 +159,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
 
   // ───────── Acciones
   const place = useCallback(
-    async ({ preview, request }: PlaceInput): Promise<PlaceResponse> => {
+    async ({ preview, request, returnOrigin }: PlaceInput): Promise<PlaceResponse> => {
       if (!server) {
         const order: Order = {
           ...preview,
@@ -163,13 +174,13 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         return { ok: true, order };
       }
       try {
-        const { data, error } = await supabase.functions.invoke('create-order', { body: request });
+        const { data, error } = await supabase.functions.invoke('create-order', { body: { ...request, returnOrigin } });
         if (error) return { ok: false, message: await placeErrorMessage(error) };
         if (!data?.ok || !data.order) return { ok: false, message: typeof data?.message === 'string' ? data.message : GENERIC_ERROR };
         const order = orderFromRow(data.order as OrderRow, String(data.code ?? ''));
         setRemoteOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)]);
         void refreshAll();
-        return { ok: true, order };
+        return { ok: true, order, checkoutUrl: typeof data.checkoutUrl === 'string' ? data.checkoutUrl : undefined };
       } catch {
         return { ok: false, message: NETWORK_ERROR };
       }
@@ -284,12 +295,25 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [server, localOrders, setLocalOrders, refreshAll],
   );
 
+  const checkPayment = useCallback(
+    async (orderId: string): Promise<void> => {
+      if (!server) return;
+      try {
+        await supabase.functions.invoke('check-payment', { body: { orderId } });
+      } catch {
+        // sin conexión: se vuelve a intentar solo
+      }
+      await refreshMine();
+    },
+    [server, refreshMine],
+  );
+
   const orders = server ? remoteOrders : localOrders;
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived }),
-    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived],
+    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment }),
+    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

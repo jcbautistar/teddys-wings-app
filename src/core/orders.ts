@@ -57,7 +57,29 @@ export type Order = {
   cashChangeFor?: number;
   /** Efectivo: cuándo recibió el dinero el repartidor o el encargado. Sin esto no se puede entregar. */
   cashReceivedAt?: string;
+  /**
+   * Tarjeta con Mercado Pago: 'pending' = esperando el pago (la cocina todavía no lo ve), 'paid', 'failed' o 'expired'.
+   * Efectivo = 'on_delivery'. Sin dato = pedido anterior (ya pagado).
+   */
+  paymentState?: PaymentState;
+  /** Página de pago de Mercado Pago de un pedido que espera pago. */
+  checkoutUrl?: string;
 };
+
+export type PaymentState = 'pending' | 'paid' | 'failed' | 'expired' | 'on_delivery';
+
+/** Tarjeta con Mercado Pago que todavía no se paga. */
+export const awaitingPayment = (o: Pick<Order, 'paymentState'>) => o.paymentState === 'pending';
+/** Tarjeta que no se completó (se rechazó o venció el tiempo): el pedido se cancela y no se cobra. */
+export const paymentFailed = (o: Pick<Order, 'paymentState'>) => o.paymentState === 'failed' || o.paymentState === 'expired';
+
+/** Lo que ve el cliente como estado: primero cómo va el pago, después el avance del pedido. */
+export function orderStatusText(o: Pick<Order, 'status' | 'mode' | 'paymentState'>): string {
+  if (awaitingPayment(o)) return 'Esperando tu pago';
+  if (o.paymentState === 'expired') return 'Pago no completado';
+  if (o.paymentState === 'failed') return 'Pago no aprobado';
+  return statusLabel(o.status, o.mode);
+}
 
 /** Pasos del pedido. En pickup el paso 3 es "listo para recoger"; en delivery, "en camino". */
 export const ORDER_FLOW: Record<OrderMode, OrderStatus[]> = {
@@ -150,6 +172,9 @@ export function nextStatus(mode: OrderMode, status: OrderStatus): OrderStatus | 
 }
 
 export const isActive = (o: Pick<Order, 'status'>) => o.status !== 'delivered' && o.status !== 'cancelled';
+
+/** Pedidos que el equipo ya puede ver y preparar: en curso y ya pagados (o en efectivo). */
+export const isKitchenOrder = (o: Pick<Order, 'status' | 'paymentState'>) => isActive(o) && !awaitingPayment(o);
 
 /** Siguiente número de pedido en este teléfono (en producción lo asigna el servidor). */
 export function nextOrderNumber(orders: Pick<Order, 'number'>[]): string {

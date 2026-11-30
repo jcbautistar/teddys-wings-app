@@ -4,7 +4,7 @@
  * Todo es lógica pura (sin red) para poder probarla.
  */
 import type { AccessInfo } from './access';
-import type { HandoffResult, Order, OrderLine, OrderMode, OrderStatus } from './orders';
+import type { HandoffResult, Order, OrderLine, OrderMode, OrderStatus, PaymentState } from './orders';
 import type { CashResult, PaymentMethod } from './payment';
 import type { PlaceRequest } from './place-order';
 import type { CartLine, LatLng, LedgerEntry, LedgerReason } from './types';
@@ -41,6 +41,8 @@ export type OrderRow = {
   payment_method: PaymentMethod;
   cash_change_for: number | null;
   cash_received_at: string | null;
+  payment_state?: PaymentState;
+  checkout_url?: string | null;
 };
 
 /** `handoffCode` solo lo conoce el cliente dueño del pedido; el equipo nunca lo recibe (queda vacío). */
@@ -77,6 +79,8 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
     paymentMethod: row.payment_method,
     cashChangeFor: row.cash_change_for ?? undefined,
     cashReceivedAt: row.cash_received_at ?? undefined,
+    paymentState: row.payment_state,
+    checkoutUrl: row.payment_state === 'pending' ? (row.checkout_url ?? undefined) : undefined,
   };
 }
 

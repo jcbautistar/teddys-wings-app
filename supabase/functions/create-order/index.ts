@@ -5,13 +5,19 @@
  * (src/core/place-order.ts) y recién entonces se guarda el pedido con `place_order_internal`, que solo acepta
  * al service_role. Se publica como un solo archivo: `npm run build:functions` (esbuild) arma `dist-functions/create-order.js`.
  *
- * Usa las variables que Supabase ya pone en toda función (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY): no hay que pegar claves.
+ * Tarjeta: según `app_settings.card_provider` es simulada (pruebas) o real con Mercado Pago. Con Mercado Pago el pedido
+ * nace "esperando pago" y la respuesta trae `checkoutUrl`, la página de pago a la que se manda al cliente.
+ *
+ * Usa las variables que Supabase ya pone en toda función (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
+ * El Access Token de Mercado Pago es el secreto `MP_ACCESS_TOKEN` (lo pega el dueño en el panel de Supabase).
  */
 // @ts-nocheck — se ejecuta en Deno (Supabase), no en la app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { SAMPLE_COUPONS } from '../../../src/core/coupons';
-import { buildOrder, parsePlaceRequest } from '../../../src/core/place-order';
+import { mpErrorSummary, buildMpOrderBody, parseMpOrder, sanitizeReturnOrigin } from '../../../src/core/mercadopago';
+import { buildOrder, findOrderableBranch, parsePlaceRequest } from '../../../src/core/place-order';
+import { hasMpToken, mpRequest } from '../_shared/mp';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,6 +29,40 @@ const json = (status: number, body: unknown) =>
 
 /** Cuántos pedidos activos (sin entregar ni cancelar) puede tener una misma persona a la vez. */
 const MAX_ACTIVE_ORDERS = 5;
+
+const PAY_DOWN = 'No pudimos abrir el pago con tarjeta. Inténtalo de nuevo en un momento o paga en efectivo.';
+
+/** Crea la order en Mercado Pago y guarda su enlace de pago. Si falla, el pedido se marca como no pagado. */
+async function openCheckout(admin: any, order: any, email: string | null, returnOrigin: string | null) {
+  if (!hasMpToken()) {
+    console.error('create-order: falta el secreto MP_ACCESS_TOKEN');
+    await admin.rpc('apply_card_result', { p_order: order.id, p_result: 'failed', p_mp_order: null, p_paid: null });
+    return null;
+  }
+  const branch = findOrderableBranch(order.branch_id);
+  const body = buildMpOrderBody({
+    orderId: order.id,
+    number: order.number,
+    total: order.total,
+    branchName: branch?.name ?? '',
+    payerEmail: email,
+    returnOrigin,
+  });
+  let r = await mpRequest('POST', '/v1/orders', body, order.id);
+  // Si Mercado Pago no acepta el plazo de pago, se reintenta sin él (otra llave de idempotencia porque cambia el cuerpo).
+  if (r.status === 400 && JSON.stringify(r.json ?? '').includes('expiration')) {
+    delete body.expiration_time;
+    r = await mpRequest('POST', '/v1/orders', body, `${order.id}-b`);
+  }
+  const mp = r.status === 200 || r.status === 201 ? parseMpOrder(r.json) : null;
+  if (!mp || !mp.checkoutUrl) {
+    console.error('create-order: Mercado Pago no creó la order →', mpErrorSummary(r.status, r.json));
+    await admin.rpc('apply_card_result', { p_order: order.id, p_result: 'failed', p_mp_order: null, p_paid: null });
+    return null;
+  }
+  await admin.rpc('set_checkout', { p_order: order.id, p_mp_order: mp.id, p_url: mp.checkoutUrl });
+  return { mpOrderId: mp.id, checkoutUrl: mp.checkoutUrl };
+}
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
@@ -49,10 +89,12 @@ Deno.serve(async (req: Request) => {
     const parsed = parsePlaceRequest(body);
     if (!parsed.ok) return json(400, parsed);
     const request = parsed.request;
+    const returnOrigin = sanitizeReturnOrigin((body as { returnOrigin?: unknown })?.returnOrigin);
 
-    // 3) Lo que solo sabe el servidor: modo de prueba, agotados de esa sucursal, puntos y pedidos abiertos.
+    // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos y pedidos abiertos.
+    await admin.rpc('expire_pending_orders', { p_user: userId }); // los que esperaban pago hace mucho dejan de contar
     const [settings, sold, ledger, active] = await Promise.all([
-      admin.from('app_settings').select('value').eq('key', 'test_mode').maybeSingle(),
+      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider']),
       admin.from('sold_out').select('item_key').eq('branch_id', request.branchId),
       admin.from('points_ledger').select('delta').eq('user_id', userId),
       admin.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', userId).not('status', 'in', '(delivered,cancelled)'),
@@ -64,12 +106,15 @@ Deno.serve(async (req: Request) => {
     if ((active.count ?? 0) >= MAX_ACTIVE_ORDERS) {
       return json(429, { ok: false, code: 'too_many', message: 'Ya tienes varios pedidos en curso. Espera a que se entreguen para hacer otro.' });
     }
-    const testMode = settings.data?.value === true;
+    const setting = (key: string) => (settings.data ?? []).find((s: { key: string }) => s.key === key)?.value;
+    const testMode = setting('test_mode') === true;
+    const cardProvider = setting('card_provider') === 'mercadopago' ? 'mercadopago' : 'simulated';
 
     // 4) Recalcular todo.
     const built = buildOrder(request, {
       now: new Date(),
       testMode,
+      cardProvider,
       soldOut: (sold.data ?? []).map((r: { item_key: string }) => r.item_key),
       pointsBalance: (ledger.data ?? []).reduce((s: number, r: { delta: number }) => s + r.delta, 0),
       coupons: testMode ? SAMPLE_COUPONS : [],
@@ -77,12 +122,13 @@ Deno.serve(async (req: Request) => {
     });
     if (!built.ok) return json(422, built);
 
-    // 5) Guardar (pedido + canje + puntos en una sola transacción).
+    // 5) Guardar (pedido + canje + puntos en una sola transacción; con Mercado Pago, esperando pago y sin mover puntos).
     const { data, error } = await admin.rpc('place_order_internal', {
       p_user: userId,
       p_ref: request.clientRef,
       p_order: built.record,
       p_credit_points: built.creditPointsNow,
+      p_pending: built.pendingPayment,
     });
     if (error) {
       console.error('create-order: guardar', error);
@@ -91,7 +137,20 @@ Deno.serve(async (req: Request) => {
     if (data?.status === 'insufficient_points') {
       return json(422, { ok: false, code: 'points', message: 'Ya no te alcanzan los puntos para esa recompensa.' });
     }
-    return json(200, { ok: true, order: data.order, code: data.code, duplicate: data.duplicate === true });
+
+    // 6) Tarjeta con Mercado Pago: abrir (o reusar) la página de pago.
+    let order = data.order;
+    let checkoutUrl: string | null = order.payment_state === 'pending' ? (order.checkout_url ?? null) : null;
+    if (order.payment_method === 'card' && ['failed', 'expired'].includes(order.payment_state)) {
+      return json(409, { ok: false, code: 'payment_expired', message: 'Ese pago ya no está vigente. Haz tu pedido de nuevo.' });
+    }
+    if (built.pendingPayment && order.payment_state === 'pending' && !checkoutUrl) {
+      const opened = await openCheckout(admin, order, who.user.email ?? null, returnOrigin);
+      if (!opened) return json(502, { ok: false, code: 'payment_unavailable', message: PAY_DOWN });
+      order = { ...order, mp_order_id: opened.mpOrderId, checkout_url: opened.checkoutUrl };
+      checkoutUrl = opened.checkoutUrl;
+    }
+    return json(200, { ok: true, order, code: data.code, duplicate: data.duplicate === true, checkoutUrl });
   } catch (e) {
     console.error('create-order: error', e);
     return json(500, { ok: false, code: 'server', message: 'Algo salió mal. Inténtalo de nuevo.' });

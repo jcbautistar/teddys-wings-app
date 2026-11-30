@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { stockSections } from '@/core/availability';
 import { TEST_MODE } from '@/core/config';
 import { formatMXN } from '@/core/money';
-import { isActive, statusLabel, type HandoffResult, type Order } from '@/core/orders';
+import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
 import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
@@ -235,7 +235,7 @@ function DeliveryRow({ order }: { order: Order }) {
 
 function DeliveriesTab() {
   const { staffOrders, server } = useOrders();
-  const active = staffOrders.filter(isActive);
+  const active = staffOrders.filter(isKitchenOrder);
   return (
     <View>
       <Text style={styles.help}>

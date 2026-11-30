@@ -18,6 +18,8 @@ son las reglas de seguridad por fila (RLS) de las migraciones. **Nunca** se guar
 | `…05_pedidos_servidor.sql` | Pedidos creados por el servidor: `app_settings` (`test_mode`), numeración `TW-###`, columna `client_ref` (idempotencia), `place_order_internal` (solo la función de servidor), `set_order_access`, `owner_adjust_points`, cancelar devuelve/revierte puntos, y realtime para pedidos, puntos y agotados. |
 | `…06_saldo_puntos.sql` | `my_points_balance()`: el saldo se suma en el servidor. |
 | `…07_indice_efectivo_recibido_por.sql` | Índice de la llave `orders.cash_received_by` (sugerencia del asesor de rendimiento). |
+| `…08_pago_mercado_pago.sql` | Pago con tarjeta real: `orders.payment_state` (`pending`/`paid`/`failed`/`expired`/`on_delivery`), `mp_order_id`, `checkout_url`, `paid_at`; ajuste `card_provider` (legible por la app); `expire_pending_orders`, `set_checkout` y `apply_card_result` (solo la función de servidor); el equipo solo ve y mueve pedidos ya pagados. |
+| `…09_puntos_apartados_en_pagos_pendientes.sql` | Los puntos de una recompensa en un pedido por pagar quedan apartados para no canjearlos dos veces. |
 
 ## Quién puede qué
 
@@ -55,6 +57,32 @@ Para actualizarla: `npm run build:functions` (genera `dist-functions/create-orde
 (Edge Functions → create-order → Code) o con la herramienta de despliegue. `verify_jwt` va en `false` porque la función valida el token ella misma.
 Prueba local sin red: `/home/claude/e2e/fn-test.mjs` (Supabase simulado).
 
+## Pago con tarjeta: Mercado Pago (Checkout Pro, API de Orders)
+
+Tres funciones de servidor (todas con `verify_jwt = false`; validan ellas mismas): `create-order` (crea el pedido "por pagar" y la orden en Mercado Pago, con
+llave de idempotencia = id del pedido), `mp-webhook` (recibe el aviso de Mercado Pago, comprueba la firma, **vuelve a consultar** la orden a Mercado Pago y confirma/rechaza el pago)
+y `check-payment` (la app la llama desde la pantalla del pedido; consulta a Mercado Pago sin esperar el aviso y vence el pedido a los 50 min). El código compartido
+está en `supabase/functions/_shared/mp.ts` y la lógica pura en `src/core/mercadopago.ts` (con pruebas). `npm run build:functions` genera los tres archivos de `dist-functions/`.
+
+Secretos (Supabase → Edge Functions → Secrets; **los escribe el dueño directamente en el panel, nunca en el chat ni en el repo**):
+
+| Nombre | De dónde sale |
+| --- | --- |
+| `MP_ACCESS_TOKEN` | Mercado Pago Developers → tu aplicación → Credenciales (Access Token). |
+| `MP_WEBHOOK_SECRET` | Mercado Pago Developers → tu aplicación → Webhooks → "Clave secreta" (aparece al guardar el webhook). |
+
+Webhook: URL `https://qdgrxnxgwracccwwyydm.supabase.co/functions/v1/mp-webhook`, evento **Order** (modo de prueba y de producción por separado).
+
+Para encender el pago real (después de poner los dos secretos):
+
+```sql
+update public.app_settings set value = '"mercadopago"'::jsonb where key = 'card_provider';
+```
+
+Para volver a la tarjeta simulada: `'"simulated"'` (solo mientras `test_mode` siga en `true`). Reglas: el pedido espera 45 min; un pago tardío revive un pedido vencido;
+si el monto cobrado no coincide con el total, no se confirma. **Reembolsos: manuales** desde el panel de Mercado Pago (versión 1).
+La app nativa usa `EXPO_PUBLIC_WEB_URL` como dirección de regreso; en web usa la dirección desde donde se abrió.
+
 ### Modo de prueba en el servidor
 
 `public.app_settings` guarda `test_mode` (solo la función de servidor lo lee; los clientes no tienen acceso). Con `true` se permiten pagos con tarjeta
@@ -77,6 +105,8 @@ alter sequence private.order_number_seq restart with 101;
 - *RLS Enabled No Policy* en `app_settings`: **es a propósito**; sin políticas nadie con la clave pública puede leerla ni escribirla.
 - *SECURITY DEFINER ejecutable por `authenticated`* (`advance_order`, `confirm_delivery`, `mark_cash_received`, `owner_adjust_points`, `set_order_access`):
   **es a propósito**; cada función comprueba dentro el rol de quien la llama (`private.staff_can`) y el dueño del pedido. `place_order_internal` solo la puede ejecutar la función de servidor.
+- *Policy de lectura pública en `app_settings`* (solo la fila `card_provider`): **es a propósito**, la app necesita saber si el pago es simulado o real; `test_mode` sigue sin lectura pública.
+- `expire_pending_orders`, `set_checkout`, `apply_card_result` y `place_order_internal`: solo `service_role` (la función de servidor); no los puede ejecutar la app.
 - *Leaked password protection*: se activa en Authentication → Providers → Email → "Prevent use of leaked passwords" (según el plan de Supabase puede no estar disponible).
 
 ## Cuentas: correo + contraseña, con correo de verificación
@@ -115,5 +145,5 @@ Enlaces directos (proyecto `qdgrxnxgwracccwwyydm`):
 ## Pendiente de conectar
 
 - Inicio de sesión con Google y con celular (SMS tiene costo; se decide después).
-- Pago con Mercado Pago: pedido "esperando pago" + aviso (webhook) que lo confirma; la tarjeta hoy es simulada.
+- Encender Mercado Pago: secretos `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET`, webhook y `card_provider` (ver arriba); hoy la tarjeta sigue simulada.
 - Cupones (tabla y panel del dueño) y foto del pase de acceso (Supabase Storage).

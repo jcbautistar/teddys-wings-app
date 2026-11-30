@@ -16,7 +16,10 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **10 km o menos**
   (`AUTO_BRANCH_KM`). Si está más lejos, o no da permiso de ubicación, elige a mano en "Cambiar" / Cuenta → Cambiar sucursal.
   Una elección manual se respeta. San Francisco del Rincón ya está registrada como **"Próximamente"** (sin dirección, teléfono ni horario todavía).
-- Pago **simulado** con tarjeta (aquí se conectará Mercado Pago) o **en efectivo**, creación del pedido, puntos (1 por cada $10) y estado del pedido.
+- Pago con **tarjeta por Mercado Pago** (Checkout Pro, API de Orders) o **en efectivo**, creación del pedido, puntos (1 por cada $10) y estado del pedido.
+  Con tarjeta el pedido nace **"Esperando tu pago"** (no llega a cocina ni mueve puntos), la app abre la página de pago de Mercado Pago y el pedido se confirma
+  con el aviso (webhook) de Mercado Pago o, si el aviso tarda, con la revisión automática de la pantalla del pedido (cada 5 s). Si no se paga en 45 minutos se
+  cancela solo. El ajuste `app_settings.card_provider` (`simulated` | `mercadopago`) decide cuál se usa; los reembolsos son manuales desde el panel de Mercado Pago.
 - **Pago en efectivo**: el cliente elige "Efectivo" y, si quiere, "¿Con cuánto vas a pagar?" para que le lleven cambio. Quien entrega (repartidor,
   encargado o dueño; cocina no) debe tocar **"Ya recibí el efectivo"** en Modo equipo **antes** de poder confirmar la entrega con el código de 4 dígitos.
   Los puntos de un pedido en efectivo se abonan al entregarse (los de tarjeta, al aprobarse el pago). Se puede apagar con `CASH_PAYMENTS_ENABLED`.
@@ -50,7 +53,7 @@ Calimaya ya tiene su `googlePlaceId` en `BRANCHES` y abre directo la ventana de 
 `googlePlaceId` (o `googleReviewUrl`); mientras no esté, abre la ficha del negocio en Google Maps. No se filtra por calificación (Google no lo permite).
 
 ## Siguiente
-1. **Pago real con Mercado Pago** (Checkout Pro con la API de Orders): el pedido nace "esperando pago" y se confirma con el aviso (webhook) de Mercado Pago.
+1. **Activar Mercado Pago**: poner `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en Supabase (Edge Functions → Secrets), configurar el webhook y cambiar `card_provider` (ver `supabase/README.md`). Para la app nativa, definir `EXPO_PUBLIC_WEB_URL` (la dirección web de la app) para que Mercado Pago sepa a dónde regresar.
 2. Cupones del dueño (tabla + panel), conexión con Loyverse (probar si la venta enviada por API llega a la cocina; si no, pantalla de cocina propia en Modo equipo),
    app de repartidores, panel del dueño, foto del pase de acceso con cuenta real (hoy solo se guarda el método y las notas; la captura se sube después con Storage),
    abrir la sucursal San Francisco del Rincón (dirección, teléfono, horario, zona de entrega y precios) y publicar en App Store / Google Play.

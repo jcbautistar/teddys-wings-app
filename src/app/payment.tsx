@@ -3,18 +3,20 @@ import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { CASH_PAYMENTS_ENABLED, TEST_MODE } from '@/core/config';
+import { CASH_PAYMENTS_ENABLED, TEST_MODE, WEB_URL } from '@/core/config';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
 import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
 import { buildPlaceRequest } from '@/core/server-orders';
 import { useBranch } from '@/state/branch';
+import { useCardProvider } from '@/state/card-provider';
 import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { openCheckout } from '@/ui/open-checkout';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Identificador de este intento de pedido: si se reintenta por mala señal, el servidor no lo duplica. */
@@ -22,7 +24,8 @@ const newClientRef = () => `${Date.now().toString(36)}${Math.random().toString(3
 
 /**
  * Pantalla de pago. Dos formas de pagar:
- *  - Tarjeta: HOY ES SIMULADA; aquí se conectará Mercado Pago.
+ *  - Tarjeta: con Mercado Pago (cobro real) se crea el pedido "esperando pago" y se lleva al cliente a pagar; mientras el servidor
+ *    esté en pruebas es simulada.
  *  - Efectivo: se paga al recibir. El repartidor (o el encargado) marca que recibió el dinero ANTES de entregar.
  * El resto del flujo (crear pedido, puntos, limpiar carrito) ya es el real.
  */
@@ -31,7 +34,8 @@ export default function PaymentScreen() {
   const insets = useSafeAreaInsets();
   const { lines, subtotal, clear } = useCart();
   const { draft, setDraft } = useCheckout();
-  const { place } = useOrders();
+  const { place, server } = useOrders();
+  const provider = useCardProvider(server);
   const { branch } = useBranch();
   const { earnFromOrder, activeReward, redeemActive } = useRewards();
   const [declined, setDeclined] = useState(false);
@@ -101,6 +105,8 @@ export default function PaymentScreen() {
         delivery: draft.delivery,
         payment: { method: paidWith, cashChangeFor },
       }),
+      // Mercado Pago regresa al cliente a esta misma app web (en iOS/Android, a la dirección configurada).
+      returnOrigin: Platform.OS === 'web' ? window.location.origin : WEB_URL || undefined,
     });
     if (!res.ok) {
       busy.current = false;
@@ -110,12 +116,14 @@ export default function PaymentScreen() {
     }
     const order = res.order;
     redeemActive(order.id);
-    // Con tarjeta los puntos se dan al aprobarse el pago; en efectivo, hasta que se entrega y se cobra.
-    if (paidWith === 'card') earnFromOrder(subtotal - draft.discount, order.id);
+    // Tarjeta simulada: los puntos se dan al aprobarse; con Mercado Pago, al confirmarse el pago; en efectivo, al entregar.
+    if (paidWith === 'card' && !res.checkoutUrl) earnFromOrder(subtotal - draft.discount, order.id);
     clear();
     setDraft(null);
     router.dismissAll();
     router.push({ pathname: '/order/[id]', params: { id: order.id } });
+    // Tarjeta real: el pedido ya existe "esperando pago"; ahora se lleva al cliente a pagar en Mercado Pago.
+    if (res.checkoutUrl) setTimeout(() => void openCheckout(res.checkoutUrl!), 200);
   };
 
   return (
@@ -137,7 +145,8 @@ export default function PaymentScreen() {
           ) : null}
           {pointsEarned > 0 ? (
             <Text style={[styles.small, { marginTop: space.sm }]}>
-              ⭐ Ganarás {pointsEarned} puntos{method === 'cash' ? ' cuando recibas tu pedido' : ''}
+              ⭐ Ganarás {pointsEarned} puntos
+              {method === 'cash' ? ' cuando recibas tu pedido' : provider === 'mercadopago' ? ' cuando se confirme tu pago' : ''}
             </Text>
           ) : null}
         </Card>
@@ -199,10 +208,16 @@ export default function PaymentScreen() {
               4 dígitos para entregarte el pedido.
             </Notice>
           </View>
+        ) : provider === 'mercadopago' ? (
+          <Notice>
+            Te llevamos a Mercado Pago para pagar de forma segura con tu tarjeta. Cuando se confirme tu pago, tu pedido pasa a la
+            cocina. Si no se completa, no se te cobra nada.
+          </Notice>
+        ) : provider === null ? (
+          <Notice>Cargando las formas de pago…</Notice>
         ) : TEST_MODE ? (
           <Notice>
-            Modo de prueba: todavía no se cobra ninguna tarjeta. Aquí irá el pago seguro con Mercado Pago. Por ahora puedes
-            simular que el pago sale bien o que es rechazado.
+            Modo de prueba: todavía no se cobra ninguna tarjeta. Puedes simular que el pago sale bien o que es rechazado.
           </Notice>
         ) : (
           <Notice>El pago con tarjeta aún no está disponible. Puedes pagar en efectivo al recibir.</Notice>
@@ -226,7 +241,15 @@ export default function PaymentScreen() {
             disabled={placing}
           />
         </View>
-      ) : TEST_MODE ? (
+      ) : provider === 'mercadopago' ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
+          <Button
+            label={placing ? 'Abriendo el pago…' : `Pagar con tarjeta · ${formatMXN(total)}`}
+            onPress={() => createOrder('card')}
+            disabled={placing}
+          />
+        </View>
+      ) : provider !== null && TEST_MODE ? (
         <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
           <Button
             label={placing ? 'Haciendo tu pedido…' : `Simular pago aprobado · ${formatMXN(total)}`}
