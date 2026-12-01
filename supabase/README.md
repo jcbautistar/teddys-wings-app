@@ -79,6 +79,17 @@ Para encender el pago real (después de poner los dos secretos):
 update public.app_settings set value = '"mercadopago"'::jsonb where key = 'card_provider';
 ```
 
+**Probar con credenciales de prueba**: Mercado Pago exige que el comprador también sea de prueba. Con `test_mode` en `true` se puede fijar el correo de la cuenta de prueba **comprador**
+(Mercado Pago Developers → tu aplicación → Cuentas de prueba → Comprador) y la función lo manda como correo del pagador en vez del correo real del cliente:
+
+```sql
+insert into public.app_settings (key, value) values ('mp_test_payer_email', '"correo-del-comprador-de-prueba"'::jsonb)
+on conflict (key) do update set value = excluded.value;
+```
+
+El pago de prueba se hace en una ventana de incógnito, entrando con el usuario y la contraseña de esa cuenta de prueba. Con `test_mode` apagado (producción) este ajuste se ignora y se usa el correo real.
+Ese ajuste no es público (solo `card_provider` se puede leer desde la app).
+
 Para volver a la tarjeta simulada: `'"simulated"'` (solo mientras `test_mode` siga en `true`). Reglas: el pedido espera 45 min; un pago tardío revive un pedido vencido;
 si el monto cobrado no coincide con el total, no se confirma. **Reembolsos: manuales** desde el panel de Mercado Pago (versión 1).
 La app nativa usa `EXPO_PUBLIC_WEB_URL` como dirección de regreso; en web usa la dirección desde donde se abrió.

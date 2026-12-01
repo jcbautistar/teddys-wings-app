@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos y pedidos abiertos.
     await admin.rpc('expire_pending_orders', { p_user: userId }); // los que esperaban pago hace mucho dejan de contar
     const [settings, sold, ledger, active] = await Promise.all([
-      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider']),
+      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email']),
       admin.from('sold_out').select('item_key').eq('branch_id', request.branchId),
       admin.from('points_ledger').select('delta').eq('user_id', userId),
       admin.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', userId).not('status', 'in', '(delivered,cancelled)'),
@@ -109,6 +109,10 @@ Deno.serve(async (req: Request) => {
     const setting = (key: string) => (settings.data ?? []).find((s: { key: string }) => s.key === key)?.value;
     const testMode = setting('test_mode') === true;
     const cardProvider = setting('card_provider') === 'mercadopago' ? 'mercadopago' : 'simulated';
+    // Solo en pruebas: con credenciales de prueba, Mercado Pago exige que el comprador también sea de prueba, así que se
+    // puede fijar aquí el correo de la cuenta de prueba "comprador". Con test_mode apagado (producción) se ignora.
+    const testPayer = setting('mp_test_payer_email');
+    const payerEmail = testMode && typeof testPayer === 'string' && testPayer.includes('@') ? testPayer.trim() : (who.user.email ?? null);
 
     // 4) Recalcular todo.
     const built = buildOrder(request, {
@@ -145,7 +149,7 @@ Deno.serve(async (req: Request) => {
       return json(409, { ok: false, code: 'payment_expired', message: 'Ese pago ya no está vigente. Haz tu pedido de nuevo.' });
     }
     if (built.pendingPayment && order.payment_state === 'pending' && !checkoutUrl) {
-      const opened = await openCheckout(admin, order, who.user.email ?? null, returnOrigin);
+      const opened = await openCheckout(admin, order, payerEmail, returnOrigin);
       if (!opened) return json(502, { ok: false, code: 'payment_unavailable', message: PAY_DOWN });
       order = { ...order, mp_order_id: opened.mpOrderId, checkout_url: opened.checkoutUrl };
       checkoutUrl = opened.checkoutUrl;
