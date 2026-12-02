@@ -1,0 +1,415 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Image, StyleSheet, Text, View } from 'react-native';
+
+import { couponSummary, couponToForm, newRewardId, pointsExample, rewardToForm, validateCouponForm, validatePointsPer10, validateRewardForm, type CouponErrors, type CouponForm, type RewardErrors, type RewardForm } from '@/core/owner-admin';
+import { formatPoints } from '@/core/rewards';
+import {
+  createCoupon,
+  createReward,
+  deleteCoupon,
+  deleteReward,
+  listCoupons,
+  listRewards,
+  pickAndUploadRewardImage,
+  removeRewardImage,
+  setCouponActive,
+  setPointsPer10,
+  setRewardActive,
+  updateCoupon,
+  updateReward,
+  type OwnerCoupon,
+  type OwnerReward,
+  type OwnerResult,
+} from '@/state/owner-admin';
+import { useRewards } from '@/state/rewards';
+import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { rewardImage } from '@/ui/reward-images';
+import { colors, font, radius, space } from '@/ui/theme';
+
+/**
+ * PANEL DEL DUEÑO (Modo equipo → Dueño). Solo aparece con la cuenta de dueño, y aunque alguien lo abriera de alguna
+ * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
+ */
+export function OwnerPanel() {
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons'>('rewards');
+  return (
+    <View>
+      <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, marginBottom: space.md }}>
+        <Chip label="Recompensas" selected={section === 'rewards'} onPress={() => setSection('rewards')} />
+        <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
+        <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
+      </View>
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : <CouponsSection />}
+    </View>
+  );
+}
+
+/** Mensaje de resultado (verde si salió bien, rojo si no). */
+function Msg({ msg }: { msg: { ok: boolean; text: string } | null }) {
+  if (!msg) return null;
+  return <Text style={[styles.msg, { color: msg.ok ? colors.success : colors.danger }]}>{msg.text}</Text>;
+}
+
+// ───────────────────────── Recompensas
+
+const EMPTY_REWARD: RewardForm = { name: '', points: '', value: '', choiceLabel: '', choicesText: '' };
+
+function RewardsSection() {
+  const { reloadCatalog } = useRewards();
+  const [rewards, setRewards] = useState<OwnerReward[] | null>(null);
+  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [form, setForm] = useState<RewardForm>(EMPTY_REWARD);
+  const [errors, setErrors] = useState<RewardErrors>({});
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await listRewards();
+    if (r.ok) setRewards(r.rewards);
+    else setMsg({ ok: false, text: r.error });
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const refreshAll = async () => {
+    await load();
+    await reloadCatalog();
+  };
+  const done = async (r: OwnerResult, okText: string) => {
+    setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: r.error });
+    if (r.ok) await refreshAll();
+    return r.ok;
+  };
+
+  const startEdit = (r: OwnerReward | 'new') => {
+    setMsg(null);
+    setErrors({});
+    setConfirmDelete(null);
+    if (r === 'new') {
+      setForm(EMPTY_REWARD);
+      setEditing('new');
+    } else {
+      setForm(rewardToForm(r));
+      setEditing(r.id);
+    }
+  };
+
+  const save = async () => {
+    const v = validateRewardForm(form);
+    if (!v.ok) {
+      setErrors(v.errors);
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    if (editing === 'new') {
+      const id = newRewardId(v.fields.name, (rewards ?? []).map((r) => r.id));
+      const sort = Math.max(0, ...(rewards ?? []).map((r) => r.sort)) + 10;
+      const ok = await done(await createReward(id, v.fields, sort), 'Recompensa creada. Ya puedes agregarle una foto.');
+      if (ok) setEditing(id); // se queda abierta para poder subir la foto
+    } else if (editing) {
+      const ok = await done(await updateReward(editing, v.fields), 'Cambios guardados.');
+      if (ok) setEditing(null);
+    }
+    setBusy(false);
+  };
+
+  const photo = async (r: OwnerReward) => {
+    setBusy(true);
+    const res = await pickAndUploadRewardImage(r.id, r.imagePath);
+    if (!('cancelled' in res && res.cancelled)) await done(res, 'Foto guardada.');
+    setBusy(false);
+  };
+
+  const current = editing && editing !== 'new' ? rewards?.find((r) => r.id === editing) : undefined;
+
+  return (
+    <View>
+      <Msg msg={msg} />
+      {rewards === null ? <Text style={styles.empty}>Cargando…</Text> : null}
+      {rewards?.map((r) => (
+        <View key={r.id} style={{ marginBottom: space.md }}>
+          <Card>
+            <View style={styles.row}>
+              {rewardImage(r) ? (
+                <Image source={rewardImage(r)} style={styles.thumb} accessibilityLabel={r.name} />
+              ) : (
+                <View style={[styles.thumb, styles.thumbEmpty]}>
+                  <Text style={{ fontSize: 26 }}>🎁</Text>
+                </View>
+              )}
+              <View style={{ flex: 1 }}>
+                <Text style={styles.name}>{r.name}</Text>
+                <Text style={styles.sub}>
+                  {formatPoints(r.points)} pts{r.choices ? ` · ${r.choices.length} opciones` : ''}
+                  {r.active ? '' : ' · PAUSADA (los clientes no la ven)'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.actions}>
+              <Chip label="Editar" onPress={() => startEdit(r)} />
+              <Chip label={r.active ? 'Pausar' : 'Activar'} onPress={async () => void (await done(await setRewardActive(r.id, !r.active), r.active ? 'Recompensa pausada.' : 'Recompensa activada.'))} />
+              <Chip
+                label={confirmDelete === r.id ? 'Toca otra vez para eliminar' : 'Eliminar'}
+                onPress={async () => {
+                  if (confirmDelete !== r.id) return setConfirmDelete(r.id);
+                  setConfirmDelete(null);
+                  if (editing === r.id) setEditing(null);
+                  await done(await deleteReward(r.id, r.imagePath), 'Recompensa eliminada.');
+                }}
+              />
+            </View>
+          </Card>
+        </View>
+      ))}
+
+      {editing ? (
+        <Card>
+          <Text style={styles.formTitle}>{editing === 'new' ? 'Nueva recompensa' : `Editar: ${current?.name ?? ''}`}</Text>
+          <TextField label="Nombre" value={form.name} onChangeText={(name) => setForm({ ...form, name })} error={errors.name} placeholder="Ej. Combo VIP" />
+          <TextField
+            label="Puntos que cuesta"
+            value={form.points}
+            onChangeText={(points) => setForm({ ...form, points })}
+            error={errors.points}
+            keyboardType="number-pad"
+            placeholder="Ej. 1200"
+          />
+          <TextField
+            label="Valor en pesos (opcional)"
+            value={form.value}
+            onChangeText={(value) => setForm({ ...form, value })}
+            error={errors.value}
+            keyboardType="number-pad"
+            hint="Solo es de referencia."
+          />
+          <TextField
+            label="Opciones a elegir (opcional)"
+            value={form.choicesText}
+            onChangeText={(choicesText) => setForm({ ...form, choicesText })}
+            multiline
+            style={{ minHeight: 90, textAlignVertical: 'top' }}
+            hint="Una por renglón (por ejemplo, los sabores). Si lo dejas vacío, no se elige nada."
+          />
+          {form.choicesText.trim() ? (
+            <TextField label="Pregunta de las opciones" value={form.choiceLabel} onChangeText={(choiceLabel) => setForm({ ...form, choiceLabel })} placeholder="Elige tu sabor" />
+          ) : null}
+
+          {current ? (
+            <View style={{ marginBottom: space.lg }}>
+              <Text style={styles.label}>Foto</Text>
+              {rewardImage(current) ? <Image source={rewardImage(current)} style={styles.photoPreview} /> : <Text style={styles.sub}>Sin foto propia todavía.</Text>}
+              <View style={styles.actions}>
+                <Button label={current.imagePath ? 'Cambiar foto' : 'Subir foto'} variant="honey" disabled={busy} onPress={() => void photo(current)} />
+              </View>
+              {current.imagePath ? (
+                <View style={{ marginTop: space.sm }}>
+                  <Button label="Quitar mi foto" variant="ghost" disabled={busy} onPress={async () => void (await done(await removeRewardImage(current.id, current.imagePath!), 'Foto quitada.'))} />
+                </View>
+              ) : null}
+            </View>
+          ) : (
+            <Text style={[styles.sub, { marginBottom: space.lg }]}>Guarda la recompensa y enseguida podrás agregarle su foto.</Text>
+          )}
+
+          <Button label={busy ? 'Guardando…' : editing === 'new' ? 'Crear recompensa' : 'Guardar cambios'} disabled={busy} onPress={() => void save()} />
+          <View style={{ height: space.sm }} />
+          <Button label="Cerrar" variant="ghost" onPress={() => setEditing(null)} />
+        </Card>
+      ) : (
+        <Button label="+ Nueva recompensa" variant="honey" onPress={() => startEdit('new')} />
+      )}
+    </View>
+  );
+}
+
+// ───────────────────────── Puntos por compra
+
+function PointsSection() {
+  const { pointsPer10, reloadCatalog } = useRewards();
+  const [text, setText] = useState(String(pointsPer10));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const v = validatePointsPer10(text);
+
+  const save = async () => {
+    if (!v.ok) return setMsg({ ok: false, text: v.error });
+    setBusy(true);
+    const r = await setPointsPer10(v.value);
+    setMsg(r.ok ? { ok: true, text: 'Listo: los pedidos nuevos ya ganan puntos con esta regla.' } : { ok: false, text: r.error });
+    if (r.ok) await reloadCatalog();
+    setBusy(false);
+  };
+
+  return (
+    <Card>
+      <Text style={styles.formTitle}>Puntos que ganan los clientes</Text>
+      <Text style={[styles.sub, { marginBottom: space.md }]}>Hoy se ganan {formatPoints(pointsPer10)} puntos por cada $10 de comida (sin envío). {pointsExample(pointsPer10)}</Text>
+      <TextField
+        label="Puntos por cada $10"
+        value={text}
+        onChangeText={setText}
+        keyboardType="number-pad"
+        error={v.ok ? undefined : v.error}
+        hint={v.ok ? pointsExample(v.value) : undefined}
+      />
+      <Msg msg={msg} />
+      <Button label={busy ? 'Guardando…' : 'Guardar'} disabled={busy || !v.ok || v.value === pointsPer10} onPress={() => void save()} />
+      <Text style={[styles.sub, { marginTop: space.md }]}>No cambia los puntos que los clientes ya tienen; solo los de los pedidos nuevos. El costo de cada recompensa se ajusta en «Recompensas».</Text>
+    </Card>
+  );
+}
+
+// ───────────────────────── Cupones
+
+const EMPTY_COUPON: CouponForm = { code: '', description: '', type: 'percent', value: '', minSubtotal: '', expires: '', maxUses: '', maxUsesPerUser: '' };
+
+function CouponsSection() {
+  const [coupons, setCoupons] = useState<OwnerCoupon[] | null>(null);
+  const [editing, setEditing] = useState<string | 'new' | null>(null);
+  const [form, setForm] = useState<CouponForm>(EMPTY_COUPON);
+  const [errors, setErrors] = useState<CouponErrors>({});
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    const r = await listCoupons();
+    if (r.ok) setCoupons(r.coupons);
+    else setMsg({ ok: false, text: r.error });
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const done = async (r: OwnerResult, okText: string) => {
+    setMsg(r.ok ? { ok: true, text: okText } : { ok: false, text: r.error });
+    if (r.ok) await load();
+    return r.ok;
+  };
+
+  const startEdit = (c: OwnerCoupon | 'new') => {
+    setMsg(null);
+    setErrors({});
+    setConfirmDelete(null);
+    if (c === 'new') {
+      setForm(EMPTY_COUPON);
+      setEditing('new');
+    } else {
+      setForm(couponToForm(c));
+      setEditing(c.code);
+    }
+  };
+
+  const save = async () => {
+    const v = validateCouponForm(form);
+    if (!v.ok) {
+      setErrors(v.errors);
+      return;
+    }
+    setErrors({});
+    setBusy(true);
+    if (editing === 'new') {
+      if (await done(await createCoupon(v.fields), `Cupón ${v.fields.code} creado.`)) setEditing(null);
+    } else if (editing) {
+      const { code: _code, ...rest } = v.fields;
+      if (await done(await updateCoupon(editing, rest), 'Cambios guardados.')) setEditing(null);
+    }
+    setBusy(false);
+  };
+
+  return (
+    <View>
+      <Msg msg={msg} />
+      {coupons === null ? <Text style={styles.empty}>Cargando…</Text> : null}
+      {coupons && coupons.length === 0 ? <Text style={styles.empty}>Todavía no hay cupones. Crea el primero.</Text> : null}
+      {coupons?.map((c) => (
+        <View key={c.code} style={{ marginBottom: space.md }}>
+          <Card>
+            <Text style={styles.name}>
+              {c.code}
+              {c.active ? '' : '  · PAUSADO'}
+            </Text>
+            {c.description ? <Text style={styles.sub}>{c.description}</Text> : null}
+            <Text style={styles.sub}>{couponSummary(c)}</Text>
+            <Text style={styles.sub}>
+              Usos: {c.usedTotal}
+              {c.maxUses ? ` de ${c.maxUses}` : ''}
+            </Text>
+            <View style={styles.actions}>
+              <Chip label="Editar" onPress={() => startEdit(c)} />
+              <Chip label={c.active ? 'Pausar' : 'Activar'} onPress={async () => void (await done(await setCouponActive(c.code, !c.active), c.active ? 'Cupón pausado.' : 'Cupón activado.'))} />
+              <Chip
+                label={confirmDelete === c.code ? 'Toca otra vez para eliminar' : 'Eliminar'}
+                onPress={async () => {
+                  if (confirmDelete !== c.code) return setConfirmDelete(c.code);
+                  setConfirmDelete(null);
+                  if (editing === c.code) setEditing(null);
+                  await done(await deleteCoupon(c.code), 'Cupón eliminado.');
+                }}
+              />
+            </View>
+          </Card>
+        </View>
+      ))}
+
+      {editing ? (
+        <Card>
+          <Text style={styles.formTitle}>{editing === 'new' ? 'Nuevo cupón' : `Editar ${editing}`}</Text>
+          <TextField
+            label="Código"
+            value={form.code}
+            onChangeText={(code) => setForm({ ...form, code })}
+            error={errors.code}
+            editable={editing === 'new'}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            placeholder="Ej. BIENVENIDA10"
+            hint={editing === 'new' ? 'Lo escriben los clientes. Sin espacios ni acentos.' : 'El código no se puede cambiar: crea otro cupón si lo necesitas.'}
+          />
+          <TextField label="Descripción (opcional)" value={form.description} onChangeText={(description) => setForm({ ...form, description })} error={errors.description} placeholder="Ej. 10% en tu primer pedido" />
+          <Text style={styles.label}>Tipo de descuento</Text>
+          <View style={{ flexDirection: 'row', marginBottom: space.lg }}>
+            <Chip label="Porcentaje (%)" selected={form.type === 'percent'} onPress={() => setForm({ ...form, type: 'percent' })} />
+            <Chip label="Monto fijo ($)" selected={form.type === 'fixed'} onPress={() => setForm({ ...form, type: 'fixed' })} />
+          </View>
+          <TextField
+            label={form.type === 'percent' ? 'Porcentaje de descuento' : 'Descuento en pesos'}
+            value={form.value}
+            onChangeText={(value) => setForm({ ...form, value })}
+            error={errors.value}
+            keyboardType="number-pad"
+            placeholder={form.type === 'percent' ? 'Ej. 10' : 'Ej. 30'}
+          />
+          <Text style={[styles.label, { marginBottom: space.sm }]}>Límites (todos opcionales)</Text>
+          <TextField label="Pedido mínimo en pesos" value={form.minSubtotal} onChangeText={(minSubtotal) => setForm({ ...form, minSubtotal })} error={errors.minSubtotal} keyboardType="number-pad" placeholder="Ej. 150" />
+          <TextField label="Vence el (último día que sirve)" value={form.expires} onChangeText={(expires) => setForm({ ...form, expires })} error={errors.expires} placeholder="AAAA-MM-DD, ej. 2026-12-31" autoCorrect={false} />
+          <TextField label="Usos en total" value={form.maxUses} onChangeText={(maxUses) => setForm({ ...form, maxUses })} error={errors.maxUses} keyboardType="number-pad" hint="Cuando se gasten todos, el cupón deja de servir." />
+          <TextField label="Usos por cliente" value={form.maxUsesPerUser} onChangeText={(maxUsesPerUser) => setForm({ ...form, maxUsesPerUser })} error={errors.maxUsesPerUser} keyboardType="number-pad" hint="Pon 1 si cada cliente solo puede usarlo una vez." />
+          <Button label={busy ? 'Guardando…' : editing === 'new' ? 'Crear cupón' : 'Guardar cambios'} disabled={busy} onPress={() => void save()} />
+          <View style={{ height: space.sm }} />
+          <Button label="Cerrar" variant="ghost" onPress={() => setEditing(null)} />
+        </Card>
+      ) : (
+        <Button label="+ Nuevo cupón" variant="honey" onPress={() => startEdit('new')} />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center' },
+  thumb: { width: 56, height: 56, borderRadius: radius.md, marginRight: space.md, backgroundColor: colors.cream },
+  thumbEmpty: { alignItems: 'center', justifyContent: 'center' },
+  name: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  sub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md },
+  formTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginBottom: space.md },
+  label: { fontSize: font.small + 1, fontWeight: '700', color: colors.brown, marginBottom: space.xs },
+  photoPreview: { width: 140, height: 140, borderRadius: radius.md, backgroundColor: colors.cream, marginVertical: space.sm },
+  msg: { fontSize: font.body - 1, fontWeight: '700', marginBottom: space.md },
+  empty: { fontSize: font.body - 1, color: colors.textSoft, textAlign: 'center', paddingVertical: space.lg },
+});

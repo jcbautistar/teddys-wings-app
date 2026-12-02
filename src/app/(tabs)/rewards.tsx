@@ -1,11 +1,12 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem, formatPoints } from '@/core/rewards';
+import { canRedeem, formatPoints } from '@/core/rewards';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice } from '@/ui/components';
+import { rewardImage } from '@/ui/reward-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const REASONS: Record<string, string> = {
@@ -18,7 +19,7 @@ const REASONS: Record<string, string> = {
 export default function RewardsScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const { balance, ledger, addTestPoints, canAddTestPoints, activeReward, selectReward, clearReward } = useRewards();
+  const { balance, ledger, addTestPoints, canAddTestPoints, activeReward, selectReward, clearReward, catalog, catalogLoading, pointsPer10 } = useRewards();
   // Recompensa que está eligiendo su opción (aderezo, refresco…).
   const [choosing, setChoosing] = useState<string | null>(null);
 
@@ -29,7 +30,7 @@ export default function RewardsScreen() {
       <View style={styles.balanceCard}>
         <Text style={styles.balance}>{formatPoints(balance)}</Text>
         <Text style={styles.balanceLabel}>puntos disponibles</Text>
-        <Text style={styles.rule}>Ganas {formatPoints(REWARDS_CONFIG.pointsPerPeso * 10)} puntos por cada $10 de comida.</Text>
+        <Text style={styles.rule}>Ganas {formatPoints(pointsPer10)} puntos por cada $10 de comida.</Text>
       </View>
 
       {activeReward ? (
@@ -49,16 +50,26 @@ export default function RewardsScreen() {
       ) : null}
 
       <Text style={styles.section}>Lo que puedes canjear</Text>
-      {REWARD_CATALOG.map((reward) => {
+      {catalogLoading ? <Text style={styles.empty}>Cargando recompensas…</Text> : null}
+      {catalog.map((reward) => {
         const ok = canRedeem(balance, reward);
         const pct = Math.min(1, balance / reward.points);
         const selected = activeReward?.reward.id === reward.id;
         return (
           <View key={reward.id} style={{ marginBottom: space.md }}>
             <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={styles.rewardName}>{reward.name}</Text>
-                <Text style={styles.rewardPts}>{formatPoints(reward.points)} pts</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                {rewardImage(reward) ? (
+                  <Image source={rewardImage(reward)} style={styles.rewardImg} accessibilityLabel={reward.name} />
+                ) : (
+                  <View style={[styles.rewardImg, styles.rewardImgEmpty]}>
+                    <Text style={{ fontSize: 28 }}>🎁</Text>
+                  </View>
+                )}
+                <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Text style={[styles.rewardName, { flex: 1, paddingRight: space.sm }]}>{reward.name}</Text>
+                  <Text style={styles.rewardPts}>{formatPoints(reward.points)} pts</Text>
+                </View>
               </View>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: colors.success }]} />
@@ -134,6 +145,8 @@ export default function RewardsScreen() {
 }
 
 const styles = StyleSheet.create({
+  rewardImg: { width: 64, height: 64, borderRadius: radius.md, marginRight: space.md, backgroundColor: colors.cream },
+  rewardImgEmpty: { alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: font.h1, fontWeight: '800', color: colors.brown, marginBottom: space.lg },
   balanceCard: {
     backgroundColor: colors.brown,

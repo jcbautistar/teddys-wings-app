@@ -14,9 +14,10 @@
 // @ts-nocheck — se ejecuta en Deno (Supabase), no en la app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { SAMPLE_COUPONS } from '../../../src/core/coupons';
+import { parseCoupon, SAMPLE_COUPONS } from '../../../src/core/coupons';
 import { mpErrorSummary, buildMpOrderBody, parseMpOrder, sanitizeReturnOrigin } from '../../../src/core/mercadopago';
 import { buildOrder, findOrderableBranch, parsePlaceRequest } from '../../../src/core/place-order';
+import { rewardFromRow } from '../../../src/core/rewards';
 import { hasMpToken, mpRequest } from '../_shared/mp';
 
 const CORS = {
@@ -91,16 +92,19 @@ Deno.serve(async (req: Request) => {
     const request = parsed.request;
     const returnOrigin = sanitizeReturnOrigin((body as { returnOrigin?: unknown })?.returnOrigin);
 
-    // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos y pedidos abiertos.
+    // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos, pedidos abiertos,
+    //    las recompensas y el valor de los puntos que define el dueño, y el cupón que escribió el cliente (con sus usos).
     await admin.rpc('expire_pending_orders', { p_user: userId }); // los que esperaban pago hace mucho dejan de contar
-    const [settings, sold, ledger, active] = await Promise.all([
-      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email']),
+    const [settings, sold, ledger, active, rewardRows, couponRes] = await Promise.all([
+      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email', 'points_per_10']),
       admin.from('sold_out').select('item_key').eq('branch_id', request.branchId),
       admin.from('points_ledger').select('delta').eq('user_id', userId),
       admin.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', userId).not('status', 'in', '(delivered,cancelled)'),
+      admin.from('rewards').select('id, name, points, value, choice_label, choices').eq('active', true),
+      request.couponCode ? admin.rpc('coupon_lookup', { p_user: userId, p_code: request.couponCode }) : Promise.resolve({ data: null, error: null }),
     ]);
-    if (settings.error || sold.error || ledger.error || active.error) {
-      console.error('create-order: lectura', settings.error ?? sold.error ?? ledger.error ?? active.error);
+    if (settings.error || sold.error || ledger.error || active.error || rewardRows.error || couponRes.error) {
+      console.error('create-order: lectura', settings.error ?? sold.error ?? ledger.error ?? active.error ?? rewardRows.error ?? couponRes.error);
       return json(500, { ok: false, code: 'server', message: 'No pudimos revisar tu pedido. Inténtalo de nuevo en un momento.' });
     }
     if ((active.count ?? 0) >= MAX_ACTIVE_ORDERS) {
@@ -114,6 +118,9 @@ Deno.serve(async (req: Request) => {
     const testPayer = setting('mp_test_payer_email');
     const payerEmail = testMode && typeof testPayer === 'string' && testPayer.includes('@') ? testPayer.trim() : (who.user.email ?? null);
 
+    const per10 = setting('points_per_10');
+    const dbCoupon = parseCoupon(couponRes.data);
+
     // 4) Recalcular todo.
     const built = buildOrder(request, {
       now: new Date(),
@@ -121,7 +128,9 @@ Deno.serve(async (req: Request) => {
       cardProvider,
       soldOut: (sold.data ?? []).map((r: { item_key: string }) => r.item_key),
       pointsBalance: (ledger.data ?? []).reduce((s: number, r: { delta: number }) => s + r.delta, 0),
-      coupons: testMode ? SAMPLE_COUPONS : [],
+      coupons: [...(dbCoupon ? [dbCoupon] : []), ...(testMode ? SAMPLE_COUPONS : [])],
+      rewards: (rewardRows.data ?? []).map((r: unknown) => rewardFromRow(r)),
+      pointsPer10: typeof per10 === 'number' && per10 >= 1 ? per10 : 10,
       testPaymentRef: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     });
     if (!built.ok) return json(422, built);

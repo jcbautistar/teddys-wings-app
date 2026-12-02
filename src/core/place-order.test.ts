@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { SAMPLE_COUPONS } from './coupons';
+import { SAMPLE_COUPONS, type Coupon } from './coupons';
 import { BRANCHES } from './config';
 import { PRODUCTS_BY_ID } from './menu-data';
 import { unitPrice } from './options';
+import { REWARD_CATALOG } from './rewards';
 import { buildOrder, findOrderableBranch, parsePlaceRequest, type PlaceContext, type PlaceRequest } from './place-order';
 
 // Martes 2026-12-01 18:00 hora de México (abierto) y lunes 2026-11-30 18:00 (descansan).
@@ -17,6 +18,8 @@ const ctx = (over: Partial<PlaceContext> = {}): PlaceContext => ({
   soldOut: [],
   pointsBalance: 0,
   coupons: [],
+  rewards: REWARD_CATALOG,
+  pointsPer10: 10,
   testPaymentRef: 'TEST-ABC123',
   ...over,
 });
@@ -203,6 +206,28 @@ describe('buildOrder: el servidor calcula todo', () => {
       expect(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 100 }))).toMatchObject({ ok: false, code: 'points' });
       expect(buildOrder(base({ reward: { id: 'aderezo' } }), ctx({ pointsBalance: 5000 }))).toMatchObject({ ok: false, code: 'points' });
       expect(buildOrder(base({ reward: { id: 'no-existe' } }), ctx({ pointsBalance: 5000 }))).toMatchObject({ ok: false, code: 'points' });
+    });
+
+    it('usa las recompensas y los puntos que define el dueño, no los de la app', () => {
+      const rewards = [{ id: 'combo-vip', name: 'Combo VIP', points: 400, value: 150 }];
+      const r = ok(buildOrder(base({ reward: { id: 'combo-vip' } }), ctx({ rewards, pointsBalance: 400 })));
+      expect(r.record.reward).toEqual({ id: 'combo-vip', name: 'Combo VIP', points: 400 });
+      // una recompensa del catálogo viejo que el dueño ya quitó no se puede canjear
+      expect(buildOrder(base({ reward: { id: 'papas' } }), ctx({ rewards, pointsBalance: 5000 }))).toMatchObject({ ok: false, code: 'points' });
+      // 15 puntos por cada $10 → $79 dan 118; con 5 por cada $10 → 39
+      expect(ok(buildOrder(base(), ctx({ pointsPer10: 15 }))).record.pointsEarned).toBe(118);
+      expect(ok(buildOrder(base(), ctx({ pointsPer10: 5 }))).record.pointsEarned).toBe(39);
+    });
+
+    it('cupones con límite de usos: agotado, ya usado por esta persona o vencido', () => {
+      const cupon = (over: Partial<Coupon>): Coupon => ({ code: 'BIENVENIDA', description: '10%', type: 'percent', value: 10, active: true, ...over });
+      const pide = (c: Coupon) => buildOrder(base({ couponCode: 'bienvenida' }), ctx({ coupons: [c] }));
+      ok(pide(cupon({ maxUses: 50, usedTotal: 49 })));
+      expect(pide(cupon({ maxUses: 50, usedTotal: 50 }))).toMatchObject({ ok: false, code: 'coupon', message: 'Ese cupón ya se agotó.' });
+      expect(pide(cupon({ maxUsesPerUser: 1, usedByUser: 1 }))).toMatchObject({ ok: false, code: 'coupon', message: 'Ya usaste este cupón.' });
+      ok(pide(cupon({ maxUsesPerUser: 2, usedByUser: 1 })));
+      expect(pide(cupon({ active: false }))).toMatchObject({ ok: false, code: 'coupon' });
+      expect(pide(cupon({ expiresAt: '2020-01-01T00:00:00Z' }))).toMatchObject({ ok: false, code: 'coupon' });
     });
   });
 

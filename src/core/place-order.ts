@@ -17,7 +17,7 @@ import { normalizeSelection, validateSelection } from './options';
 import { computeTotals, rewardLine, toOrderLines, type OrderLine, type OrderMode } from './orders';
 import { validateCashChangeFor, type PaymentMethod } from './payment';
 import { canRedeem, getReward, isRewardReady } from './rewards';
-import type { CartLine, LatLng, Selection } from './types';
+import type { CartLine, LatLng, Reward, Selection } from './types';
 import { isMxPhone, normalizePhone } from './validation';
 
 export type AccessMethodInput = 'meet_at_gate' | 'qr_pass' | 'guard_calls';
@@ -51,8 +51,12 @@ export type PlaceContext = {
   soldOut: readonly string[];
   /** Puntos que tiene el cliente. */
   pointsBalance: number;
-  /** Cupones vigentes (hoy solo los de ejemplo en modo de prueba). */
+  /** El cupón que escribió el cliente, ya buscado en la base (más los de ejemplo en modo de prueba). */
   coupons: Coupon[];
+  /** Recompensas activas que definió el dueño. */
+  rewards: Reward[];
+  /** Puntos por cada $10 de comida (lo define el dueño). */
+  pointsPer10: number;
   /** Referencia del pago simulado (solo modo de prueba). */
   testPaymentRef: string;
   /** Quién cobra las tarjetas: 'simulated' (pruebas) o 'mercadopago' (cobro real). Sin dato = simulado. */
@@ -287,7 +291,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   // Recompensa con puntos (va gratis; los puntos se descuentan al crear el pedido).
   let reward: OrderRecord['reward'] = null;
   if (req.reward) {
-    const r = getReward(req.reward.id);
+    const r = getReward(req.reward.id, ctx.rewards);
     if (!r || !isRewardReady(r, req.reward.choice)) return fail('points', 'Esa recompensa ya no está disponible. Elígela de nuevo.');
     if (!canRedeem(ctx.pointsBalance, r)) return fail('points', 'Ya no te alcanzan los puntos para esa recompensa.');
     reward = { id: r.id, name: r.name, points: r.points };
@@ -315,7 +319,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
     };
   }
 
-  const { total, pointsEarned } = computeTotals(subtotal, discount, 0);
+  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, ctx.pointsPer10);
 
   // Forma de pago.
   const method = req.payment.method;

@@ -83,4 +83,6 @@ export type Reward = {
   /** Si la recompensa se elige entre varias opciones (sabor, aderezo…). */
   choiceLabel?: string;
   choices?: string[];
+  /** Foto subida por el dueño (si no hay, se usa la del producto parecido o un 🎁). */
+  imageUrl?: string;
 };

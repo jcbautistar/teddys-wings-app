@@ -16,7 +16,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **10 km o menos**
   (`AUTO_BRANCH_KM`). Si está más lejos, o no da permiso de ubicación, elige a mano en "Cambiar" / Cuenta → Cambiar sucursal.
   Una elección manual se respeta. San Francisco del Rincón ya está registrada como **"Próximamente"** (sin dirección, teléfono ni horario todavía).
-- Pago con **tarjeta por Mercado Pago** (Checkout Pro, API de Orders) o **en efectivo**, creación del pedido, puntos (**10 por cada $10**, o sea 1 por peso: `REWARDS_CONFIG.pointsPerPeso`) y estado del pedido.
+- Pago con **tarjeta por Mercado Pago** (Checkout Pro, API de Orders) o **en efectivo**, creación del pedido, puntos (**10 por cada $10** por omisión; el dueño lo cambia en Modo equipo → Dueño → Puntos) y estado del pedido.
   Con tarjeta el pedido nace **"Esperando tu pago"** (no llega a cocina ni mueve puntos), la app abre la página de pago de Mercado Pago y el pedido se confirma
   con el aviso (webhook) de Mercado Pago o, si el aviso tarda, con la revisión automática de la pantalla del pedido (cada 5 s). Si no se paga en 45 minutos se
   cancela solo. El ajuste `app_settings.card_provider` (`simulated` | `mercadopago`) decide cuál se usa; los reembolsos son manuales desde el panel de Mercado Pago.
@@ -40,7 +40,12 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   (`src/state/order-alerts.tsx`, `expo-audio`). Se enciende/apaga y se prueba en la pestaña Pedidos; en tablet o navegador hay que tocar "Probar sonido" una vez para que
   se permita el audio. No es una notificación push: con la app cerrada no suena (eso se verá con las tiendas).
 - **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
-  pedido y los puntos se descuentan solo cuando el pago se aprueba.
+  pedido y los puntos se descuentan solo cuando el pago se aprueba. Cada recompensa muestra su foto.
+- **Panel del dueño** (Modo equipo → pestaña **Dueño**, solo con la cuenta de dueño): **Recompensas** (crear, editar nombre/puntos/opciones, pausar, eliminar y
+  subir su foto), **Puntos** (cuántos puntos se ganan por cada $10) y **Cupones** (crear, pausar, eliminar y limitar por porcentaje o monto, pedido mínimo,
+  fecha de vencimiento, usos en total y usos por cliente). Todo vive en el servidor (`rewards`, `coupons`, `app_settings.points_per_10`, bucket `reward-images`);
+  las reglas de la base de datos (RLS) solo dejan escribir ahí a la cuenta de dueño y `create-order` vuelve a validar recompensas, puntos y cupones con esos datos.
+  Los cupones no se pueden listar: la app solo consulta el código que el cliente escribe (`check_coupon`).
 - **Estado del pedido animado** (☑️ → 🧑‍🍳🍔 → 🏍️🔥 → ✅, respeta "Reducir movimiento"), **código de 4 dígitos** para
   decirle al repartidor (o mostrar en sucursal) y, al entregarse, tarjeta de **gracias + calificar en Google**.
 - **Fraccionamientos con caseta**: nombre, cómo entra el repartidor (sales / pase QR / la caseta llama) y captura opcional
@@ -57,8 +62,8 @@ Calimaya ya tiene su `googlePlaceId` en `BRANCHES` y abre directo la ventana de 
 
 ## Siguiente
 1. **Activar Mercado Pago**: poner `MP_ACCESS_TOKEN` y `MP_WEBHOOK_SECRET` en Supabase (Edge Functions → Secrets), configurar el webhook y cambiar `card_provider` (ver `supabase/README.md`). Para la app nativa, definir `EXPO_PUBLIC_WEB_URL` (la dirección web de la app) para que Mercado Pago sepa a dónde regresar.
-2. Cupones del dueño (tabla + panel), conexión con Loyverse (probar si la venta enviada por API llega a la cocina; si no, pantalla de cocina propia en Modo equipo),
-   app de repartidores, panel del dueño, foto del pase de acceso con cuenta real (hoy solo se guarda el método y las notas; la captura se sube después con Storage),
+2. Conexión con Loyverse (probar si la venta enviada por API llega a la cocina; si no, pantalla de cocina propia en Modo equipo),
+   app de repartidores, foto del pase de acceso con cuenta real (hoy solo se guarda el método y las notas; la captura se sube después con Storage),
    abrir la sucursal San Francisco del Rincón (dirección, teléfono, horario, zona de entrega y precios) y publicar en App Store / Google Play.
 
 ## Reglas del negocio (un solo lugar para cambiarlas)
@@ -66,7 +71,8 @@ Calimaya ya tiene su `googlePlaceId` en `BRANCHES` y abre directo la ventana de 
   radio de selección automática (`AUTO_BRANCH_KM = 10`) y pago en efectivo (`CASH_PAYMENTS_ENABLED`).
 - `src/core/branches.ts` y `src/core/payment.ts` — sucursal más cercana y reglas del efectivo (con pruebas en `cash-branches.test.ts`).
 - `src/core/menu-data.ts` — menú y precios (cortes premium: sin combo, solo refresco opcional). Los supuestos por confirmar están marcados con `SUPUESTO`.
-- `src/core/rewards.ts` — puntos por compra y catálogo de recompensas.
+- `src/core/rewards.ts` — puntos por compra y catálogo de ejemplo (las recompensas reales las define el dueño en la base).
+- `src/core/owner-admin.ts` — validaciones del panel del dueño (recompensas, cupones, puntos); `src/state/owner-admin.ts` — sus operaciones contra Supabase; `src/ui/OwnerPanel.tsx` — la pantalla.
 
 ## Comandos
 ```bash

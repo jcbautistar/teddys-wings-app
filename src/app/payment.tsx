@@ -38,7 +38,7 @@ export default function PaymentScreen() {
   const { place, server } = useOrders();
   const provider = useCardProvider(server);
   const { branch } = useBranch();
-  const { earnFromOrder, activeReward, redeemActive } = useRewards();
+  const { earnFromOrder, activeReward, redeemActive, pointsPer10 } = useRewards();
   const [declined, setDeclined] = useState(false);
   const [method, setMethod] = useState<PaymentMethod>('card');
   const [cashWith, setCashWith] = useState('');
@@ -58,7 +58,7 @@ export default function PaymentScreen() {
     );
   }
 
-  const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0);
+  const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0, pointsPer10);
 
   const createOrder = async (paidWith: PaymentMethod) => {
     if (busy.current) return; // evita crear el pedido dos veces con doble toque

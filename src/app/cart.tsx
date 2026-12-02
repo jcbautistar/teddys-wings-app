@@ -19,7 +19,7 @@ export default function CartScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { lines, subtotal, setQty, clear } = useCart();
-  const { activeReward, clearReward } = useRewards();
+  const { activeReward, clearReward, pointsPer10 } = useRewards();
   const { soldOut } = useAvailability();
   const { branch } = useBranch();
 
@@ -43,7 +43,7 @@ export default function CartScreen() {
     );
   }
 
-  const points = pointsForSubtotal(subtotal);
+  const points = pointsForSubtotal(subtotal, pointsPer10);
   const shortfall = deliveryShortfall(subtotal, branch.delivery.minOrder);
   // Si algo se agotó después de agregarlo, hay que quitarlo antes de continuar.
   const gone = new Map(lines.map((l) => [l.id, soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut)]));

@@ -7,7 +7,7 @@ import { cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
 import { soldOutInSelection } from '@/core/availability';
 import { validateCheckout, deliveryMessage } from '@/core/checkout';
 import { TEST_MODE, phoneDisplay } from '@/core/config';
-import { applyCoupon, SAMPLE_COUPONS } from '@/core/coupons';
+import { applyCoupon, parseCoupon, SAMPLE_COUPONS, type Coupon } from '@/core/coupons';
 import { checkDelivery, deliveryShortfall, minOrderMessage } from '@/core/delivery';
 import { closedMessage, isOpenAt } from '@/core/hours';
 import { formatMXN } from '@/core/money';
@@ -25,6 +25,7 @@ import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { geocodeAddress, getCurrentPoint } from '@/state/location';
 import { useSession } from '@/state/session';
+import { supabase } from '@/state/supabase';
 import { Button, Notice, TextField } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -54,7 +55,7 @@ export default function CheckoutScreen() {
   const { branch } = useBranch();
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
-  const { activeReward, clearReward } = useRewards();
+  const { activeReward, clearReward, pointsPer10 } = useRewards();
   const { soldOut } = useAvailability();
   const { server } = useOrders();
 
@@ -72,6 +73,7 @@ export default function CheckoutScreen() {
   const [couponInput, setCouponInput] = useState('');
   const [coupon, setCoupon] = useState<{ code: string; description: string; discount: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
   // Los avisos en rojo aparecen después del primer intento y se quitan solos al corregir.
   const [showErrors, setShowErrors] = useState(false);
 
@@ -100,7 +102,7 @@ export default function CheckoutScreen() {
   const errors = showErrors ? allErrors : {};
   const submitMsg = showErrors ? Object.values(allErrors)[0] : undefined;
   const discount = coupon?.discount ?? 0;
-  const { total, pointsEarned } = computeTotals(subtotal, discount, 0);
+  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, pointsPer10);
   const open = isOpenAt(new Date(), branch.schedule);
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
   const canPay = (open || TEST_MODE) && goneNames.length === 0;
@@ -133,8 +135,22 @@ export default function CheckoutScreen() {
     if (place?.source === 'address') setPlace(null);
   };
 
-  const applyCode = () => {
-    const r = applyCoupon(couponInput, subtotal, TEST_MODE ? SAMPLE_COUPONS : []);
+  const applyCode = async () => {
+    let list: Coupon[] = TEST_MODE ? SAMPLE_COUPONS : [];
+    if (server) {
+      // Los cupones los administra el dueño en el servidor: solo se consulta el código que escribió el cliente.
+      setCheckingCoupon(true);
+      const { data, error } = await supabase.rpc('check_coupon', { p_code: couponInput });
+      setCheckingCoupon(false);
+      if (error) {
+        setCoupon(null);
+        setCouponError('No pudimos revisar el cupón. Inténtalo de nuevo.');
+        return;
+      }
+      const found = parseCoupon(data);
+      if (found) list = [found, ...list];
+    }
+    const r = applyCoupon(couponInput, subtotal, list);
     if (r.ok) {
       setCoupon({ code: r.coupon.code, description: r.coupon.description, discount: r.discount });
       setCouponError(null);
@@ -332,7 +348,7 @@ export default function CheckoutScreen() {
               error={couponError ?? undefined}
               hint={TEST_MODE ? 'Modo de prueba: puedes probar PRUEBA10 o TEDDY20.' : undefined}
             />
-            <Button label="Aplicar cupón" variant="ghost" onPress={applyCode} />
+            <Button label={checkingCoupon ? 'Revisando…' : 'Aplicar cupón'} variant="ghost" disabled={checkingCoupon} onPress={() => void applyCode()} />
           </View>
         )}
       </ScrollView>

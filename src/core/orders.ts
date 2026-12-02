@@ -209,7 +209,7 @@ export function rewardLine(reward: Reward, choice?: string): OrderLine {
   };
 }
 
-export function computeTotals(subtotal: number, discount: number, deliveryFee: number) {
+export function computeTotals(subtotal: number, discount: number, deliveryFee: number, pointsPer10?: number) {
   const food = Math.max(subtotal - discount, 0);
-  return { total: food + deliveryFee, pointsEarned: pointsForSubtotal(food) };
+  return { total: food + deliveryFee, pointsEarned: pointsForSubtotal(food, pointsPer10) };
 }

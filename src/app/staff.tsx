@@ -13,6 +13,7 @@ import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { Button, Chip, TextField } from '@/ui/components';
+import { OwnerPanel } from '@/ui/OwnerPanel';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /**
@@ -278,15 +279,21 @@ function DeliveriesTab() {
 
 export default function StaffScreen() {
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState<'soldout' | 'deliveries'>('soldout');
+  const { staff, isDemo } = useSession();
+  const { server } = useOrders();
+  // El panel del dueño solo aparece con cuenta real de dueño (la base de datos además lo exige en cada cambio).
+  // En la versión de pruebas (TEST_MODE) también se ve en "Probar sin cuenta" para poder revisarlo.
+  const isOwner = (server && staff?.role === 'owner') || (TEST_MODE && isDemo);
+  const [tab, setTab] = useState<'soldout' | 'deliveries' | 'owner'>('soldout');
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
         <View style={{ flexDirection: 'row', marginBottom: space.lg }}>
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
           <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
+          {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
         </View>
-        {tab === 'soldout' ? <SoldOutTab /> : <DeliveriesTab />}
+        {tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' && isOwner ? <OwnerPanel /> : <DeliveriesTab />}
       </ScrollView>
     </KeyboardAvoidingView>
   );
