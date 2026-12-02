@@ -3,11 +3,13 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { soldOutInSelection } from '@/core/availability';
+import { deliveryShortfall } from '@/core/delivery';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { describeSelection, unitPrice } from '@/core/options';
-import { pointsForSubtotal } from '@/core/rewards';
+import { formatPoints, pointsForSubtotal } from '@/core/rewards';
 import { useAvailability } from '@/state/availability';
+import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useRewards } from '@/state/rewards';
 import { Button, Notice, Stepper } from '@/ui/components';
@@ -19,6 +21,7 @@ export default function CartScreen() {
   const { lines, subtotal, setQty, clear } = useCart();
   const { activeReward, clearReward } = useRewards();
   const { soldOut } = useAvailability();
+  const { branch } = useBranch();
 
   if (lines.length === 0) {
     return (
@@ -41,6 +44,7 @@ export default function CartScreen() {
   }
 
   const points = pointsForSubtotal(subtotal);
+  const shortfall = deliveryShortfall(subtotal, branch.delivery.minOrder);
   // Si algo se agotó después de agregarlo, hay que quitarlo antes de continuar.
   const gone = new Map(lines.map((l) => [l.id, soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut)]));
   const anyGone = [...gone.values()].some((g) => g.length > 0);
@@ -84,7 +88,7 @@ export default function CartScreen() {
               <Text style={[styles.lineTotal, { color: colors.success }]}>Gratis</Text>
             </View>
             {activeReward.choice ? <Text style={styles.detail}>{activeReward.choice}</Text> : null}
-            <Text style={styles.detail}>Canje de {activeReward.reward.points} puntos · se descuentan cuando se aprueba tu pago</Text>
+            <Text style={styles.detail}>Canje de {formatPoints(activeReward.reward.points)} puntos · se descuentan cuando se aprueba tu pago</Text>
             <View style={styles.lineActions}>
               <Text style={[styles.detail, { color: colors.success, fontWeight: '700' }]}>Recompensa</Text>
               <Pressable onPress={clearReward} hitSlop={10} accessibilityRole="button">
@@ -104,7 +108,12 @@ export default function CartScreen() {
           <Text style={styles.sumLabel}>Subtotal</Text>
           <Text style={styles.sumValue}>{formatMXN(subtotal)}</Text>
         </View>
-        {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {points} puntos</Text> : null}
+        {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {formatPoints(points)} puntos</Text> : null}
+        <Text style={styles.points}>
+          {shortfall > 0
+            ? `🛵 Te faltan ${formatMXN(shortfall)} para envío gratis a domicilio (desde ${formatMXN(branch.delivery.minOrder)}). También puedes recoger.`
+            : '🛵 ¡Ya alcanzas envío gratis a domicilio!'}
+        </Text>
         <View style={{ height: space.md }} />
         <Button label="Continuar" onPress={() => router.push('/checkout')} disabled={anyGone} />
       </View>

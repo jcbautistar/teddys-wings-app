@@ -10,7 +10,7 @@
 import { soldOutInSelection } from './availability';
 import { applyCoupon, type Coupon } from './coupons';
 import { BRANCHES, CASH_PAYMENTS_ENABLED, type Branch } from './config';
-import { checkDelivery } from './delivery';
+import { checkDelivery, deliveryShortfall, minOrderMessage } from './delivery';
 import { closedMessage, isOpenAt } from './hours';
 import { PRODUCTS_BY_ID } from './menu-data';
 import { normalizeSelection, validateSelection } from './options';
@@ -69,6 +69,7 @@ export type PlaceErrorCode =
   | 'coupon'
   | 'points'
   | 'zone'
+  | 'delivery_min'
   | 'cash'
   | 'card_unavailable';
 
@@ -301,6 +302,9 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
     if (check.mode !== 'free_delivery') {
       return fail('zone', `Tu ubicación está fuera de la zona de entrega (${branch.delivery.radiusKm} km). Puedes recoger en la sucursal.`);
     }
+    // Pedido mínimo para envío gratis: se mide con lo que realmente paga de comida (ya con cupón).
+    const short = deliveryShortfall(Math.max(subtotal - discount, 0), branch.delivery.minOrder);
+    if (short > 0) return fail('delivery_min', minOrderMessage(branch.delivery.minOrder, short));
     delivery = {
       street: d.street,
       colonia: d.colonia,

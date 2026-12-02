@@ -20,6 +20,7 @@ son las reglas de seguridad por fila (RLS) de las migraciones. **Nunca** se guar
 | `…07_indice_efectivo_recibido_por.sql` | Índice de la llave `orders.cash_received_by` (sugerencia del asesor de rendimiento). |
 | `…08_pago_mercado_pago.sql` | Pago con tarjeta real: `orders.payment_state` (`pending`/`paid`/`failed`/`expired`/`on_delivery`), `mp_order_id`, `checkout_url`, `paid_at`; ajuste `card_provider` (legible por la app); `expire_pending_orders`, `set_checkout` y `apply_card_result` (solo la función de servidor); el equipo solo ve y mueve pedidos ya pagados. |
 | `…09_puntos_apartados_en_pagos_pendientes.sql` | Los puntos de una recompensa en un pedido por pagar quedan apartados para no canjearlos dos veces. |
+| `…10_puntos_x10.sql` | Puntos "en miles": reescala ×10 el historial (`points_ledger.delta`, `orders.points_earned`, `orders.reward.points`). **Correr una sola vez.** Las reglas nuevas (10 pts por $10, catálogo ×10) viajan en el código de `create-order`, no en la base. |
 
 ## Quién puede qué
 

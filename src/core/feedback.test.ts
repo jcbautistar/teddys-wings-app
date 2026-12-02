@@ -148,8 +148,8 @@ describe('canje de recompensas', () => {
   });
 
   it('canjear descuenta los puntos y guarda a qué pedido pertenece', () => {
-    const after = redeem(ledger(100), aderezo, new Date('2026-11-27T01:00:00Z'), 'o123');
-    expect(pointsBalance(after)).toBe(100 - aderezo.points);
+    const after = redeem(ledger(1000), aderezo, new Date('2026-11-27T01:00:00Z'), 'o123');
+    expect(pointsBalance(after)).toBe(1000 - aderezo.points);
     expect(after[0]).toMatchObject({ reason: 'redeem', orderId: 'o123', delta: -aderezo.points });
   });
 

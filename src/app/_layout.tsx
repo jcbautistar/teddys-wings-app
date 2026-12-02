@@ -8,6 +8,7 @@ import { AvailabilityProvider } from '@/state/availability';
 import { BranchProvider } from '@/state/branch';
 import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
+import { OrderAlertsProvider } from '@/state/order-alerts';
 import { OrdersProvider } from '@/state/orders';
 import { RewardsProvider } from '@/state/rewards';
 import { SessionProvider, useSession } from '@/state/session';
@@ -70,9 +71,11 @@ export default function RootLayout() {
             <CartProvider>
               <RewardsProvider>
                 <OrdersProvider>
-                  <CheckoutProvider>
-                    <Navigation />
-                  </CheckoutProvider>
+                  <OrderAlertsProvider>
+                    <CheckoutProvider>
+                      <Navigation />
+                    </CheckoutProvider>
+                  </OrderAlertsProvider>
                 </OrdersProvider>
               </RewardsProvider>
             </CartProvider>

@@ -14,8 +14,11 @@ export type Branch = {
   address: string;
   /** Dónde está el local. Sirve para elegir la sucursal más cercana al cliente. */
   location: LatLng;
-  /** Zona de reparto: centro desde donde se mide y radio de envío gratis (fuera de él, solo pickup). */
-  delivery: { center: LatLng; radiusKm: number };
+  /**
+   * Zona de reparto: centro desde donde se mide, radio de envío gratis (fuera de él, solo pickup) y pedido mínimo
+   * de comida (ya con descuentos) para pedir a domicilio; con menos, se recoge en la sucursal.
+   */
+  delivery: { center: LatLng; radiusKm: number; minOrder: number };
   /** Horario de atención. */
   schedule: Schedule;
   /** Aún no abre: se muestra como "Próximamente" y no se puede pedir. */
@@ -40,7 +43,7 @@ export const BRANCHES: Branch[] = [
     address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
     // Se usa el centro de la zona de reparto como ubicación del local (basta para elegir la sucursal más cercana).
     location: { lat: 19.1793996, lng: -99.600025 },
-    delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2 },
+    delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2, minOrder: 99 },
     // Hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes.
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
     phone: '5659281030',
@@ -55,7 +58,7 @@ export const BRANCHES: Branch[] = [
     // Coordenadas dadas por el dueño: 21°02'10.7"N 101°51'13.4"W.
     location: { lat: 21.036306, lng: -101.853722 },
     // PENDIENTE de confirmar al abrir: dirección, teléfono, horario y radio de envío.
-    delivery: { center: { lat: 21.036306, lng: -101.853722 }, radiusKm: 2 },
+    delivery: { center: { lat: 21.036306, lng: -101.853722 }, radiusKm: 2, minOrder: 99 },
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
     address: 'Dirección por confirmar',
     phone: '',

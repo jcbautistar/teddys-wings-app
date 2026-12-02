@@ -8,6 +8,7 @@ import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
 import { cashPending, changeDue, isCash } from '@/core/payment';
+import { formatPoints } from '@/core/rewards';
 import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
@@ -314,8 +315,8 @@ export default function OrderScreen() {
           </View>
         </View>
       </Card>
-      {order.pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganaste {order.pointsEarned} puntos con este pedido</Text> : null}
-      {order.reward ? <Text style={styles.points}>🎁 Canjeaste {order.reward.points} puntos por {order.reward.name}</Text> : null}
+      {order.pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganaste {formatPoints(order.pointsEarned)} puntos con este pedido</Text> : null}
+      {order.reward ? <Text style={styles.points}>🎁 Canjeaste {formatPoints(order.reward.points)} puntos por {order.reward.name}</Text> : null}
 
       <View style={{ height: space.xl }} />
       <Button label="¿Dudas? Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />

@@ -6,24 +6,30 @@ import type { LedgerEntry, Reward } from './types';
  * en un solo lugar (aquí) y luego desde el panel del dueño.
  */
 export const REWARDS_CONFIG = {
-  /** 1 punto por cada $10 del subtotal de alimentos (sin envío). */
-  pesosPerPoint: 10,
+  /** Puntos por cada $1 de comida (sin envío): 1 por peso = 10 puntos por cada $10. */
+  pointsPerPeso: 1,
 };
 
 /** Catálogo inicial (el dueño lo definirá/ajustará después). */
 export const REWARD_CATALOG: Reward[] = [
-  { id: 'aderezo', name: 'Aderezo extra', points: 25, value: 15, choiceLabel: 'Elige tu aderezo', choices: ADEREZO_NAMES },
-  { id: 'refresco', name: 'Refresco 355 ml', points: 60, value: 38, choiceLabel: 'Elige tu refresco', choices: SODA_NAMES },
-  { id: 'fresh', name: 'Bebida fresh 470 ml', points: 75, value: 45, choiceLabel: 'Elige tu bebida', choices: FRESH_NAMES },
-  { id: 'papas', name: 'Papas a la francesa 200 g', points: 90, value: 55 },
-  { id: 'tiramisu', name: 'Tiramisú', points: 110, value: 69 },
-  { id: 'teddy-burger', name: 'Teddy Burger', points: 130, value: 79 },
+  { id: 'aderezo', name: 'Aderezo extra', points: 250, value: 15, choiceLabel: 'Elige tu aderezo', choices: ADEREZO_NAMES },
+  { id: 'refresco', name: 'Refresco 355 ml', points: 600, value: 38, choiceLabel: 'Elige tu refresco', choices: SODA_NAMES },
+  { id: 'fresh', name: 'Bebida fresh 470 ml', points: 750, value: 45, choiceLabel: 'Elige tu bebida', choices: FRESH_NAMES },
+  { id: 'papas', name: 'Papas a la francesa 200 g', points: 900, value: 55 },
+  { id: 'tiramisu', name: 'Tiramisú', points: 1100, value: 69 },
+  { id: 'teddy-burger', name: 'Teddy Burger', points: 1300, value: 79 },
 ];
 
 /** Puntos que gana un pedido según su subtotal de alimentos. */
-export function pointsForSubtotal(subtotal: number, pesosPerPoint = REWARDS_CONFIG.pesosPerPoint): number {
-  if (subtotal <= 0 || pesosPerPoint <= 0) return 0;
-  return Math.floor(subtotal / pesosPerPoint);
+export function pointsForSubtotal(subtotal: number, pointsPerPeso = REWARDS_CONFIG.pointsPerPeso): number {
+  if (subtotal <= 0 || pointsPerPeso <= 0) return 0;
+  return Math.floor(subtotal * pointsPerPeso);
+}
+
+/** Puntos con comas para que se lean fácil: 1300 → "1,300". */
+export function formatPoints(points: number): string {
+  const sign = points < 0 ? '-' : '';
+  return `${sign}${Math.abs(Math.round(points)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}`;
 }
 
 export function pointsBalance(ledger: LedgerEntry[]): number {

@@ -14,7 +14,7 @@ import {
   unitPrice,
   validateSelection,
 } from './options';
-import { REWARD_CATALOG, canRedeem, pointsBalance, pointsForSubtotal, redeem } from './rewards';
+import { REWARD_CATALOG, canRedeem, formatPoints, pointsBalance, pointsForSubtotal, redeem } from './rewards';
 import type { CartLine, LedgerEntry } from './types';
 import { isMxPhone, normalizePhone } from './validation';
 
@@ -226,19 +226,36 @@ describe('zona de entrega', () => {
 });
 
 describe('puntos', () => {
-  it('1 punto por cada $10, redondeando hacia abajo', () => {
-    expect(pointsForSubtotal(79)).toBe(7);
-    expect(pointsForSubtotal(100)).toBe(10);
-    expect(pointsForSubtotal(9)).toBe(0);
+  it('10 puntos por cada $10 (1 por peso)', () => {
+    expect(pointsForSubtotal(79)).toBe(79);
+    expect(pointsForSubtotal(100)).toBe(100);
+    expect(pointsForSubtotal(9)).toBe(9);
     expect(pointsForSubtotal(0)).toBe(0);
+    expect(pointsForSubtotal(79.9)).toBe(79); // sin fracciones
+  });
+
+  it('las recompensas valen ~6% de lo que se gasta, igual que antes de pasar a miles', () => {
+    for (const r of REWARD_CATALOG) {
+      const back = r.value / r.points; // pesos regalados por punto
+      expect(back).toBeGreaterThan(0.05);
+      expect(back).toBeLessThan(0.07);
+    }
+  });
+
+  it('los puntos se escriben con comas', () => {
+    expect(formatPoints(0)).toBe('0');
+    expect(formatPoints(999)).toBe('999');
+    expect(formatPoints(1300)).toBe('1,300');
+    expect(formatPoints(1234567)).toBe('1,234,567');
+    expect(formatPoints(-600)).toBe('-600');
   });
 
   it('canje: descuenta puntos y bloquea si no alcanza', () => {
-    const earned: LedgerEntry = { id: '1', at: '2026-11-26T00:00:00Z', delta: 100, reason: 'purchase' };
-    const reward = REWARD_CATALOG.find((r) => r.id === 'refresco')!; // 60
-    expect(canRedeem(100, reward)).toBe(true);
+    const earned: LedgerEntry = { id: '1', at: '2026-11-26T00:00:00Z', delta: 1000, reason: 'purchase' };
+    const reward = REWARD_CATALOG.find((r) => r.id === 'refresco')!; // 600
+    expect(canRedeem(1000, reward)).toBe(true);
     const after = redeem([earned], reward, new Date('2026-11-27T00:00:00Z'));
-    expect(pointsBalance(after)).toBe(40);
+    expect(pointsBalance(after)).toBe(400);
     expect(() => redeem(after, reward)).toThrow('Puntos insuficientes');
   });
 });

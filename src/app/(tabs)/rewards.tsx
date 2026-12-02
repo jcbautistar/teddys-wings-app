@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem } from '@/core/rewards';
+import { REWARDS_CONFIG, REWARD_CATALOG, canRedeem, formatPoints } from '@/core/rewards';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -27,9 +27,9 @@ export default function RewardsScreen() {
       <Text style={styles.title}>Mis puntos</Text>
 
       <View style={styles.balanceCard}>
-        <Text style={styles.balance}>{balance}</Text>
+        <Text style={styles.balance}>{formatPoints(balance)}</Text>
         <Text style={styles.balanceLabel}>puntos disponibles</Text>
-        <Text style={styles.rule}>Ganas 1 punto por cada ${REWARDS_CONFIG.pesosPerPoint} de comida.</Text>
+        <Text style={styles.rule}>Ganas {formatPoints(REWARDS_CONFIG.pointsPerPeso * 10)} puntos por cada $10 de comida.</Text>
       </View>
 
       {activeReward ? (
@@ -38,7 +38,7 @@ export default function RewardsScreen() {
           <Text style={styles.activeText}>
             {activeReward.reward.name}
             {activeReward.choice ? ` · ${activeReward.choice}` : ''} va gratis en tu siguiente pedido. Los{' '}
-            {activeReward.reward.points} puntos se descuentan cuando se aprueba tu pago.
+            {formatPoints(activeReward.reward.points)} puntos se descuentan cuando se aprueba tu pago.
           </Text>
           <View style={{ height: space.md }} />
           <Button label="Pedir ahora" onPress={() => router.navigate('/')} />
@@ -58,13 +58,13 @@ export default function RewardsScreen() {
             <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={styles.rewardName}>{reward.name}</Text>
-                <Text style={styles.rewardPts}>{reward.points} pts</Text>
+                <Text style={styles.rewardPts}>{formatPoints(reward.points)} pts</Text>
               </View>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: colors.success }]} />
               </View>
               <Text style={[styles.rewardSub, ok && { color: colors.success, fontWeight: '700' }]}>
-                {selected ? 'Seleccionada para tu siguiente pedido' : ok ? '¡Ya te alcanza!' : `Te faltan ${reward.points - balance} puntos`}
+                {selected ? 'Seleccionada para tu siguiente pedido' : ok ? '¡Ya te alcanza!' : `Te faltan ${formatPoints(reward.points - balance)} puntos`}
               </Text>
 
               {ok && !selected ? (
@@ -118,7 +118,7 @@ export default function RewardsScreen() {
             </View>
             <Text style={[styles.entryDelta, { color: e.delta >= 0 ? colors.success : colors.danger }]}>
               {e.delta >= 0 ? '+' : ''}
-              {e.delta}
+              {formatPoints(e.delta)}
             </Text>
           </View>
         ))
@@ -126,7 +126,7 @@ export default function RewardsScreen() {
 
       {canAddTestPoints ? (
         <View style={{ marginTop: space.xl }}>
-          <Button label="+100 puntos de prueba (solo modo de prueba)" variant="ghost" onPress={() => addTestPoints(100)} />
+          <Button label="+1,000 puntos de prueba (solo modo de prueba)" variant="ghost" onPress={() => addTestPoints(1000)} />
         </View>
       ) : null}
     </ScrollView>

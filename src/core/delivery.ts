@@ -1,3 +1,4 @@
+import { formatMXN } from './money';
 import type { LatLng } from './types';
 
 const EARTH_RADIUS_KM = 6371;
@@ -21,4 +22,13 @@ export type DeliveryCheck =
 export function checkDelivery(point: LatLng, center: LatLng, radiusKm: number): DeliveryCheck {
   const d = distanceKm(point, center);
   return d <= radiusKm ? { mode: 'free_delivery', distanceKm: d, fee: 0 } : { mode: 'pickup_only', distanceKm: d };
+}
+
+/** Cuánto le falta a la comida (ya con descuentos) para llegar al mínimo de envío a domicilio. 0 = ya alcanza. */
+export function deliveryShortfall(food: number, minOrder: number): number {
+  return Math.max(0, Math.ceil(minOrder - food));
+}
+
+export function minOrderMessage(minOrder: number, shortfall: number): string {
+  return `Para pedir a domicilio el mínimo es ${formatMXN(minOrder)} de comida. Te faltan ${formatMXN(shortfall)}: agrega algo más o recoge en la sucursal.`;
 }

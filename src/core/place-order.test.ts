@@ -31,6 +31,8 @@ const base = (over: Partial<PlaceRequest> = {}): PlaceRequest => ({
   ...over,
 });
 
+const BURGER_X2 = [{ productId: 'teddy-burger', selection: {}, quantity: 2 }]; // $158
+
 const ok = (r: ReturnType<typeof buildOrder>) => {
   if (!r.ok) throw new Error(`esperaba éxito: ${r.code} ${r.message}`);
   return r;
@@ -92,7 +94,7 @@ describe('buildOrder: el servidor calcula todo', () => {
     const unit = unitPrice(PRODUCTS_BY_ID['teddy-burger'], selection);
     expect(r.record.subtotal).toBe(unit * 2);
     expect(r.record.total).toBe(unit * 2);
-    expect(r.record.pointsEarned).toBe(Math.floor((unit * 2) / 10));
+    expect(r.record.pointsEarned).toBe(unit * 2); // 10 puntos por cada $10
     expect(r.record.lines[0].unitPrice).toBe(unit);
     expect(r.record.branchId).toBe('calimaya');
   });
@@ -143,11 +145,33 @@ describe('buildOrder: el servidor calcula todo', () => {
     });
 
     it('dentro de 2 km: envío gratis y se guarda la distancia', () => {
-      const r = ok(buildOrder(base({ mode: 'delivery', delivery: delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng }) }), ctx()));
+      const r = ok(buildOrder(base({ mode: 'delivery', lines: BURGER_X2, delivery: delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng }) }), ctx()));
       expect(r.record.deliveryFee).toBe(0);
       expect(r.record.delivery?.distanceKm).toBeGreaterThan(1);
       expect(r.record.delivery?.distanceKm).toBeLessThanOrEqual(2);
       expect(r.record.delivery?.access?.community).toBe('Las Torres');
+    });
+
+    it('pedido mínimo de $99 de comida para domicilio: una sola Coca se rechaza, a recoger sí', () => {
+      const near = delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng });
+      const coca = [{ productId: 'soda-coca-cola', selection: {}, quantity: 1 }]; // $38
+      const r = buildOrder(base({ mode: 'delivery', lines: coca, delivery: near }), ctx());
+      expect(r).toMatchObject({ ok: false, code: 'delivery_min' });
+      if (!r.ok) expect(r.message).toContain('$61'); // le faltan $61 para llegar a $99
+      ok(buildOrder(base({ mode: 'pickup', lines: coca }), ctx())); // recoger no tiene mínimo
+    });
+
+    it('el mínimo se cuenta con lo que paga: $99 pasa, y un cupón que lo baje no', () => {
+      const near = delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng });
+      const sobra = [
+        { productId: 'soda-coca-cola', selection: {}, quantity: 1 }, // 38
+        { productId: 'tiramisu', selection: {}, quantity: 1 }, // 69 → 107
+      ];
+      ok(buildOrder(base({ mode: 'delivery', lines: sobra, delivery: near }), ctx()));
+      const burger99 = [{ productId: 'aloha-burger', selection: {}, quantity: 1 }]; // $99
+      ok(buildOrder(base({ mode: 'delivery', lines: burger99, delivery: near }), ctx()));
+      const conCupon = buildOrder(base({ mode: 'delivery', lines: burger99, delivery: near, couponCode: 'PRUEBA10' }), ctx({ coupons: SAMPLE_COUPONS }));
+      expect(conCupon).toMatchObject({ ok: false, code: 'delivery_min' }); // 99 − 9 = 90
     });
 
     it('fuera de la zona se rechaza aunque la app diga que sí', () => {
@@ -168,17 +192,17 @@ describe('buildOrder: el servidor calcula todo', () => {
     });
 
     it('un canje agrega la línea gratis y guarda cuántos puntos cuesta', () => {
-      const r = ok(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 100 })));
-      expect(r.record.reward).toEqual({ id: 'papas', name: 'Papas a la francesa 200 g', points: 90 });
+      const r = ok(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 1000 })));
+      expect(r.record.reward).toEqual({ id: 'papas', name: 'Papas a la francesa 200 g', points: 900 });
       const free = r.record.lines.find((l) => l.isReward);
       expect(free?.unitPrice).toBe(0);
       expect(r.record.total).toBe(79);
     });
 
     it('sin puntos suficientes, o con una recompensa a medias, se rechaza', () => {
-      expect(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 10 }))).toMatchObject({ ok: false, code: 'points' });
-      expect(buildOrder(base({ reward: { id: 'aderezo' } }), ctx({ pointsBalance: 500 }))).toMatchObject({ ok: false, code: 'points' });
-      expect(buildOrder(base({ reward: { id: 'no-existe' } }), ctx({ pointsBalance: 500 }))).toMatchObject({ ok: false, code: 'points' });
+      expect(buildOrder(base({ reward: { id: 'papas' } }), ctx({ pointsBalance: 100 }))).toMatchObject({ ok: false, code: 'points' });
+      expect(buildOrder(base({ reward: { id: 'aderezo' } }), ctx({ pointsBalance: 5000 }))).toMatchObject({ ok: false, code: 'points' });
+      expect(buildOrder(base({ reward: { id: 'no-existe' } }), ctx({ pointsBalance: 5000 }))).toMatchObject({ ok: false, code: 'points' });
     });
   });
 

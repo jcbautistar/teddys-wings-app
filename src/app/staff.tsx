@@ -9,6 +9,7 @@ import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/c
 import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
 import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
+import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { Button, Chip, TextField } from '@/ui/components';
@@ -233,11 +234,33 @@ function DeliveryRow({ order }: { order: Order }) {
   );
 }
 
+function AlertSoundRow() {
+  const { available, enabled, setEnabled, test } = useOrderAlerts();
+  if (!available) return null;
+  return (
+    <View style={styles.soundBox}>
+      <Text style={styles.soundTitle}>🔔 Sonido de pedido nuevo</Text>
+      <Text style={styles.soundText}>
+        Suena cuando entra un pedido pagado o en efectivo, mientras la app esté abierta. En tablet o navegador, toca «Probar sonido» una vez para que se permita el audio y
+        deja la pantalla encendida.
+      </Text>
+      <View style={{ flexDirection: 'row', marginTop: space.sm }}>
+        <Chip label="Activado" selected={enabled} onPress={() => setEnabled(true)} />
+        <Chip label="Apagado" selected={!enabled} onPress={() => setEnabled(false)} />
+      </View>
+      <View style={{ marginTop: space.sm }}>
+        <Button label="Probar sonido" variant="ghost" onPress={test} />
+      </View>
+    </View>
+  );
+}
+
 function DeliveriesTab() {
   const { staffOrders, server } = useOrders();
   const active = staffOrders.filter(isKitchenOrder);
   return (
     <View>
+      <AlertSoundRow />
       <Text style={styles.help}>
         Aquí están los pedidos en curso. Cocina los pasa de <Text style={{ fontWeight: '800' }}>recibido</Text> a{' '}
         <Text style={{ fontWeight: '800' }}>preparando</Text> y a <Text style={{ fontWeight: '800' }}>listo</Text>. Al entregar, pídele al cliente su{' '}
@@ -270,6 +293,9 @@ export default function StaffScreen() {
 }
 
 const styles = StyleSheet.create({
+  soundBox: { backgroundColor: '#FFF6E0', borderColor: colors.honey, borderWidth: 1.5, borderRadius: radius.lg, padding: space.lg, marginBottom: space.lg },
+  soundTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  soundText: { fontSize: font.small + 1, color: colors.textSoft, marginTop: space.xs, lineHeight: 20 },
   help: { fontSize: font.body - 1, color: colors.textSoft, lineHeight: 22, marginBottom: space.lg },
   empty: { fontSize: font.body, color: colors.textSoft, textAlign: 'center', paddingVertical: space.xl },
   summary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

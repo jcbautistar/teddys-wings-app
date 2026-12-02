@@ -1,4 +1,4 @@
-import { checkDelivery, type DeliveryCheck } from './delivery';
+import { checkDelivery, minOrderMessage, type DeliveryCheck } from './delivery';
 import type { OrderMode } from './orders';
 import type { LatLng } from './types';
 import { isMxPhone } from './validation';
@@ -13,7 +13,7 @@ export type CheckoutForm = {
   point: LatLng | null;
 };
 
-export type CheckoutErrors = Partial<Record<'name' | 'phone' | 'street' | 'colonia' | 'point', string>>;
+export type CheckoutErrors = Partial<Record<'name' | 'phone' | 'street' | 'colonia' | 'point' | 'minimum', string>>;
 
 export function deliveryMessage(check: DeliveryCheck, radiusKm: number): string {
   const km = check.distanceKm.toFixed(1);
@@ -22,11 +22,15 @@ export function deliveryMessage(check: DeliveryCheck, radiusKm: number): string 
     : `Estás a ${km} km, fuera de nuestra zona de entrega (${radiusKm} km). Puedes recoger en la sucursal.`;
 }
 
-export function validateCheckout(form: CheckoutForm, center: LatLng, radiusKm: number): CheckoutErrors {
+/** Pedido mínimo para domicilio: `shortfall` = lo que le falta (0 si ya alcanza). */
+export type MinOrderCheck = { minOrder: number; shortfall: number };
+
+export function validateCheckout(form: CheckoutForm, center: LatLng, radiusKm: number, min?: MinOrderCheck): CheckoutErrors {
   const e: CheckoutErrors = {};
   if (form.name.trim().length < 2) e.name = 'Escribe tu nombre.';
   if (!isMxPhone(form.phone)) e.phone = 'El celular debe tener 10 dígitos.';
   if (form.mode === 'delivery') {
+    if (min && min.shortfall > 0) e.minimum = minOrderMessage(min.minOrder, min.shortfall);
     if (form.street.trim().length < 3) e.street = 'Escribe tu calle y número.';
     if (form.colonia.trim().length < 2) e.colonia = 'Escribe tu colonia o barrio.';
     if (!form.point) {

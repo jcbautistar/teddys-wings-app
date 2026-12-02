@@ -8,11 +8,12 @@ import { soldOutInSelection } from '@/core/availability';
 import { validateCheckout, deliveryMessage } from '@/core/checkout';
 import { TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, SAMPLE_COUPONS } from '@/core/coupons';
-import { checkDelivery } from '@/core/delivery';
+import { checkDelivery, deliveryShortfall, minOrderMessage } from '@/core/delivery';
 import { closedMessage, isOpenAt } from '@/core/hours';
 import { formatMXN } from '@/core/money';
 import { getProduct } from '@/core/menu-data';
 import { computeTotals, type OrderMode } from '@/core/orders';
+import { formatPoints } from '@/core/rewards';
 import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
 import { normalizePhone } from '@/core/validation';
@@ -85,10 +86,14 @@ export default function CheckoutScreen() {
   }
 
   const check = place ? checkDelivery(place.point, branch.delivery.center, branch.delivery.radiusKm) : null;
+  // Pedido mínimo para domicilio: se mide con lo que de verdad paga de comida (ya con cupón).
+  const food = Math.max(subtotal - (coupon?.discount ?? 0), 0);
+  const shortfall = deliveryShortfall(food, branch.delivery.minOrder);
   const liveErrors = validateCheckout(
     { mode, name, phone, street, colonia, references, point: place?.point ?? null },
     branch.delivery.center,
     branch.delivery.radiusKm,
+    { minOrder: branch.delivery.minOrder, shortfall },
   );
   const accessErrors = mode === 'delivery' && gated ? validateAccess(access) : {};
   const allErrors = { ...liveErrors, ...accessErrors };
@@ -177,10 +182,20 @@ export default function CheckoutScreen() {
         <Text style={styles.section}>¿Cómo lo quieres?</Text>
         <ModeCard
           title="A domicilio"
-          subtitle={`Envío gratis a ${branch.delivery.radiusKm} km a la redonda`}
+          subtitle={`Envío gratis a ${branch.delivery.radiusKm} km a la redonda · pedido mínimo ${formatMXN(branch.delivery.minOrder)}`}
           selected={mode === 'delivery'}
           onPress={() => setMode('delivery')}
         />
+        {mode === 'delivery' && shortfall > 0 ? (
+          <View style={[styles.result, styles.resultBad, { marginTop: space.sm }]}>
+            <Text style={[styles.resultText, { color: colors.danger }]}>{minOrderMessage(branch.delivery.minOrder, shortfall)}</Text>
+            <View style={{ marginTop: space.md }}>
+              <Button label="Agregar más al pedido" variant="honey" onPress={() => router.dismissAll()} />
+              <View style={{ height: space.sm }} />
+              <Button label="Cambiar a recoger en sucursal" variant="ghost" onPress={() => setMode('pickup')} />
+            </View>
+          </View>
+        ) : null}
         <View style={{ height: space.sm }} />
         <ModeCard title="Recoger en sucursal" subtitle={branch.address} selected={mode === 'pickup'} onPress={() => setMode('pickup')} />
 
@@ -277,7 +292,7 @@ export default function CheckoutScreen() {
                   {activeReward.choice ? ` · ${activeReward.choice}` : ''}
                 </Text>
                 <Text style={styles.modeSub}>
-                  Va gratis en este pedido. Se descuentan {activeReward.reward.points} puntos cuando se aprueba tu pago.
+                  Va gratis en este pedido. Se descuentan {formatPoints(activeReward.reward.points)} puntos cuando se aprueba tu pago.
                 </Text>
               </View>
               <Pressable onPress={clearReward} hitSlop={10}>
@@ -341,7 +356,7 @@ export default function CheckoutScreen() {
           <Text style={styles.sumLabel}>Total</Text>
           <Text style={styles.sumValue}>{formatMXN(total)}</Text>
         </View>
-        {pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganarás {pointsEarned} puntos</Text> : null}
+        {pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganarás {formatPoints(pointsEarned)} puntos</Text> : null}
         {goneNames.length > 0 ? <Text style={styles.footerError}>Se agotó {goneNames[0]}. Regresa al pedido para quitarlo.</Text> : null}
         {submitMsg ? <Text style={styles.footerError}>{submitMsg}</Text> : null}
         <View style={{ height: space.sm }} />

@@ -7,6 +7,7 @@ import { CASH_PAYMENTS_ENABLED, TEST_MODE, WEB_URL } from '@/core/config';
 import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
+import { formatPoints } from '@/core/rewards';
 import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
 import { buildPlaceRequest } from '@/core/server-orders';
 import { useBranch } from '@/state/branch';
@@ -140,12 +141,12 @@ export default function PaymentScreen() {
           {activeReward ? (
             <Text style={[styles.small, { marginTop: space.sm }]}>
               🎁 {activeReward.reward.name}
-              {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{activeReward.reward.points} puntos
+              {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{formatPoints(activeReward.reward.points)} puntos
             </Text>
           ) : null}
           {pointsEarned > 0 ? (
             <Text style={[styles.small, { marginTop: space.sm }]}>
-              ⭐ Ganarás {pointsEarned} puntos
+              ⭐ Ganarás {formatPoints(pointsEarned)} puntos
               {method === 'cash' ? ' cuando recibas tu pedido' : provider === 'mercadopago' ? ' cuando se confirme tu pago' : ''}
             </Text>
           ) : null}

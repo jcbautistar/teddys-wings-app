@@ -62,6 +62,8 @@ type OrdersContext = {
   markReviewed: (orderId: string) => void;
   /** Tarjeta: le pregunta al servidor (que le pregunta a Mercado Pago) cómo va el pago de ese pedido. */
   checkPayment: (orderId: string) => Promise<void>;
+  /** Equipo: ya llegó la primera lista de pedidos del servidor (para no avisar de los que ya estaban). */
+  staffLoaded: boolean;
 };
 
 const Ctx = createContext<OrdersContext | null>(null);
@@ -100,6 +102,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   // ───────── Modo servidor
   const [remoteOrders, setRemoteOrders] = useState<Order[]>([]);
   const [remoteStaffOrders, setRemoteStaffOrders] = useState<Order[]>([]);
+  const [staffLoaded, setStaffLoaded] = useState(false);
 
   const refreshMine = useCallback(async () => {
     if (!server) return;
@@ -136,6 +139,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     const { data, error } = await q;
     if (error || !data) return;
     setRemoteStaffOrders(data.map((r) => orderFromRow(r as OrderRow)));
+    setStaffLoaded(true);
   }, [isStaff, staffBranch]);
 
   useLiveRefresh({ channel: `orders-mine-${uid}`, table: 'orders', filter: `customer_id=eq.${uid}`, enabled: server, onChange: refreshMine });
@@ -155,6 +159,7 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     setSeenUid(uid);
     setRemoteOrders([]);
     setRemoteStaffOrders([]);
+    setStaffLoaded(false);
   }
 
   // ───────── Acciones
@@ -312,8 +317,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment }),
-    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment],
+    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment, staffLoaded }),
+    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment, staffLoaded],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

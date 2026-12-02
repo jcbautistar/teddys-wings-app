@@ -11,12 +11,12 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   existe además "Probar sin cuenta". Para que lleguen los correos hay que editar dos plantillas de correo y, para clientes reales,
   configurar un SMTP propio (ver `supabase/README.md`).
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; las piezas se reparten en partes iguales y la app muestra cuántas lleva cada salsa, ej. 32 piezas con 3 salsas = 11, 11 y 10), aderezos (snacks y alitas), notas.
-- Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km), ubicación por GPS o dirección escrita,
+- Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km, con **pedido mínimo de $99 de comida** para domicilio; abajo de eso, recoger o agregar algo; se cambia en `delivery.minOrder` de cada sucursal en `src/core/config.ts`), ubicación por GPS o dirección escrita,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
 - **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **10 km o menos**
   (`AUTO_BRANCH_KM`). Si está más lejos, o no da permiso de ubicación, elige a mano en "Cambiar" / Cuenta → Cambiar sucursal.
   Una elección manual se respeta. San Francisco del Rincón ya está registrada como **"Próximamente"** (sin dirección, teléfono ni horario todavía).
-- Pago con **tarjeta por Mercado Pago** (Checkout Pro, API de Orders) o **en efectivo**, creación del pedido, puntos (1 por cada $10) y estado del pedido.
+- Pago con **tarjeta por Mercado Pago** (Checkout Pro, API de Orders) o **en efectivo**, creación del pedido, puntos (**10 por cada $10**, o sea 1 por peso: `REWARDS_CONFIG.pointsPerPeso`) y estado del pedido.
   Con tarjeta el pedido nace **"Esperando tu pago"** (no llega a cocina ni mueve puntos), la app abre la página de pago de Mercado Pago y el pedido se confirma
   con el aviso (webhook) de Mercado Pago o, si el aviso tarda, con la revisión automática de la pantalla del pedido (cada 5 s). Si no se paga en 45 minutos se
   cancela solo. El ajuste `app_settings.card_provider` (`simulated` | `mercadopago`) decide cuál se usa; los reembolsos son manuales desde el panel de Mercado Pago.
@@ -36,6 +36,9 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   el menú de los clientes). Pestaña **Pedidos**: lista en vivo con la **comanda** (productos, salsas, notas), cómo paga, dirección y acceso;
   la cocina pasa el pedido a "Preparando" y "Listo / En camino"; quien entrega cobra el efectivo y teclea el código de 4 dígitos del cliente.
   Cada botón se muestra solo al rol que puede usarlo, y el servidor lo vuelve a comprobar.
+  **Sonido de pedido nuevo**: dueño, encargado y cocina (el repartidor no) oyen una campanita cuando entra un pedido ya pagado o en efectivo, mientras la app esté abierta
+  (`src/state/order-alerts.tsx`, `expo-audio`). Se enciende/apaga y se prueba en la pestaña Pedidos; en tablet o navegador hay que tocar "Probar sonido" una vez para que
+  se permita el audio. No es una notificación push: con la app cerrada no suena (eso se verá con las tiendas).
 - **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
   pedido y los puntos se descuentan solo cuando el pago se aprueba.
 - **Estado del pedido animado** (☑️ → 🧑‍🍳🍔 → 🏍️🔥 → ✅, respeta "Reducir movimiento"), **código de 4 dígitos** para

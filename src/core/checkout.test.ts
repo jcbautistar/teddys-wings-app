@@ -74,7 +74,7 @@ describe('cupones', () => {
 
 describe('pedidos', () => {
   it('totales y puntos sobre lo que realmente se paga en comida', () => {
-    expect(computeTotals(200, 20, 0)).toEqual({ total: 180, pointsEarned: 18 });
+    expect(computeTotals(200, 20, 0)).toEqual({ total: 180, pointsEarned: 180 });
     expect(computeTotals(79, 100, 0)).toEqual({ total: 0, pointsEarned: 0 });
   });
   it('flujo de estados distinto para pickup y delivery', () => {
@@ -105,6 +105,9 @@ describe('validación del checkout', () => {
   };
   it('delivery válido dentro de la zona', () => {
     expect(validateCheckout(base, center, 2)).toEqual({});
+    // pedido mínimo para domicilio
+    expect(validateCheckout(base, center, 2, { minOrder: 99, shortfall: 0 })).toEqual({});
+    expect(validateCheckout(base, center, 2, { minOrder: 99, shortfall: 61 }).minimum).toContain('$61');
   });
   it('delivery sin ubicación o fuera de zona', () => {
     expect(validateCheckout({ ...base, point: null }, center, 2).point).toBeDefined();
