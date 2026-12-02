@@ -88,10 +88,11 @@ export const AUTO_BRANCH_KM = 10;
 export const CASH_PAYMENTS_ENABLED = true;
 
 /**
- * MODO DE PRUEBA: pagos simulados, cupones de ejemplo y se puede pedir fuera de horario.
- * Poner en false antes de publicar en las tiendas.
+ * MODO DE PRUEBA: pagos simulados, cupones de ejemplo, "Probar sin cuenta" y se puede pedir fuera de horario.
+ * Apagado por defecto (producción). Para encenderlo en una compilación de pruebas: EXPO_PUBLIC_TEST_MODE=true.
+ * El servidor tiene su propio interruptor (app_settings.test_mode, ver supabase/README.md).
  */
-export const TEST_MODE = true;
+export const TEST_MODE = process.env.EXPO_PUBLIC_TEST_MODE === 'true';
 
 /**
  * Servidor (Supabase). La clave "publishable" es pública por diseño: va dentro de la app.
@@ -108,7 +109,7 @@ export const SUPABASE = {
  * (vive solo en los secretos de las funciones de Supabase). Con Checkout Pro por redirección esta llave todavía no se usa;
  * queda registrada para cuando se agregue el pago dentro de la app.
  */
-export const MP_PUBLIC_KEY = 'APP_USR-b69c328f-de97-4d70-977a-004c0269a21f';
+export const MP_PUBLIC_KEY = 'APP_USR-6b375f1f-6583-4886-8834-5bebf85e57f7';
 
 /**
  * Dirección de la versión web de la app (ej. https://tu-sitio.netlify.app). Mercado Pago regresa al cliente aquí después de pagar.

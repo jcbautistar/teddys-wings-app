@@ -43,7 +43,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Fraccionamientos con caseta**: nombre, cómo entra el repartidor (sales / pase QR / la caseta llama) y captura opcional
   del pase; se puede agregar o cambiar después desde el pedido.
 
-## Modo de prueba (`TEST_MODE` en `src/core/config.ts` **y** `app_settings.test_mode` en el servidor)
+## Modo de prueba (`TEST_MODE` en `src/core/config.ts`, apagado por defecto: se enciende con `EXPO_PUBLIC_TEST_MODE=true` al compilar; **y** `app_settings.test_mode` en el servidor)
 Pagos con tarjeta simulados, cupones de ejemplo (PRUEBA10, TEDDY20), puntos de prueba y se puede pedir fuera de horario. El servidor solo acepta pago
 con tarjeta mientras `test_mode` esté en `true`; antes de publicar se apagan los dos (ver `supabase/README.md`).
 

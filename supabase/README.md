@@ -103,7 +103,7 @@ La app nativa usa `EXPO_PUBLIC_WEB_URL` como dirección de regreso; en web usa l
 update public.app_settings set value = 'false' where key = 'test_mode';
 ```
 
-(y poner `TEST_MODE = false` en `src/core/config.ts`).
+(la app ya sale sin modo de prueba por defecto; solo se enciende con `EXPO_PUBLIC_TEST_MODE=true` al compilar).
 
 ### Reiniciar la numeración de pedidos (antes de abrir al público)
 
