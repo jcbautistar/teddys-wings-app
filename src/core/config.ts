@@ -130,3 +130,9 @@ export const phoneDisplay = (digits: string) => {
     ? `${digits.slice(0, 2)} ${digits.slice(2, 6)} ${digits.slice(6)}`
     : `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
 };
+
+/** Mosaicos del mapa donde el cliente marca su ubicación (ver `mapTiles` en maps.ts para cambiar de proveedor). */
+export const MAP_TILES_ENV = {
+  url: process.env.EXPO_PUBLIC_MAP_TILES_URL,
+  attribution: process.env.EXPO_PUBLIC_MAP_ATTRIBUTION,
+};

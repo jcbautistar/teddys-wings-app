@@ -8,7 +8,7 @@ import type { LatLng } from '@/core/types';
 export type CheckoutDraft = {
   mode: OrderMode;
   contact: { name: string; phone: string };
-  delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number; access?: AccessInfo };
+  delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number; pinned?: boolean; access?: AccessInfo };
   couponCode?: string;
   discount: number;
 };

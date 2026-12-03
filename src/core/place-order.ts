@@ -37,6 +37,8 @@ export type PlaceRequest = {
     colonia: string;
     references?: string;
     point: LatLng;
+    /** El cliente puso el pin a mano en el mapa. */
+    pinned?: boolean;
     access?: { community: string; method: AccessMethodInput; notes?: string };
   };
   payment: { method: PaymentMethod; cashChangeFor?: number };
@@ -100,6 +102,7 @@ export type OrderRecord = {
     references?: string;
     point: LatLng;
     distanceKm: number;
+    pinned?: boolean;
     access?: { community: string; method: AccessMethodInput; notes?: string };
   } | null;
   reward: { id: string; name: string; points: number } | null;
@@ -207,7 +210,7 @@ export function parsePlaceRequest(raw: unknown): { ok: true; request: PlaceReque
       if (!community || !method || notes === null) return fail('bad_request', 'Revisa los datos de acceso al fraccionamiento.');
       access = { community, method, notes };
     }
-    delivery = { street, colonia, references, point: { lat: p.lat, lng: p.lng }, access };
+    delivery = { street, colonia, references, point: { lat: p.lat, lng: p.lng }, pinned: d.pinned === true ? true : undefined, access };
   }
 
   const couponCode = optText(raw.couponCode, 40);
@@ -315,6 +318,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
       references: d.references,
       point: d.point,
       distanceKm: Math.round(check.distanceKm * 100) / 100,
+      pinned: d.pinned,
       access: d.access,
     };
   }

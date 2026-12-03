@@ -15,7 +15,7 @@
     "android": {
       "package": "com.teddyswings.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6DDC3",
+        "backgroundColor": "#E6DCC3",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -43,7 +43,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#E4DCC7",
+          "backgroundColor": "#E6DCC3",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160
         }

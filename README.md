@@ -11,8 +11,14 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   existe además "Probar sin cuenta". Para que lleguen los correos hay que editar dos plantillas de correo y, para clientes reales,
   configurar un SMTP propio (ver `supabase/README.md`).
 - Menú completo con opciones: combos, doble carne, tamaño y salsas de alitas (de 1 hasta el máximo del tamaño; las piezas se reparten en partes iguales y la app muestra cuántas lleva cada salsa, ej. 32 piezas con 3 salsas = 11, 11 y 10), aderezos (snacks y alitas), notas.
-- Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km, con **pedido mínimo de $99 de comida** para domicilio; abajo de eso, recoger o agregar algo; se cambia en `delivery.minOrder` de cada sucursal en `src/core/config.ts`), ubicación por GPS o dirección escrita,
+- Carrito → checkout: recoger en sucursal o a domicilio (envío gratis a 2 km, con **pedido mínimo de $99 de comida** para domicilio; abajo de eso, recoger o agregar algo; se cambia en `delivery.minOrder` de cada sucursal en `src/core/config.ts`), dirección escrita y **ubicación exacta marcada en un mapa**,
   nombre y celular, cupón, horario martes a domingo de 3:00 pm a 10:30 pm (lunes descansan).
+- **Ubicación exacta en el mapa** (`src/ui/LocationPicker.tsx` + `src/ui/dom/MapPin.tsx`): para pedir a domicilio el cliente toca "Marcar mi ubicación en el mapa" y mueve el mapa bajo un pin fijo hasta su puerta
+  (empieza cerca de su dirección o de su ubicación si ya dio permiso; "Mi ubicación" lo centra con el GPS). Abajo ve al instante si cae dentro de los 2 km de envío gratis. El punto (`delivery.point`, `delivery.pinned = true`)
+  se guarda en el pedido y el servidor sigue comprobando la zona. El mapa es Leaflet dentro de un componente DOM de Expo (la misma pantalla sirve en la web y en iOS/Android) con mosaicos de OpenStreetMap, que no piden llave pero
+  piden uso moderado y atribución. Si el negocio crece o se publica en tiendas, se cambia de proveedor sin tocar código con `EXPO_PUBLIC_MAP_TILES_URL` (y `EXPO_PUBLIC_MAP_ATTRIBUTION`; ej. Mapbox, MapTiler, Stadia).
+  Para el repartidor, cada pedido a domicilio en Modo equipo trae **"Cómo llegar · Google Maps"** y **"Abrir en Waze"** (`src/ui/NavigateButtons.tsx`, enlaces en `src/core/maps.ts`; no necesitan llave) y dice si el punto lo marcó el cliente
+  o es aproximado (pedidos anteriores). El cliente ve en su pedido "Ver en Google Maps".
 - **Sucursal automática**: la app usa la ubicación del cliente y elige sola la sucursal abierta más cercana si está a **10 km o menos**
   (`AUTO_BRANCH_KM`). Si está más lejos, o no da permiso de ubicación, elige a mano en "Cambiar" / Cuenta → Cambiar sucursal.
   Una elección manual se respeta. San Francisco del Rincón ya está registrada como **"Próximamente"** (sin dirección, teléfono ni horario todavía).

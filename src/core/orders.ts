@@ -40,6 +40,8 @@ export type Order = {
     references?: string;
     point: LatLng;
     distanceKm: number;
+    /** El cliente marcó el punto a mano en el mapa (es la puerta exacta); si no, es aproximado (GPS o dirección escrita). */
+    pinned?: boolean;
     /** Fraccionamiento o privada con caseta, si aplica. */
     access?: AccessInfo;
   };

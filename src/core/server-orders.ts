@@ -32,6 +32,7 @@ export type OrderRow = {
     references?: string;
     point: LatLng;
     distanceKm: number;
+    pinned?: boolean;
     access?: { community: string; method: AccessInfo['method']; notes?: string };
   } | null;
   reward: { id: string; name: string; points: number } | null;
@@ -69,6 +70,7 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
           references: row.delivery.references,
           point: row.delivery.point,
           distanceKm: row.delivery.distanceKm,
+          pinned: row.delivery.pinned === true ? true : undefined,
           access: row.delivery.access ? { ...row.delivery.access } : undefined,
         }
       : undefined,
@@ -111,7 +113,7 @@ export function buildPlaceRequest(input: {
   couponCode?: string;
   reward?: { id: string; choice?: string } | null;
   contact: { name: string; phone: string };
-  delivery?: { street: string; colonia: string; references?: string; point: LatLng; access?: AccessInfo };
+  delivery?: { street: string; colonia: string; references?: string; point: LatLng; pinned?: boolean; access?: AccessInfo };
   payment: { method: PaymentMethod; cashChangeFor?: number };
 }): PlaceRequest {
   return {
@@ -129,6 +131,7 @@ export function buildPlaceRequest(input: {
             colonia: input.delivery.colonia,
             references: input.delivery.references,
             point: input.delivery.point,
+            pinned: input.delivery.pinned,
             // La foto del pase (passUri) vive en el teléfono y no se manda todavía.
             access: input.delivery.access
               ? { community: input.delivery.access.community, method: input.delivery.access.method, notes: input.delivery.access.notes }

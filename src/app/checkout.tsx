@@ -9,6 +9,7 @@ import { validateCheckout, deliveryMessage } from '@/core/checkout';
 import { TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, parseCoupon, SAMPLE_COUPONS, type Coupon } from '@/core/coupons';
 import { checkDelivery, deliveryShortfall, minOrderMessage } from '@/core/delivery';
+import { formatCoords } from '@/core/maps';
 import { closedMessage, isOpenAt } from '@/core/hours';
 import { formatMXN } from '@/core/money';
 import { getProduct } from '@/core/menu-data';
@@ -23,13 +24,14 @@ import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
-import { geocodeAddress, getCurrentPoint } from '@/state/location';
 import { useSession } from '@/state/session';
 import { supabase } from '@/state/supabase';
 import { Button, Notice, TextField } from '@/ui/components';
+import { LocationPicker } from '@/ui/LocationPicker';
 import { colors, font, radius, space } from '@/ui/theme';
 
-type Place = { point: LatLng; source: 'gps' | 'address' };
+/** Punto que el cliente marcó a mano en el mapa. */
+type Place = { point: LatLng };
 
 function ModeCard({ title, subtitle, selected, onPress }: { title: string; subtitle: string; selected: boolean; onPress: () => void }) {
   return (
@@ -68,8 +70,7 @@ export default function CheckoutScreen() {
   const [place, setPlace] = useState<Place | null>(null);
   const [gated, setGated] = useState(false);
   const [access, setAccess] = useState<AccessInfo>({ community: '', method: 'meet_at_gate' });
-  const [locating, setLocating] = useState<'gps' | 'address' | null>(null);
-  const [locError, setLocError] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [coupon, setCoupon] = useState<{ code: string; description: string; discount: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -106,34 +107,6 @@ export default function CheckoutScreen() {
   const open = isOpenAt(new Date(), branch.schedule);
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
   const canPay = (open || TEST_MODE) && goneNames.length === 0;
-
-  const useGps = async () => {
-    setLocating('gps');
-    setLocError(null);
-    const r = await getCurrentPoint();
-    setLocating(null);
-    if (r.point) setPlace({ point: r.point, source: 'gps' });
-    else setLocError(r.error);
-  };
-
-  const verifyAddress = async () => {
-    if (street.trim().length < 3 || colonia.trim().length < 2) {
-      setShowErrors(true);
-      return;
-    }
-    setLocating('address');
-    setLocError(null);
-    const r = await geocodeAddress(`${street.trim()}, ${colonia.trim()}, Calimaya, Estado de México, México`);
-    setLocating(null);
-    if (r.point) setPlace({ point: r.point, source: 'address' });
-    else setLocError(r.error);
-  };
-
-  // Si cambia la dirección escrita, la verificación anterior ya no vale.
-  const editAddress = (setter: (v: string) => void) => (v: string) => {
-    setter(v);
-    if (place?.source === 'address') setPlace(null);
-  };
 
   const applyCode = async () => {
     let list: Coupon[] = TEST_MODE ? SAMPLE_COUPONS : [];
@@ -173,6 +146,7 @@ export default function CheckoutScreen() {
               colonia: colonia.trim(),
               references: references.trim() || undefined,
               point: place.point,
+              pinned: true,
               distanceKm: check.distanceKm,
               access: gated ? cleanAccess(access) : undefined,
             }
@@ -230,15 +204,8 @@ export default function CheckoutScreen() {
         {mode === 'delivery' ? (
           <View>
             <Text style={[styles.section, { marginTop: space.md }]}>¿Dónde te lo llevamos?</Text>
-            <Button
-              label={locating === 'gps' ? 'Buscando tu ubicación…' : '📍 Usar mi ubicación actual'}
-              variant="honey"
-              disabled={locating !== null}
-              onPress={useGps}
-            />
-            <Text style={styles.or}>o escribe tu dirección</Text>
-            <TextField label="Calle y número" value={street} onChangeText={editAddress(setStreet)} error={errors.street} />
-            <TextField label="Colonia o barrio" value={colonia} onChangeText={editAddress(setColonia)} error={errors.colonia} />
+            <TextField label="Calle y número" value={street} onChangeText={setStreet} error={errors.street} />
+            <TextField label="Colonia o barrio" value={colonia} onChangeText={setColonia} error={errors.colonia} />
             <TextField
               label="Referencias (opcional)"
               value={references}
@@ -246,14 +213,21 @@ export default function CheckoutScreen() {
               placeholder="Ej.: portón negro, junto a la tienda"
               multiline
             />
-            <Button
-              label={locating === 'address' ? 'Verificando…' : 'Verificar mi dirección'}
-              variant="ghost"
-              disabled={locating !== null}
-              onPress={verifyAddress}
-            />
 
-            {locError ? <Text style={styles.bad}>{locError}</Text> : null}
+            <Text style={styles.mapTitle}>Marca tu puerta en el mapa</Text>
+            <Text style={styles.modeSub}>Así tu repartidor llega directo, sin errores de calle o número.</Text>
+            <View style={{ height: space.md }} />
+            <Button
+              label={place ? '📍 Cambiar ubicación en el mapa' : '📍 Marcar mi ubicación en el mapa'}
+              variant={place ? 'ghost' : 'honey'}
+              onPress={() => setPickerOpen(true)}
+            />
+            {place ? (
+              <Text style={styles.coords} testID="pin-coords">
+                Ubicación marcada · {formatCoords(place.point)}
+              </Text>
+            ) : null}
+
             {check ? (
               <View style={[styles.result, check.mode === 'free_delivery' ? styles.resultOk : styles.resultBad]}>
                 <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? colors.success : colors.danger }]}>
@@ -353,6 +327,17 @@ export default function CheckoutScreen() {
         )}
       </ScrollView>
 
+      <LocationPicker
+        visible={pickerOpen}
+        initial={place?.point ?? null}
+        addressHint={street.trim().length >= 3 && colonia.trim().length >= 2 ? `${street.trim()}, ${colonia.trim()}, Calimaya, Estado de México, México` : undefined}
+        onClose={() => setPickerOpen(false)}
+        onConfirm={(point) => {
+          setPlace({ point });
+          setPickerOpen(false);
+        }}
+      />
+
       <View style={[styles.footer, { paddingBottom: insets.bottom + space.md }]}>
         <View style={styles.sumRow}>
           <Text style={styles.sumSmall}>Subtotal</Text>
@@ -411,7 +396,8 @@ const styles = StyleSheet.create({
   },
   radioOn: { borderColor: colors.brown },
   radioDot: { width: 14, height: 14, borderRadius: 7, backgroundColor: colors.brown },
-  or: { textAlign: 'center', color: colors.textSoft, fontSize: font.small, fontWeight: '600', marginVertical: space.lg },
+  mapTitle: { fontSize: font.body, fontWeight: '800', color: colors.text, marginTop: space.md },
+  coords: { textAlign: 'center', color: colors.textSoft, fontSize: font.small, fontWeight: '600', marginTop: space.sm },
   bad: { color: colors.danger, fontSize: font.small, fontWeight: '600', marginTop: space.md, lineHeight: 20 },
   result: { borderRadius: radius.md, padding: space.md, marginTop: space.md, borderWidth: 1 },
   resultOk: { backgroundColor: '#EEF6EE', borderColor: '#BFDDBF' },

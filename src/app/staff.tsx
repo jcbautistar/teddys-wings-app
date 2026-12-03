@@ -17,6 +17,7 @@ import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
 import { CancelOrder } from '@/ui/CancelOrder';
 import { KitchenBoard } from '@/ui/KitchenBoard';
+import { NavigateButtons } from '@/ui/NavigateButtons';
 import { OwnerPanel } from '@/ui/OwnerPanel';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -156,6 +157,7 @@ function DeliveryRow({ order }: { order: Order }) {
           {order.delivery.access ? ` · ${order.delivery.access.community}` : ''}
         </Text>
       ) : null}
+      {order.delivery ? <NavigateButtons delivery={order.delivery} /> : null}
 
       <View style={styles.ticket}>
         <Text style={styles.ticketTitle}>Comanda</Text>

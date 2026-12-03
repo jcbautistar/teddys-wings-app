@@ -155,6 +155,23 @@ describe('buildOrder: el servidor calcula todo', () => {
       expect(r.record.delivery?.access?.community).toBe('Las Torres');
     });
 
+    it('el pin marcado a mano en el mapa se guarda; una dirección sin pin no lo trae (el repartidor sabe qué tan exacto es)', () => {
+      const point = { lat: CENTER.lat + 0.01, lng: CENTER.lng };
+      const raw = (extra: Record<string, unknown>) => ({
+        ...base({ mode: 'delivery', lines: BURGER_X2 }),
+        delivery: { ...delivery(point), ...extra },
+      });
+      const pinned = parsePlaceRequest(raw({ pinned: true }));
+      const loose = parsePlaceRequest(raw({}));
+      const fake = parsePlaceRequest(raw({ pinned: 'sí' })); // solo vale el booleano true
+      if (!pinned.ok || !loose.ok || !fake.ok) throw new Error('debían ser válidos');
+      expect(pinned.request.delivery?.pinned).toBe(true);
+      expect(loose.request.delivery?.pinned).toBeUndefined();
+      expect(fake.request.delivery?.pinned).toBeUndefined();
+      expect(ok(buildOrder(pinned.request, ctx())).record.delivery?.pinned).toBe(true);
+      expect(ok(buildOrder(loose.request, ctx())).record.delivery?.pinned).toBeUndefined();
+    });
+
     it('pedido mínimo de $99 de comida para domicilio: una sola Coca se rechaza, a recoger sí', () => {
       const near = delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng });
       const coca = [{ productId: 'soda-coca-cola', selection: {}, quantity: 1 }]; // $38

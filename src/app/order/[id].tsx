@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
 import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
+import { mapsPlaceUrl } from '@/core/maps';
 import { formatMXN } from '@/core/money';
 import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
 import { cashInstruction, cashPending, changeDue, isCash } from '@/core/payment';
@@ -222,6 +223,14 @@ export default function OrderScreen() {
               {order.delivery.street}, {order.delivery.colonia}
             </Text>
             {order.delivery.references ? <Text style={styles.line}>Referencias: {order.delivery.references}</Text> : null}
+            {order.delivery.pinned ? (
+              <View style={{ marginTop: space.sm }}>
+                <Text style={styles.line}>📍 Marcaste tu puerta en el mapa.</Text>
+                <Pressable onPress={() => Linking.openURL(mapsPlaceUrl(order.delivery!.point))} accessibilityRole="link" hitSlop={8}>
+                  <Text style={styles.link}>Ver en Google Maps</Text>
+                </Pressable>
+              </View>
+            ) : null}
             <Text style={[styles.line, { marginTop: space.sm }]}>
               Tu repartidor te llamará al {phoneDisplay(order.contact.phone)} cuando llegue.
             </Text>
@@ -385,6 +394,7 @@ const styles = StyleSheet.create({
   stepLabel: { flex: 1, fontSize: font.body, color: colors.textSoft },
   cardTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text, marginBottom: space.xs },
   line: { fontSize: font.body - 1, color: colors.textSoft, lineHeight: 22 },
+  link: { fontSize: font.body - 1, color: colors.brown, fontWeight: '800', textDecorationLine: 'underline', marginTop: 2 },
   pass: { width: '100%', height: 220, marginTop: space.md, borderRadius: radius.md, backgroundColor: colors.cream },
   section: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.xl, marginBottom: space.md },
   item: { flexDirection: 'row', paddingVertical: space.md },

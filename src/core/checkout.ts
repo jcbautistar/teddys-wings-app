@@ -34,7 +34,7 @@ export function validateCheckout(form: CheckoutForm, center: LatLng, radiusKm: n
     if (form.street.trim().length < 3) e.street = 'Escribe tu calle y número.';
     if (form.colonia.trim().length < 2) e.colonia = 'Escribe tu colonia o barrio.';
     if (!form.point) {
-      e.point = 'Comparte tu ubicación para confirmar que llegamos.';
+      e.point = 'Marca tu ubicación en el mapa para confirmar que llegamos.';
     } else if (checkDelivery(form.point, center, radiusKm).mode === 'pickup_only') {
       e.point = 'Tu ubicación está fuera de la zona de entrega. Elige "Recoger en sucursal".';
     }
