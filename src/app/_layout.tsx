@@ -46,6 +46,7 @@ function Navigation() {
         <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
         <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
+        <Stack.Screen name="aviso-privacidad" options={{ ...header, title: 'Aviso de privacidad' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>
         <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />

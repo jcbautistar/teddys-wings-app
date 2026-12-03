@@ -197,6 +197,13 @@ export default function RegisterScreen() {
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <Button label={busy ? 'Creando cuenta…' : 'Crear cuenta'} onPress={submitForm} disabled={busy} />
+            <Text style={styles.legal}>
+              Al crear tu cuenta aceptas que usemos tus datos como dice nuestro{' '}
+              <Text style={styles.legalLink} onPress={() => router.push('/privacidad')} accessibilityRole="link">
+                aviso de privacidad
+              </Text>
+              .
+            </Text>
             <View style={{ height: space.md }} />
             <Button label="Ya tengo cuenta · Entrar" variant="ghost" onPress={goLogin} />
           </>
@@ -251,4 +258,6 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: font.body, color: colors.textSoft, marginTop: space.xs, textAlign: 'center' },
   error: { color: colors.danger, fontSize: font.body - 1, marginBottom: space.lg, fontWeight: '600' },
   codeInput: { fontSize: 28, letterSpacing: 8, textAlign: 'center', fontWeight: '800' },
+  legal: { fontSize: font.small + 1, color: colors.textSoft, textAlign: 'center', marginTop: space.md, lineHeight: 20 },
+  legalLink: { color: colors.brown, fontWeight: '800', textDecorationLine: 'underline' },
 });

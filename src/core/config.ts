@@ -6,6 +6,8 @@ export const BUSINESS = {
   name: "Teddy's Wings",
   web: 'teddyswings.com',
   instagram: '@teddyswingsmx',
+  /** Correo de contacto: dudas, aviso de privacidad y solicitudes sobre tus datos. */
+  email: 'teddyswingscalimaya@gmail.com',
 };
 
 export type Branch = {

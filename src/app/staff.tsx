@@ -7,12 +7,15 @@ import { TEST_MODE } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
+import { staffSeesKitchen } from '@/core/new-orders';
 import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
 import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
+import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
+import { KitchenBoard } from '@/ui/KitchenBoard';
 import { OwnerPanel } from '@/ui/OwnerPanel';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -236,18 +239,22 @@ function DeliveryRow({ order }: { order: Order }) {
 }
 
 function AlertSoundRow() {
-  const { available, enabled, setEnabled, test } = useOrderAlerts();
+  const { available, enabled, setEnabled, repeat, setRepeat, test } = useOrderAlerts();
   if (!available) return null;
   return (
     <View style={styles.soundBox}>
       <Text style={styles.soundTitle}>🔔 Sonido de pedido nuevo</Text>
       <Text style={styles.soundText}>
-        Suena cuando entra un pedido pagado o en efectivo, mientras la app esté abierta. En tablet o navegador, toca «Probar sonido» una vez para que se permita el audio y
-        deja la pantalla encendida.
+        Suena cuando entra un pedido pagado o en efectivo, mientras la app esté abierta. Con «Repetir» activado vuelve a sonar cada 20 segundos hasta que alguien lo acepte. En
+        tablet o navegador, toca «Probar sonido» una vez para que se permita el audio y deja la pantalla encendida (en la pestaña Cocina se queda encendida sola).
       </Text>
-      <View style={{ flexDirection: 'row', marginTop: space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm }}>
         <Chip label="Activado" selected={enabled} onPress={() => setEnabled(true)} />
         <Chip label="Apagado" selected={!enabled} onPress={() => setEnabled(false)} />
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.xs }}>
+        <Chip label="Repetir hasta aceptar" selected={repeat} onPress={() => setRepeat(true)} />
+        <Chip label="Solo una vez" selected={!repeat} onPress={() => setRepeat(false)} />
       </View>
       <View style={{ marginTop: space.sm }}>
         <Button label="Probar sonido" variant="ghost" onPress={test} />
@@ -277,6 +284,8 @@ function DeliveriesTab() {
   );
 }
 
+type StaffTab = 'soldout' | 'deliveries' | 'kitchen' | 'owner';
+
 export default function StaffScreen() {
   const insets = useSafeAreaInsets();
   const { staff, isDemo } = useSession();
@@ -284,16 +293,21 @@ export default function StaffScreen() {
   // El panel del dueño solo aparece con cuenta real de dueño (la base de datos además lo exige en cada cambio).
   // En la versión de pruebas (TEST_MODE) también se ve en "Probar sin cuenta" para poder revisarlo.
   const isOwner = (server && staff?.role === 'owner') || (TEST_MODE && isDemo);
-  const [tab, setTab] = useState<'soldout' | 'deliveries' | 'owner'>('soldout');
+  // Cocina: dueño, encargado y cocina con cuenta real; el repartidor no. En "Probar sin cuenta" se ve para enseñarla.
+  const seesKitchen = server ? !!staff && staffSeesKitchen(staff.role) : true;
+  // Se acuerda de la última pestaña: la tablet de cocina vuelve a abrir en "Cocina".
+  const [saved, setTab] = usePersistedState<StaffTab>('tw:staff-tab', 'soldout');
+  const tab: StaffTab = (saved === 'owner' && !isOwner) || (saved === 'kitchen' && !seesKitchen) ? 'soldout' : saved;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
-        <View style={{ flexDirection: 'row', marginBottom: space.lg }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.lg }}>
+          {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
           <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
           {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
         </View>
-        {tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' && isOwner ? <OwnerPanel /> : <DeliveriesTab />}
+        {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : <DeliveriesTab />}
       </ScrollView>
     </KeyboardAvoidingView>
   );

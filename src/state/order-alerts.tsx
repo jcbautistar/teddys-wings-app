@@ -2,7 +2,7 @@ import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { isKitchenOrder } from '@/core/orders';
-import { newOrderAlert, staffHearsNewOrders } from '@/core/new-orders';
+import { ALERT_REPEAT_MS, awaitingAccept, newOrderAlert, staffHearsNewOrders } from '@/core/new-orders';
 import { useOrders } from './orders';
 import { useSession } from './session';
 import { usePersistedState } from './storage';
@@ -15,6 +15,11 @@ type OrderAlerts = {
   available: boolean;
   enabled: boolean;
   setEnabled: (on: boolean) => void;
+  /** Mientras haya pedidos sin aceptar, el aviso vuelve a sonar cada 20 segundos. */
+  repeat: boolean;
+  setRepeat: (on: boolean) => void;
+  /** Cuántos pedidos siguen sin aceptar. */
+  pending: number;
   /** Suena una vez (también sirve para que el navegador permita el sonido en la tablet). */
   test: () => void;
 };
@@ -56,6 +61,7 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
   const { staff } = useSession();
   const { staffOrders, staffLoaded, server } = useOrders();
   const [enabled, setEnabled] = usePersistedState<boolean>('tw:alert-sound', true);
+  const [repeat, setRepeat] = usePersistedState<boolean>('tw:alert-repeat', true);
   const available = server && !!staff && staffHearsNewOrders(staff.role);
   const listening = available && staffLoaded;
 
@@ -81,7 +87,19 @@ export function OrderAlertsProvider({ children }: { children: ReactNode }) {
     if (ring && enabled) test();
   }, [listening, staffOrders, enabled, test]);
 
-  const value = useMemo(() => ({ available, enabled, setEnabled, test }), [available, enabled, setEnabled, test]);
+  // Pedidos que nadie ha aceptado: mientras existan, el aviso se repite para que no se pase ninguno.
+  const pending = useMemo(() => (listening ? awaitingAccept(staffOrders.filter(isKitchenOrder)) : 0), [listening, staffOrders]);
+  const repeating = enabled && repeat && pending > 0;
+  useEffect(() => {
+    if (!repeating) return;
+    const id = setInterval(test, ALERT_REPEAT_MS);
+    return () => clearInterval(id);
+  }, [repeating, test]);
+
+  const value = useMemo(
+    () => ({ available, enabled, setEnabled, repeat, setRepeat, pending, test }),
+    [available, enabled, setEnabled, repeat, setRepeat, pending, test],
+  );
   return (
     <Ctx.Provider value={value}>
       {mounted && available ? <Speaker playRef={playRef} /> : null}

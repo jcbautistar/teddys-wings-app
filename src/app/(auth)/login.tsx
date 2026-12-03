@@ -83,6 +83,8 @@ export default function LoginScreen() {
         <View style={styles.divider} />
         <Text style={styles.newHere}>¿Primera vez aquí?</Text>
         <Button label="Crear cuenta" variant="honey" onPress={() => router.push('/register')} />
+        <View style={{ height: space.md }} />
+        <Button label="Aviso de privacidad" variant="ghost" onPress={() => router.push('/privacidad')} />
 
         {TEST_MODE ? (
           <View style={{ marginTop: space.xl }}>

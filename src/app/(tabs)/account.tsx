@@ -59,6 +59,9 @@ export default function AccountScreen() {
         </View>
       ) : null}
 
+      <View style={{ height: space.md }} />
+      <Button label="Aviso de privacidad" variant="ghost" onPress={() => router.push('/aviso-privacidad')} />
+
       <View style={{ height: space.xl }} />
       <Button
         label="Cerrar sesión"

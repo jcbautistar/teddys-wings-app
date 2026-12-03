@@ -39,6 +39,14 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   **Sonido de pedido nuevo**: dueño, encargado y cocina (el repartidor no) oyen una campanita cuando entra un pedido ya pagado o en efectivo, mientras la app esté abierta
   (`src/state/order-alerts.tsx`, `expo-audio`). Se enciende/apaga y se prueba en la pestaña Pedidos; en tablet o navegador hay que tocar "Probar sonido" una vez para que
   se permita el audio. No es una notificación push: con la app cerrada no suena (eso se verá con las tiendas).
+  Con **«Repetir hasta aceptar»** (activado por omisión) el aviso vuelve a sonar cada 20 s mientras haya pedidos sin aceptar (`ALERT_REPEAT_MS` en `src/core/new-orders.ts`).
+  **Pestaña Cocina** (`src/ui/KitchenBoard.tsx`, lógica en `src/core/kitchen.ts`): pensada para la tablet de la cocina, a pantalla dividida junto a Loyverse KDS. Tarjetas grandes
+  con la comanda, tiempo de espera (verde, ámbar desde 10 min, rojo desde 20), botón "Aceptar y empezar a preparar" → "Listo"; los que ya salieron quedan abajo como recordatorio.
+  La pantalla no se apaga mientras está abierta (`expo-keep-awake`) y Modo equipo se acuerda de la última pestaña. Los pedidos de la app **no** aparecen en Loyverse KDS
+  (la KDS solo recibe lo que manda el POS por la red local y la API de Loyverse no tiene tickets abiertos): esta pantalla es la cocina de la app.
+- **Aviso de privacidad**: página pública en `/privacidad` (sin sesión; es el enlace para App Store y Google Play) y `/aviso-privacidad` (con sesión, desde Mi cuenta);
+  mismo texto en `src/ui/PrivacyNotice.tsx`. Correo de contacto en `BUSINESS.email` (`src/core/config.ts`). Hay que actualizar el texto y la fecha si cambia qué datos se guardan
+  o con quién se comparten. Falta (requisito de Apple): botón dentro de la app para eliminar la cuenta; mientras tanto el aviso indica pedirlo por correo.
 - **Canje de puntos**: en la pestaña Puntos se elige la recompensa (y su aderezo/refresco/bebida); va gratis en el siguiente
   pedido y los puntos se descuentan solo cuando el pago se aprueba. Cada recompensa muestra su foto.
 - **Panel del dueño** (Modo equipo → pestaña **Dueño**, solo con la cuenta de dueño): **Recompensas** (crear, editar nombre/puntos/opciones, pausar, eliminar y
