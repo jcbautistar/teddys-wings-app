@@ -5,7 +5,7 @@
  */
 import type { AccessInfo } from './access';
 import type { HandoffResult, Order, OrderLine, OrderMode, OrderStatus, PaymentState } from './orders';
-import type { CashResult, PaymentMethod } from './payment';
+import type { PaymentMethod } from './payment';
 import type { PlaceRequest } from './place-order';
 import type { CartLine, LatLng, LedgerEntry, LedgerReason } from './types';
 
@@ -139,7 +139,7 @@ export function buildPlaceRequest(input: {
   };
 }
 
-/** Respuestas de `confirm_delivery`. Cualquier cosa rara se trata como "sin permiso". */
+/** Respuestas de `confirm_delivery` (código primero; en efectivo, después el cobro). Cualquier cosa rara se trata como "sin permiso". */
 export function handoffFromRpc(value: unknown): HandoffResult {
   switch (value) {
     case 'ok':
@@ -147,21 +147,8 @@ export function handoffFromRpc(value: unknown): HandoffResult {
     case 'not_ready':
     case 'closed':
     case 'cash_pending':
+    case 'cash_denied':
     case 'locked':
-      return value;
-    default:
-      return 'denied';
-  }
-}
-
-/** Respuestas de `mark_cash_received`. */
-export function cashFromRpc(value: unknown): CashResult {
-  switch (value) {
-    case 'ok':
-    case 'already':
-    case 'not_cash':
-    case 'not_ready':
-    case 'closed':
       return value;
     default:
       return 'denied';

@@ -2,12 +2,12 @@ import { FunctionsHttpError } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import type { AccessInfo } from '@/core/access';
+import { cancelFromRpc, type CancelResult } from '@/core/cancel';
 import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
-import { verifyCashCollection, type CashResult } from '@/core/payment';
+import { cashPending } from '@/core/payment';
 import type { PlaceRequest } from '@/core/place-order';
 import {
   advanceFromRpc,
-  cashFromRpc,
   handoffFromRpc,
   nextKitchenStatus,
   orderFromRow,
@@ -32,8 +32,13 @@ export type PlaceInput = {
   /** Dirección (https) de la app web, para que Mercado Pago regrese ahí después de pagar. */
   returnOrigin?: string;
 };
-/** `checkoutUrl` solo viene con tarjeta real: la página de Mercado Pago donde hay que pagar. */
-export type PlaceResponse = { ok: true; order: Order; checkoutUrl?: string } | { ok: false; message: string };
+/**
+ * `checkoutUrl` solo viene con tarjeta real: la página de Mercado Pago donde hay que pagar.
+ * `network` = no hubo respuesta del servidor (mala señal): ahí conviene reintentar con el mismo identificador de pedido.
+ */
+export type PlaceResponse = { ok: true; order: Order; checkoutUrl?: string } | { ok: false; message: string; network?: boolean };
+/** Cambiar un pedido con tarjeta sin pagar a efectivo. `paid` = el pago de tarjeta sí se aprobó (no hubo cambio). */
+export type SwitchResponse = { ok: true } | { ok: false; message: string; paid?: boolean };
 
 type OrdersContext = {
   /** Mis pedidos, más recientes primero. */
@@ -52,12 +57,18 @@ type OrdersContext = {
   /** Agrega o cambia los datos de acceso al fraccionamiento (ej. el QR cuando el repartidor ya va en camino). */
   setAccess: (orderId: string, access: AccessInfo | undefined) => Promise<boolean>;
   /**
-   * El equipo o el repartidor teclean el código que el cliente les dice. Si es correcto (y el pedido ya
-   * está listo o en camino, y cobrado si es en efectivo) el pedido pasa a "Entregado".
+   * El equipo o el repartidor teclean el código que el cliente les dice (siempre primero). Con el código bueno y el
+   * pedido listo o en camino, el pedido pasa a "Entregado". Si es en efectivo, con el código bueno responde
+   * 'cash_pending' y quien cobra vuelve a llamar con `cashReceived` = true: eso marca el efectivo recibido y entrega.
    */
-  confirmHandoff: (orderId: string, code: string) => Promise<HandoffResult>;
-  /** El repartidor (o el encargado en sucursal) marca que ya recibió el efectivo. */
-  markCashReceived: (orderId: string) => Promise<CashResult>;
+  confirmHandoff: (orderId: string, code: string, cashReceived?: boolean) => Promise<HandoffResult>;
+  /**
+   * Cancelar un pedido (Modo equipo). Solo el dueño cancela sin código; el resto del equipo necesita el código que el
+   * dueño genera para ese pedido. `reason` queda guardado con el pedido.
+   */
+  cancelOrder: (orderId: string, code: string, reason: string) => Promise<CancelResult>;
+  /** Cliente: pasa un pedido con tarjeta que no se pudo pagar a efectivo (el servidor cancela antes el cobro pendiente). */
+  switchToCash: (orderId: string, cashChangeFor?: number) => Promise<SwitchResponse>;
   /** Marca que el cliente ya fue a calificar en Google. */
   markReviewed: (orderId: string) => void;
   /** Tarjeta: le pregunta al servidor (que le pregunta a Mercado Pago) cómo va el pago de ese pedido. */
@@ -74,16 +85,26 @@ const ACTIVE = ['received', 'preparing', 'ready', 'on_the_way'];
 
 /** Lee el mensaje en español que manda la función `create-order` cuando rechaza un pedido. */
 async function placeErrorMessage(error: unknown): Promise<string> {
+  return (await functionError(error)).message;
+}
+
+/** Lo que respondió una función del servidor con error: su mensaje en español, su código y si fue por falta de conexión. */
+async function functionError(error: unknown): Promise<{ message: string; code?: string; network: boolean; order?: unknown }> {
   if (error instanceof FunctionsHttpError) {
     try {
-      const body = (await error.context.json()) as { message?: unknown };
-      if (typeof body?.message === 'string' && body.message) return body.message;
+      const body = (await error.context.json()) as { message?: unknown; code?: unknown; order?: unknown };
+      return {
+        message: typeof body?.message === 'string' && body.message ? body.message : GENERIC_ERROR,
+        code: typeof body?.code === 'string' ? body.code : undefined,
+        network: false,
+        order: body?.order,
+      };
     } catch {
       // cae al mensaje general
     }
-    return GENERIC_ERROR;
+    return { message: GENERIC_ERROR, network: false };
   }
-  return NETWORK_ERROR;
+  return { message: NETWORK_ERROR, network: true };
 }
 
 /**
@@ -180,14 +201,17 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       }
       try {
         const { data, error } = await supabase.functions.invoke('create-order', { body: { ...request, returnOrigin } });
-        if (error) return { ok: false, message: await placeErrorMessage(error) };
+        if (error) {
+          const e = await functionError(error);
+          return { ok: false, message: e.message, network: e.network };
+        }
         if (!data?.ok || !data.order) return { ok: false, message: typeof data?.message === 'string' ? data.message : GENERIC_ERROR };
         const order = orderFromRow(data.order as OrderRow, String(data.code ?? ''));
         setRemoteOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)]);
         void refreshAll();
         return { ok: true, order, checkoutUrl: typeof data.checkoutUrl === 'string' ? data.checkoutUrl : undefined };
       } catch {
-        return { ok: false, message: NETWORK_ERROR };
+        return { ok: false, message: NETWORK_ERROR, network: true };
       }
     },
     [server, localOrders, setLocalOrders, refreshAll],
@@ -254,20 +278,23 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   );
 
   const confirmHandoff = useCallback(
-    async (orderId: string, code: string): Promise<HandoffResult> => {
+    async (orderId: string, code: string, cashReceived = false): Promise<HandoffResult> => {
       if (!server) {
         const order = localOrders.find((o) => o.id === orderId);
         if (!order) return 'closed';
-        const result = verifyHandoff(order, code);
+        const result = verifyHandoff(order, code, cashReceived);
         if (result === 'ok') {
-          setLocalOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'delivered' } : o)));
+          const at = new Date().toISOString();
+          setLocalOrders((prev) =>
+            prev.map((o) => (o.id === orderId ? { ...o, status: 'delivered', cashReceivedAt: cashPending(o) ? at : o.cashReceivedAt } : o)),
+          );
           // En efectivo los puntos se dan hasta que se entrega y se cobra (con tarjeta, al aprobarse el pago).
           if (order.paymentMethod === 'cash') earnFromOrder(order.subtotal - order.discount, order.id);
         }
         return result;
       }
       try {
-        const { data, error } = await supabase.rpc('confirm_delivery', { p_order: orderId, p_code: code });
+        const { data, error } = await supabase.rpc('confirm_delivery', { p_order: orderId, p_code: code, p_cash_received: cashReceived });
         await refreshAll();
         return error ? 'denied' : handoffFromRpc(data);
       } catch {
@@ -277,27 +304,45 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [server, localOrders, setLocalOrders, earnFromOrder, refreshAll],
   );
 
-  const markCashReceived = useCallback(
-    async (orderId: string): Promise<CashResult> => {
+  const cancelOrder = useCallback(
+    async (orderId: string, code: string, reason: string): Promise<CancelResult> => {
+      const why = reason.trim();
       if (!server) {
+        // "Probar sin cuenta": quien prueba actúa como dueño, así que cancela sin código.
+        if (why.length < 3) return 'bad_reason';
         const order = localOrders.find((o) => o.id === orderId);
-        if (!order) return 'closed';
-        const result = verifyCashCollection(order);
-        if (result === 'ok') {
-          const at = new Date().toISOString();
-          setLocalOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, cashReceivedAt: at } : o)));
-        }
-        return result;
+        if (!order || order.status === 'delivered' || order.status === 'cancelled') return 'closed';
+        setLocalOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'cancelled' } : o)));
+        return 'ok';
       }
       try {
-        const { data, error } = await supabase.rpc('mark_cash_received', { p_order: orderId });
+        const { data, error } = await supabase.rpc('cancel_order', { p_order: orderId, p_code: code, p_reason: why });
         await refreshAll();
-        return error ? 'denied' : cashFromRpc(data);
+        return error ? 'denied' : cancelFromRpc(data);
       } catch {
         return 'denied';
       }
     },
     [server, localOrders, setLocalOrders, refreshAll],
+  );
+
+  const switchToCash = useCallback(
+    async (orderId: string, cashChangeFor?: number): Promise<SwitchResponse> => {
+      if (!server) return { ok: false, message: 'Esto solo funciona con una cuenta real.' };
+      try {
+        const { data, error } = await supabase.functions.invoke('switch-to-cash', { body: { orderId, cashChangeFor } });
+        if (error) {
+          const e = await functionError(error);
+          await refreshMine(); // si el pago sí se aprobó, la pantalla se actualiza sola
+          return { ok: false, message: e.message, paid: e.code === 'already_paid' };
+        }
+        await refreshAll();
+        return data?.ok ? { ok: true } : { ok: false, message: typeof data?.message === 'string' ? data.message : GENERIC_ERROR };
+      } catch {
+        return { ok: false, message: NETWORK_ERROR };
+      }
+    },
+    [server, refreshAll, refreshMine],
   );
 
   const checkPayment = useCallback(
@@ -317,8 +362,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment, staffLoaded }),
-    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, markCashReceived, checkPayment, staffLoaded],
+    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, staffLoaded }),
+    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, staffLoaded],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

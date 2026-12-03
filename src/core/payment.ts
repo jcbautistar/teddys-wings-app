@@ -41,17 +41,28 @@ export function cashSuggestions(total: number): number[] {
   return [100, 200, 500, 1000, 2000].filter((b) => b >= total).slice(0, 3);
 }
 
-/** 'denied' solo lo responde el servidor (la persona no es dueño, encargado ni repartidor de esa sucursal). */
-export type CashResult = 'ok' | 'already' | 'not_cash' | 'not_ready' | 'closed' | 'denied';
+/** Quién puede recibir el efectivo: dueño, encargado o repartidor (la cocina no cobra). */
+export const canCollectCash = (role: string | undefined) => role === 'owner' || role === 'manager' || role === 'driver';
+
+/** Cómo se paga el efectivo: primero el código del cliente y, ya validado, el efectivo. Una sola redacción para pago y pedido. */
+export const cashInstruction = (mode: 'pickup' | 'delivery') =>
+  mode === 'delivery'
+    ? 'Al recibir tu pedido, dile tu código de 4 dígitos al repartidor y después entrégale el efectivo.'
+    : 'Al recoger tu pedido, dile tu código de 4 dígitos al equipo en sucursal y después entrega el efectivo.';
+
+/** Minutos que tiene un pedido con tarjeta sin pagar para poder cambiarse a efectivo (lo vuelve a revisar el servidor). */
+export const CASH_SWITCH_MAX_MIN = 180;
 
 /**
- * El repartidor (o el encargado en sucursal) marca que ya recibió el efectivo.
- * Solo cuando el pedido ya está listo o en camino, y solo una vez.
+ * Tarjeta que no se pudo pagar (esperando pago, rechazada o vencida) y todavía reciente: el cliente puede pasarla a
+ * efectivo en vez de empezar de cero.
  */
-export function verifyCashCollection(order: CashOrder & { status: string }): CashResult {
-  if (order.status === 'delivered' || order.status === 'cancelled') return 'closed';
-  if (!isCash(order)) return 'not_cash';
-  if (order.cashReceivedAt) return 'already';
-  if (order.status !== 'ready' && order.status !== 'on_the_way') return 'not_ready';
-  return 'ok';
+export function canSwitchToCash(
+  o: { paymentMethod?: PaymentMethod; paymentState?: string; createdAt: string },
+  now: number = Date.now(),
+): boolean {
+  if (paymentOf(o) !== 'card') return false;
+  if (o.paymentState !== 'pending' && o.paymentState !== 'failed' && o.paymentState !== 'expired') return false;
+  const age = now - new Date(o.createdAt).getTime();
+  return Number.isFinite(age) && age < CASH_SWITCH_MAX_MIN * 60_000;
 }

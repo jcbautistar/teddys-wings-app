@@ -1,6 +1,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
+import { cancelCodeFromRpc, type CancelCode } from '@/core/cancel';
 import { parseCoupon, type Coupon } from '@/core/coupons';
 import { base64ToBytes, couponFromRow, type CouponFields, type CouponRow } from '@/core/owner-admin';
 import { REWARD_IMAGES_BUCKET, rewardFromRow, type RewardRow } from '@/core/rewards';
@@ -148,4 +149,11 @@ export async function setCouponActive(code: string, active: boolean): Promise<Ow
 export async function deleteCoupon(code: string): Promise<OwnerResult> {
   const { error } = await supabase.from('coupons').delete().eq('code', code);
   return error ? fail(error) : { ok: true };
+}
+
+/** El dueño genera el código con el que su equipo puede cancelar UN pedido (6 dígitos, una sola vez, vence en 15 minutos). */
+export async function createCancelCode(orderId: string): Promise<({ ok: true } & CancelCode) | { ok: false; error: string }> {
+  const { data, error } = await supabase.rpc('owner_create_cancel_code', { p_order: orderId });
+  if (error) return { ok: false, error: 'No pudimos generar el código. Revisa tu conexión e inténtalo de nuevo.' };
+  return cancelCodeFromRpc(data);
 }

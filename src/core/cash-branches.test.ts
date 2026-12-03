@@ -12,7 +12,9 @@ import {
   parseCashAmount,
   paymentOf,
   validateCashChangeFor,
-  verifyCashCollection,
+  canCollectCash,
+  canSwitchToCash,
+  cashInstruction,
 } from './payment';
 
 describe('pago en efectivo', () => {
@@ -52,23 +54,33 @@ describe('pago en efectivo', () => {
     expect(cashPending({ paymentMethod: 'cash', cashReceivedAt: '2026-11-30T21:00:00Z' })).toBe(false);
   });
 
-  it('solo se marca el efectivo cuando el pedido ya está listo o en camino, y una sola vez', () => {
-    const cash = { paymentMethod: 'cash' as const };
-    expect(verifyCashCollection({ ...cash, status: 'on_the_way' })).toBe('ok');
-    expect(verifyCashCollection({ ...cash, status: 'ready' })).toBe('ok');
-    expect(verifyCashCollection({ ...cash, status: 'preparing' })).toBe('not_ready');
-    expect(verifyCashCollection({ ...cash, status: 'on_the_way', cashReceivedAt: 'x' })).toBe('already');
-    expect(verifyCashCollection({ status: 'on_the_way' })).toBe('not_cash');
-    expect(verifyCashCollection({ ...cash, status: 'delivered' })).toBe('closed');
+  it('quién puede cobrar el efectivo: dueño, encargado y repartidor (la cocina no)', () => {
+    expect(canCollectCash('owner')).toBe(true);
+    expect(canCollectCash('manager')).toBe(true);
+    expect(canCollectCash('driver')).toBe(true);
+    expect(canCollectCash('kitchen')).toBe(false);
+    expect(canCollectCash(undefined)).toBe(false);
   });
 
-  it('un pedido en efectivo NO se entrega hasta marcar que se recibió el dinero', () => {
+  it('en efectivo SIEMPRE se pide primero el código; con el código bueno se pasa a cobrar y ya cobrado se entrega', () => {
     const base = { status: 'on_the_way' as const, handoffCode: '0472', paymentMethod: 'cash' as const };
+    // código malo: nunca se llega al cobro
+    expect(verifyHandoff(base, '0473')).toBe('wrong');
+    expect(verifyHandoff(base, '')).toBe('wrong');
+    expect(verifyHandoff(base, '0473', true)).toBe('wrong');
+    // código bueno: todavía no se entrega, ahora se cobra
     expect(verifyHandoff(base, '0472')).toBe('cash_pending');
+    // código bueno + efectivo recibido: entregado
+    expect(verifyHandoff(base, '0472', true)).toBe('ok');
+    // si el cobro ya estaba marcado, el código basta
     expect(verifyHandoff({ ...base, cashReceivedAt: '2026-11-30T21:00:00Z' }, '0472')).toBe('ok');
     expect(verifyHandoff({ ...base, cashReceivedAt: '2026-11-30T21:00:00Z' }, '0473')).toBe('wrong');
-    // con tarjeta no cambia nada
+    // con tarjeta no cambia nada, aunque se mande "efectivo recibido"
     expect(verifyHandoff({ status: 'on_the_way', handoffCode: '0472', paymentMethod: 'card' }, '0472')).toBe('ok');
+    expect(verifyHandoff({ status: 'on_the_way', handoffCode: '0472', paymentMethod: 'card' }, '0472', true)).toBe('ok');
+    // antes de estar listo o ya cerrado no se cobra ni se entrega
+    expect(verifyHandoff({ ...base, status: 'preparing' }, '0472')).toBe('not_ready');
+    expect(verifyHandoff({ ...base, status: 'delivered' }, '0472')).toBe('closed');
   });
 });
 
@@ -155,5 +167,35 @@ describe('elegir sucursal por ubicación', () => {
     expect(formatDistance(0.4)).toBe('400 m');
     expect(formatDistance(3.26)).toBe('3.3 km');
     expect(formatDistance(56.5)).toBe('57 km');
+  });
+});
+
+describe('de tarjeta a efectivo', () => {
+  const now = new Date('2026-12-02T20:00:00Z').getTime();
+  const at = (minAgo: number) => new Date(now - minAgo * 60_000).toISOString();
+
+  it('una tarjeta sin pagar, rechazada o vencida y reciente se puede pasar a efectivo', () => {
+    for (const paymentState of ['pending', 'failed', 'expired']) {
+      expect(canSwitchToCash({ paymentMethod: 'card', paymentState, createdAt: at(10) }, now)).toBe(true);
+    }
+  });
+
+  it('no se puede si ya se pagó, si ya es efectivo o si pasó demasiado tiempo', () => {
+    expect(canSwitchToCash({ paymentMethod: 'card', paymentState: 'paid', createdAt: at(10) }, now)).toBe(false);
+    expect(canSwitchToCash({ paymentMethod: 'cash', paymentState: 'on_delivery', createdAt: at(10) }, now)).toBe(false);
+    expect(canSwitchToCash({ paymentMethod: 'card', paymentState: 'pending', createdAt: at(181) }, now)).toBe(false);
+    expect(canSwitchToCash({ paymentMethod: 'card', paymentState: 'pending', createdAt: 'basura' }, now)).toBe(false);
+  });
+
+  it('la indicación de efectivo es clara y cambia según el modo (sin repetirse)', () => {
+    const d = cashInstruction('delivery');
+    const p = cashInstruction('pickup');
+    expect(d).toContain('repartidor');
+    expect(p).toContain('sucursal');
+    for (const t of [d, p]) {
+      expect(t).toContain('código de 4 dígitos');
+      expect(t.toLowerCase().split('efectivo').length - 1).toBe(1); // "efectivo" aparece una sola vez
+      expect(t).not.toMatch(/listo/i);
+    }
   });
 });

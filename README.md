@@ -20,9 +20,20 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
   Con tarjeta el pedido nace **"Esperando tu pago"** (no llega a cocina ni mueve puntos), la app abre la página de pago de Mercado Pago y el pedido se confirma
   con el aviso (webhook) de Mercado Pago o, si el aviso tarda, con la revisión automática de la pantalla del pedido (cada 5 s). Si no se paga en 45 minutos se
   cancela solo. El ajuste `app_settings.card_provider` (`simulated` | `mercadopago`) decide cuál se usa; los reembolsos son manuales desde el panel de Mercado Pago.
-- **Pago en efectivo**: el cliente elige "Efectivo" y, si quiere, "¿Con cuánto vas a pagar?" para que le lleven cambio. Quien entrega (repartidor,
-  encargado o dueño; cocina no) debe tocar **"Ya recibí el efectivo"** en Modo equipo **antes** de poder confirmar la entrega con el código de 4 dígitos.
+- **Pago en efectivo**: el cliente elige "Efectivo" y, si quiere, "¿Con cuánto vas a pagar?" para que le lleven cambio (`src/ui/CashFields.tsx`, el mismo campo en el pago y al cambiar de tarjeta a efectivo).
+  Al entregar, **primero se pide el código** de 4 dígitos del cliente y, si el pedido es en efectivo, después aparece **"Efectivo recibido · entregar pedido"** (solo repartidor, encargado o dueño; cocina no).
+  El servidor lo hace en dos pasos (`confirm_delivery(p_order, p_code, p_cash_received)`): un código bueno en un pedido sin cobrar responde `cash_pending`; la segunda llamada marca el efectivo y entrega en una sola operación.
   Los puntos de un pedido en efectivo se abonan al entregarse (los de tarjeta, al aprobarse el pago). Se puede apagar con `CASH_PAYMENTS_ENABLED`.
+- **Tarjeta que no pasa → efectivo**: si el pago se rechaza (o falla al crear el pedido) la pantalla de pago ofrece **"Mejor pagar en efectivo"**; si el cliente ya salió a Mercado Pago, en la pantalla del
+  pedido aparece **"¿Problemas con tu tarjeta? Pagar en efectivo"** (`src/ui/SwitchToCash.tsx`) mientras el pedido tenga menos de 3 h (`CASH_SWITCH_MAX_MIN`). Es el mismo pedido: la función `switch-to-cash`
+  **primero cancela el cobro pendiente en Mercado Pago** (`POST /v1/orders/{id}/cancel`) y solo si lo confirma pasa el pedido a efectivo; si el pago ya se aprobó, no cambia nada y avisa. Si no puede confirmar la cancelación, no cambia
+  nada (así no hay cobro doble). Probar con un pedido real de tarjeta: salir de la página de Mercado Pago sin pagar y tocar "Pagar en efectivo".
+- **Cancelar pedidos solo con permiso del dueño**: en Modo equipo (Pedidos y Cocina) todos ven "Cancelar pedido", pero solo el dueño cancela directo. El resto del equipo necesita un **código de 6 dígitos para ESE pedido**
+  que el dueño genera en Modo equipo → Dueño → **Cancelaciones** (vale 15 min y una sola vez; 5 intentos fallidos bloquean 10 min). Cada cancelación guarda quién, cuándo y el motivo (`orders.cancelled_by/at`, `cancel_reason`).
+  `advance_order` ya no puede cancelar: el equipo solo puede avanzar un pedido (así nadie manda pedidos en efectivo para ganar puntos y los "cancela" o los deja sin recoger sin que el dueño se entere). Los puntos
+  canjeados de un pedido cancelado se devuelven. Si el cliente ya había pagado con tarjeta, el reembolso es **manual** en el panel de Mercado Pago (la app lo recuerda en pantalla).
+- **Progreso del pedido en toda la app**: mientras haya un pedido en curso, una barra minimalista sobre las pestañas muestra número, estado y una línea de 4 pasos; al tocarla se abre el pedido
+  (`src/ui/OrderTracker.tsx`, lógica en `src/core/progress.ts`). Es de la app abierta: avisos con la app cerrada (push) se agregan con las versiones de tienda.
 - Pestañas: Menú, Pedidos, Puntos, Cuenta.
 - **Menú en cuadrícula con fotos** (2 columnas) y foto grande en el detalle de cada producto. Las fotos salen del menú en PDF y
   viven en `assets/products/<id>.jpg`; para cambiar una, se reemplaza el archivo con el mismo nombre
@@ -34,7 +45,7 @@ Hecha con Expo (React Native) + TypeScript. **Versión 1.0 en construcción — 
 - **Modo equipo** (Cuenta → "Modo equipo"; solo aparece a quien tiene rol en la tabla `staff`, y en modo de prueba también a "Probar sin cuenta").
   Pestaña **Agotados**: un toque marca un producto, salsa, aderezo, doble carne o combo como agotado (compartido por todo el equipo y visible al instante en
   el menú de los clientes). Pestaña **Pedidos**: lista en vivo con la **comanda** (productos, salsas, notas), cómo paga, dirección y acceso;
-  la cocina pasa el pedido a "Preparando" y "Listo / En camino"; quien entrega cobra el efectivo y teclea el código de 4 dígitos del cliente.
+  la cocina pasa el pedido a "Preparando" y "Listo / En camino"; quien entrega teclea el código de 4 dígitos del cliente y, si es efectivo, marca "efectivo recibido".
   Cada botón se muestra solo al rol que puede usarlo, y el servidor lo vuelve a comprobar.
   **Sonido de pedido nuevo**: dueño, encargado y cocina (el repartidor no) oyen una campanita cuando entra un pedido ya pagado o en efectivo, mientras la app esté abierta
   (`src/state/order-alerts.tsx`, `expo-audio`). Se enciende/apaga y se prueba en la pestaña Pedidos; en tablet o navegador hay que tocar "Probar sonido" una vez para que

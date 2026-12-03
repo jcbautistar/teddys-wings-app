@@ -7,12 +7,13 @@ import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from 
 import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
-import { cashPending, changeDue, isCash } from '@/core/payment';
+import { cashInstruction, cashPending, changeDue, isCash } from '@/core/payment';
 import { formatPoints } from '@/core/rewards';
 import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
+import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -125,6 +126,8 @@ export default function OrderScreen() {
           {order.checkoutUrl ? <Button label="Pagar con tarjeta" onPress={() => void openCheckout(order.checkoutUrl!)} /> : null}
           <View style={{ height: space.sm }} />
           <Button label={checking ? 'Revisando…' : 'Ya pagué, revisar mi pago'} variant="ghost" disabled={checking} onPress={() => void reviewPayment()} />
+          <View style={{ height: space.sm }} />
+          <SwitchToCash order={order} />
         </View>
       ) : null}
 
@@ -135,7 +138,19 @@ export default function OrderScreen() {
             Tu pedido no se envió a la cocina y no se te cobró. Si ves un cargo en tu tarjeta, escríbenos por WhatsApp con tu número de pedido y lo resolvemos.
           </Text>
           <View style={{ height: space.md }} />
-          <Button label="Volver al menú" onPress={() => router.dismissAll()} />
+          <SwitchToCash order={order} />
+          <View style={{ height: space.sm }} />
+          <Button label="Volver al menú" variant="ghost" onPress={() => router.dismissAll()} />
+        </View>
+      ) : null}
+
+      {cancelled && !failedPayment ? (
+        <View style={styles.cashBox} testID="cancelled-note">
+          <Text style={styles.cashTitle}>Tu pedido fue cancelado</Text>
+          <Text style={styles.cashLine}>
+            Si tienes dudas, escríbenos por WhatsApp con tu número de pedido. Si ya habías pagado con tarjeta, te devolvemos tu dinero:
+            escríbenos y lo resolvemos.
+          </Text>
         </View>
       ) : null}
 
@@ -173,11 +188,7 @@ export default function OrderScreen() {
               ? `Pagas con ${formatMXN(order.cashChangeFor)} · te llevamos ${formatMXN(changeDue(order.total, order.cashChangeFor))} de cambio.`
               : 'Pago justo, sin cambio.'}
           </Text>
-          <Text style={styles.cashLine}>
-            {cashPending(order)
-              ? `Ten tu efectivo listo: ${order.mode === 'delivery' ? 'el repartidor' : 'el equipo en sucursal'} lo recibe primero y después te pide tu código.`
-              : '✅ Efectivo recibido.'}
-          </Text>
+          <Text style={styles.cashLine}>{cashPending(order) ? cashInstruction(order.mode) : '✅ Efectivo recibido.'}</Text>
         </View>
       ) : null}
 

@@ -64,7 +64,13 @@ Prueba local sin red: `/home/claude/e2e/fn-test.mjs` (Supabase simulado).
 Tres funciones de servidor (todas con `verify_jwt = false`; validan ellas mismas): `create-order` (crea el pedido "por pagar" y la orden en Mercado Pago, con
 llave de idempotencia = id del pedido), `mp-webhook` (recibe el aviso de Mercado Pago, comprueba la firma, **vuelve a consultar** la orden a Mercado Pago y confirma/rechaza el pago)
 y `check-payment` (la app la llama desde la pantalla del pedido; consulta a Mercado Pago sin esperar el aviso y vence el pedido a los 50 min). El código compartido
-está en `supabase/functions/_shared/mp.ts` y la lógica pura en `src/core/mercadopago.ts` (con pruebas). `npm run build:functions` genera los tres archivos de `dist-functions/`.
+está en `supabase/functions/_shared/mp.ts` y la lógica pura en `src/core/mercadopago.ts` (con pruebas). `npm run build:functions` genera los archivos de `dist-functions/` (también `switch-to-cash.js`).
+
+Cuarta función, `switch-to-cash` (también `verify_jwt = false`): cuando una tarjeta no se pudo pagar, el cliente pasa **ese mismo pedido** a efectivo. Valida la sesión y que el pedido sea suyo y esté sin pagar
+(esperando pago, rechazado o vencido, de menos de 3 h), que la sucursal esté abierta (salvo `test_mode`) y que el efectivo cubra el total; **cancela primero la orden en Mercado Pago**
+(`POST /v1/orders/{id}/cancel`, solo posible mientras está `created`/`action_required`) y solo entonces llama a `switch_order_to_cash`. Si la orden ya se pagó, aplica el pago y responde `already_paid`;
+si no se puede confirmar la cancelación, responde 502 y **no** cambia nada (evita el cobro doble). Pruebas con Mercado Pago simulado: `supabase/functions/switch-to-cash/index.test.ts`.
+La migración `20261202000012_codigo_primero_cancelar_efectivo.sql` agrega el orden código→efectivo (`confirm_delivery`), la cancelación con código del dueño (`owner_create_cancel_code`, `cancel_order`) y `switch_order_to_cash`.
 
 Secretos (Supabase → Edge Functions → Secrets; **los escribe el dueño directamente en el panel, nunca en el chat ni en el repo**):
 

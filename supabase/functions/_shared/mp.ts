@@ -7,7 +7,10 @@ import { MP_API, mpErrorSummary, mpVerdict, parseMpOrder, type MpOrder } from '.
 
 export const hasMpToken = () => (Deno.env.get('MP_ACCESS_TOKEN') ?? '').length > 10;
 
-/** Llamada a la API de Mercado Pago. Nunca imprime el token. */
+/**
+ * Llamada a la API de Mercado Pago. Nunca imprime el token.
+ * `body` = undefined: sin cuerpo ni tipo; `null`: solo el encabezado JSON, sin cuerpo (así se pide cancelar una order).
+ */
 export async function mpRequest(method: 'GET' | 'POST', path: string, body?: unknown, idempotencyKey?: string) {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${Deno.env.get('MP_ACCESS_TOKEN') ?? ''}`,
@@ -18,7 +21,7 @@ export async function mpRequest(method: 'GET' | 'POST', path: string, body?: unk
   const res = await fetch(`${MP_API}${path}`, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined || body === null ? undefined : JSON.stringify(body),
   });
   let json: unknown = null;
   try {

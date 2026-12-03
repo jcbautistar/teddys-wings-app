@@ -142,22 +142,30 @@ export function statusMotion(status: OrderStatus, mode: OrderMode): EmojiMotion 
   }
 }
 
-/** 'locked' (5 intentos fallidos, espera 10 min) y 'denied' (no es del equipo de esa sucursal) solo los responde el servidor. */
-export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed' | 'cash_pending' | 'locked' | 'denied';
+/**
+ * 'locked' (5 intentos fallidos, espera 10 min), 'denied' (no es del equipo de esa sucursal) y 'cash_denied' (la cocina
+ * no cobra efectivo) solo los responde el servidor.
+ *
+ * 'cash_pending' ya NO es un error: significa "el código es correcto, ahora recibe el efectivo". Se avisa con el
+ * código bueno y la entrega se completa cuando se vuelve a mandar con `cashReceived` en verdadero.
+ */
+export type HandoffResult = 'ok' | 'wrong' | 'not_ready' | 'closed' | 'cash_pending' | 'cash_denied' | 'locked' | 'denied';
 
 /**
- * El equipo o el repartidor teclean el código que el cliente les dice.
- * Solo se puede entregar cuando el pedido ya está listo / en camino y, si es en efectivo,
- * después de marcar que se recibió el dinero.
+ * El equipo o el repartidor teclean el código que el cliente les dice. Siempre se pide PRIMERO el código.
+ * Si el pedido es en efectivo y todavía no se cobra, con el código bueno responde 'cash_pending' (sin entregar);
+ * quien cobra marca "efectivo recibido" y entonces el pedido se entrega en ese mismo paso (`cashReceived` = true).
  */
 export function verifyHandoff(
   order: Pick<Order, 'status' | 'handoffCode' | 'paymentMethod' | 'cashReceivedAt'>,
   input: string,
+  cashReceived = false,
 ): HandoffResult {
   if (!isActive(order)) return 'closed';
   if (order.status !== 'ready' && order.status !== 'on_the_way') return 'not_ready';
-  if (cashPending(order)) return 'cash_pending';
-  return input.replace(/\D/g, '') === order.handoffCode ? 'ok' : 'wrong';
+  if (input.replace(/\D/g, '') !== order.handoffCode) return 'wrong';
+  if (cashPending(order) && !cashReceived) return 'cash_pending';
+  return 'ok';
 }
 
 /** Código de 4 dígitos (0000–9999). `random` se puede inyectar para pruebas. */

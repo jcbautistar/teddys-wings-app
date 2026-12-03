@@ -9,6 +9,7 @@ import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { useNow } from '@/state/use-now';
+import { CancelOrder } from '@/ui/CancelOrder';
 import { Button, Chip } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -104,6 +105,7 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           </View>
         ) : null}
         {msg ? <Text style={styles.error}>{msg}</Text> : null}
+        <CancelOrder order={order} />
       </View>
     </View>
   );
@@ -189,9 +191,12 @@ export function KitchenBoard() {
         <View style={styles.outBox}>
           <Text style={styles.outTitle}>Ya salieron de cocina</Text>
           {board.out.map((o) => (
-            <Text key={o.id} style={styles.outLine}>
-              {o.number} · {o.contact.name} · {statusLabel(o.status, o.mode)}
-            </Text>
+            <View key={o.id} style={styles.outRow}>
+              <Text style={styles.outLine}>
+                {o.number} · {o.contact.name} · {statusLabel(o.status, o.mode)}
+              </Text>
+              <CancelOrder order={o} />
+            </View>
           ))}
         </View>
       ) : null}
@@ -238,5 +243,6 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: font.body, color: colors.textSoft, marginTop: space.sm, textAlign: 'center' },
   outBox: { backgroundColor: colors.paper, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream, padding: space.lg, marginTop: space.xl },
   outTitle: { fontSize: font.small + 1, fontWeight: '800', color: colors.textSoft, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: space.xs },
-  outLine: { fontSize: font.body, color: colors.text, marginTop: space.xs },
+  outRow: { marginTop: space.xs },
+  outLine: { fontSize: font.body, color: colors.text },
 });

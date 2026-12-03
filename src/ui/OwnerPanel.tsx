@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
+import { CANCEL_CODE_MINUTES, codeMinutesLeft, type CancelCode } from '@/core/cancel';
+import { formatMXN } from '@/core/money';
+import { isKitchenOrder, statusLabel } from '@/core/orders';
+import { isCash } from '@/core/payment';
 import { couponSummary, couponToForm, newRewardId, pointsExample, rewardToForm, validateCouponForm, validatePointsPer10, validateRewardForm, type CouponErrors, type CouponForm, type RewardErrors, type RewardForm } from '@/core/owner-admin';
 import { formatPoints } from '@/core/rewards';
 import {
+  createCancelCode,
   createCoupon,
   createReward,
   deleteCoupon,
@@ -21,7 +26,9 @@ import {
   type OwnerReward,
   type OwnerResult,
 } from '@/state/owner-admin';
+import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
+import { useNow } from '@/state/use-now';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
 import { rewardImage } from '@/ui/reward-images';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -31,7 +38,7 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons'>('rewards');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel'>('rewards');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
@@ -39,8 +46,9 @@ export function OwnerPanel() {
         <Chip label="Recompensas" selected={section === 'rewards'} onPress={() => setSection('rewards')} />
         <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
         <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
+        <Chip label="Cancelaciones" selected={section === 'cancel'} onPress={() => setSection('cancel')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : <CouponsSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : <CancelSection />}
     </View>
   );
 }
@@ -400,6 +408,90 @@ function CouponsSection() {
   );
 }
 
+// ───────────────────────── Cancelaciones
+
+/**
+ * Tu equipo no puede cancelar pedidos por su cuenta: te piden un código. Aquí lo generas para UN pedido (6 dígitos, una sola
+ * vez, vence en 15 minutos) y se lo dictas. Tú cancelas directo desde Cocina o Pedidos, sin código.
+ */
+function CancelSection() {
+  const { staffOrders, server } = useOrders();
+  const now = useNow(15_000);
+  const [codes, setCodes] = useState<Record<string, CancelCode>>({});
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const active = staffOrders.filter(isKitchenOrder);
+
+  if (!server) {
+    return (
+      <Notice>
+        En «Probar sin cuenta» cancelas pedidos directo desde Pedidos o Cocina. Con tu cuenta de dueño aquí generas los códigos que tu equipo te pide.
+      </Notice>
+    );
+  }
+
+  const generate = async (orderId: string) => {
+    if (busy) return;
+    setBusy(orderId);
+    const r = await createCancelCode(orderId);
+    setBusy(null);
+    if (r.ok) {
+      setCodes((c) => ({ ...c, [orderId]: { code: r.code, expiresAt: r.expiresAt, cardPaid: r.cardPaid } }));
+      setErrors((e) => ({ ...e, [orderId]: '' }));
+    } else {
+      setErrors((e) => ({ ...e, [orderId]: r.error }));
+    }
+  };
+
+  return (
+    <View>
+      <Text style={styles.sub}>
+        Si tu equipo necesita cancelar un pedido, te pide el código. Genéralo aquí y díctaselo junto con el número del pedido: sirve solo para ese pedido,
+        una vez, y vence en {CANCEL_CODE_MINUTES} minutos. Cada cancelación guarda quién la hizo y por qué.
+      </Text>
+      <View style={{ height: space.md }} />
+      {active.length === 0 ? <Text style={styles.empty}>No hay pedidos en curso.</Text> : null}
+      {active.map((o) => {
+        const c = codes[o.id];
+        const left = c ? codeMinutesLeft(c.expiresAt, now) : 0;
+        return (
+          <View key={o.id} style={{ marginBottom: space.md }}>
+            <Card>
+              <Text style={styles.name}>
+                {o.number} · {o.contact.name}
+              </Text>
+              <Text style={styles.sub}>
+                {o.mode === 'delivery' ? 'A domicilio' : 'Recoger en sucursal'} · {statusLabel(o.status, o.mode)} · {isCash(o) ? 'Efectivo' : 'Tarjeta (pagada)'} · {formatMXN(o.total)}
+              </Text>
+              {c && left > 0 ? (
+                <View style={styles.codeBox} testID={`cancel-code-${o.number}`}>
+                  <Text style={styles.codeLabel}>Código para cancelar {o.number}</Text>
+                  <Text style={styles.codeValue} accessibilityLabel={`Código ${c.code.split('').join(' ')}`}>
+                    {c.code}
+                  </Text>
+                  <Text style={styles.codeHelp}>
+                    Vale {left} min y una sola vez.
+                    {c.cardPaid ? ' Este pedido ya se pagó con tarjeta: si se cancela, reembólsalo en Mercado Pago.' : ''}
+                  </Text>
+                </View>
+              ) : c ? (
+                <Text style={[styles.sub, { marginTop: space.sm }]}>El código ya venció. Genera otro si lo necesitas.</Text>
+              ) : null}
+              {errors[o.id] ? <Text style={[styles.msg, { color: colors.danger, marginTop: space.sm }]}>{errors[o.id]}</Text> : null}
+              <View style={styles.actions}>
+                <Chip
+                  label={busy === o.id ? 'Generando…' : c && left > 0 ? 'Generar otro código' : 'Generar código'}
+                  onPress={() => void generate(o.id)}
+                />
+              </View>
+            </Card>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: 56, height: 56, borderRadius: radius.md, marginRight: space.md, backgroundColor: colors.cream },
@@ -412,4 +504,8 @@ const styles = StyleSheet.create({
   photoPreview: { width: 140, height: 140, borderRadius: radius.md, backgroundColor: colors.cream, marginVertical: space.sm },
   msg: { fontSize: font.body - 1, fontWeight: '700', marginBottom: space.md },
   empty: { fontSize: font.body - 1, color: colors.textSoft, textAlign: 'center', paddingVertical: space.lg },
+  codeBox: { backgroundColor: colors.brown, borderRadius: radius.md, padding: space.md, alignItems: 'center', marginTop: space.md },
+  codeLabel: { color: colors.cream, fontSize: font.small + 1, fontWeight: '700' },
+  codeValue: { color: colors.honey, fontSize: 44, fontWeight: '800', letterSpacing: 8, marginVertical: space.xs },
+  codeHelp: { color: colors.cream, fontSize: font.small, textAlign: 'center', lineHeight: 20 },
 });

@@ -6,7 +6,7 @@ import { stockSections } from '@/core/availability';
 import { TEST_MODE } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/core/orders';
-import { cashPending, changeDue, isCash, type CashResult } from '@/core/payment';
+import { canCollectCash, cashPending, changeDue, isCash } from '@/core/payment';
 import { staffSeesKitchen } from '@/core/new-orders';
 import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
@@ -15,6 +15,7 @@ import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
+import { CancelOrder } from '@/ui/CancelOrder';
 import { KitchenBoard } from '@/ui/KitchenBoard';
 import { OwnerPanel } from '@/ui/OwnerPanel';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -26,21 +27,13 @@ import { colors, font, radius, space } from '@/ui/theme';
  */
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok'>, string> = {
+const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok' | 'cash_pending'>, string> = {
   wrong: 'Ese código no coincide. Pídeselo de nuevo al cliente.',
   not_ready: 'Este pedido todavía no está listo ni en camino.',
   closed: 'Este pedido ya está cerrado.',
   locked: 'Demasiados intentos con un código equivocado. Espera 10 minutos o pídele al cliente que revise su código.',
   denied: 'No tienes permiso para entregar pedidos de esta sucursal.',
-  cash_pending: 'Primero recibe el efectivo y márcalo con "Ya recibí el efectivo". Después pide el código.',
-};
-
-const CASH_TEXT: Record<Exclude<CashResult, 'ok'>, string> = {
-  already: 'El efectivo de este pedido ya estaba marcado como recibido.',
-  not_cash: 'Este pedido no es en efectivo.',
-  not_ready: 'Marca el efectivo cuando el pedido ya esté listo o en camino.',
-  closed: 'Este pedido ya está cerrado.',
-  denied: 'Solo el dueño, el encargado o el repartidor pueden cobrar en efectivo.',
+  cash_denied: 'La cocina no recibe efectivo: que cobre el repartidor, el encargado o el dueño.',
 };
 
 function SoldOutTab() {
@@ -102,37 +95,42 @@ const ADVANCE_TEXT: Record<'invalid' | 'denied', string> = {
 };
 
 function DeliveryRow({ order }: { order: Order }) {
-  const { confirmHandoff, markCashReceived, advance, server } = useOrders();
+  const { confirmHandoff, advance, server } = useOrders();
   const { staff } = useSession();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
-  const [cashMsg, setCashMsg] = useState<string | null>(null);
   const [stepMsg, setStepMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // true = el código ya salió bien y falta recibir el efectivo (el servidor respondió 'cash_pending').
+  const [codeOk, setCodeOk] = useState(false);
   const cash = isCash(order);
   const pending = cashPending(order);
   const atCounter = order.status === 'ready' || order.status === 'on_the_way';
   // Con cuenta real los permisos los decide el servidor; aquí solo se esconden los botones que no te tocan.
-  const canCollect = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'driver';
+  const canCollect = !server || canCollectCash(staff?.role);
   const canAdvance = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'kitchen';
   const nextStep = server ? nextKitchenStatus(order) : null;
+  const change = changeDue(order.total, order.cashChangeFor);
 
-  const receiveCash = async () => {
+  // Siempre se pide primero el código. Si el pedido es en efectivo y todavía no se cobra, con el código bueno pasa al cobro.
+  const submit = async (cashReceived: boolean) => {
     if (busy) return;
     setBusy(true);
-    const r = await markCashReceived(order.id);
+    const r = await confirmHandoff(order.id, code, cashReceived);
     setBusy(false);
-    setCashMsg(r === 'ok' ? null : CASH_TEXT[r]);
-    setMsg(null);
-  };
-
-  const submit = async () => {
-    if (busy) return;
-    setBusy(true);
-    const r = await confirmHandoff(order.id, code);
-    setBusy(false);
-    setMsg(r === 'ok' ? null : RESULT_TEXT[r]);
-    if (r === 'ok') setCode('');
+    if (r === 'cash_pending') {
+      setCodeOk(true);
+      setMsg(null);
+      return;
+    }
+    if (r === 'ok') {
+      setCode('');
+      setCodeOk(false);
+      setMsg(null);
+      return;
+    }
+    if (r === 'wrong') setCodeOk(false);
+    setMsg(RESULT_TEXT[r]);
   };
 
   const step = async () => {
@@ -184,16 +182,10 @@ function DeliveryRow({ order }: { order: Order }) {
               <Text style={styles.cashTitle}>💵 Cobrar en efectivo: {formatMXN(order.total)}</Text>
               <Text style={styles.cashLine}>
                 {order.cashChangeFor
-                  ? `Paga con ${formatMXN(order.cashChangeFor)} · lleva cambio de ${formatMXN(changeDue(order.total, order.cashChangeFor))}`
+                  ? `Paga con ${formatMXN(order.cashChangeFor)} · lleva cambio de ${formatMXN(change)}`
                   : 'Paga justo, sin cambio.'}
               </Text>
-              {canCollect && atCounter ? (
-                <>
-                  <View style={{ height: space.sm }} />
-                  <Button label="Ya recibí el efectivo" variant="honey" onPress={receiveCash} disabled={busy} />
-                </>
-              ) : null}
-              {cashMsg ? <Text style={styles.cashError}>{cashMsg}</Text> : null}
+              {!atCounter ? <Text style={styles.cashLine}>Se cobra al entregar, después de validar su código.</Text> : null}
             </>
           ) : (
             <Text style={styles.cashDone}>✅ Efectivo recibido · {formatMXN(order.total)}</Text>
@@ -204,23 +196,45 @@ function DeliveryRow({ order }: { order: Order }) {
       )}
 
       {atCounter ? (
-        <>
-          <View style={{ height: space.md }} />
-          <TextField
-            label="Código que te dice el cliente"
-            value={code}
-            onChangeText={(v) => {
-              setCode(v.replace(/\D/g, '').slice(0, 4));
-              setMsg(null);
-            }}
-            keyboardType="number-pad"
-            maxLength={4}
-            placeholder="4 dígitos"
-            error={msg ?? undefined}
-          />
-          <Button label="Confirmar entrega" onPress={submit} disabled={code.length !== 4 || pending || busy} />
-          {pending ? <Text style={styles.cashHint}>Para entregar, primero marca que recibiste el efectivo.</Text> : null}
-        </>
+        codeOk && pending ? (
+          <View style={styles.codeOkBox}>
+            <Text style={styles.codeOkTitle}>✅ Código correcto</Text>
+            {canCollect ? (
+              <>
+                <Text style={styles.cashLine}>
+                  {order.cashChangeFor
+                    ? `Recibe ${formatMXN(order.total)} en efectivo (paga con ${formatMXN(order.cashChangeFor)}, entrega ${formatMXN(change)} de cambio).`
+                    : `Recibe ${formatMXN(order.total)} en efectivo, sin cambio.`}
+                </Text>
+                <View style={{ height: space.sm }} />
+                <Button label="Efectivo recibido · entregar pedido" variant="honey" onPress={() => submit(true)} disabled={busy} />
+              </>
+            ) : (
+              <Text style={styles.cashLine}>El efectivo lo recibe el repartidor, el encargado o el dueño.</Text>
+            )}
+            <View style={{ height: space.sm }} />
+            <Button label="Volver" variant="ghost" onPress={() => { setCodeOk(false); setMsg(null); }} disabled={busy} />
+            {msg ? <Text style={styles.cashError}>{msg}</Text> : null}
+          </View>
+        ) : (
+          <>
+            <View style={{ height: space.md }} />
+            <TextField
+              label="Código que te dice el cliente"
+              value={code}
+              onChangeText={(v) => {
+                setCode(v.replace(/\D/g, '').slice(0, 4));
+                setMsg(null);
+              }}
+              keyboardType="number-pad"
+              maxLength={4}
+              placeholder="4 dígitos"
+              error={msg ?? undefined}
+            />
+            <Button label={pending ? 'Validar código' : 'Confirmar entrega'} onPress={() => submit(false)} disabled={code.length !== 4 || busy} />
+            {pending ? <Text style={styles.cashHint}>Primero el código; después recibes el efectivo.</Text> : null}
+          </>
+        )
       ) : null}
 
       {server && nextStep && canAdvance ? (
@@ -234,6 +248,7 @@ function DeliveryRow({ order }: { order: Order }) {
         </View>
       ) : null}
       {stepMsg ? <Text style={styles.cashError}>{stepMsg}</Text> : null}
+      <CancelOrder order={order} />
     </View>
   );
 }
@@ -273,7 +288,8 @@ function DeliveriesTab() {
         Aquí están los pedidos en curso. Cocina los pasa de <Text style={{ fontWeight: '800' }}>recibido</Text> a{' '}
         <Text style={{ fontWeight: '800' }}>preparando</Text> y a <Text style={{ fontWeight: '800' }}>listo</Text>. Al entregar, pídele al cliente su{' '}
         <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> y tecléalo. Si el pedido es en{' '}
-        <Text style={{ fontWeight: '800' }}>efectivo</Text>, primero recibe el dinero y márcalo; sin eso no se puede entregar.
+        <Text style={{ fontWeight: '800' }}>efectivo</Text>, con el código correcto recibe el dinero y toca «Efectivo recibido»: así se entrega. Para
+        cancelar un pedido necesitas un <Text style={{ fontWeight: '800' }}>código del dueño</Text>.
       </Text>
       {TEST_MODE ? (
         <Text style={[styles.help, { fontStyle: 'italic' }]}>Prueba: el código del cliente aparece en la pantalla de su pedido (pestaña Pedidos).</Text>
@@ -338,6 +354,8 @@ const styles = StyleSheet.create({
   cashDone: { fontSize: font.body, fontWeight: '800', color: colors.success },
   cashError: { color: colors.danger, fontSize: font.small + 1, fontWeight: '700', marginTop: space.sm },
   cashHint: { color: colors.textSoft, fontSize: font.small + 1, marginTop: space.sm },
+  codeOkBox: { backgroundColor: '#EEF6EE', borderColor: '#BFDDBF', borderWidth: 1.5, borderRadius: radius.md, padding: space.md, marginTop: space.md },
+  codeOkTitle: { fontSize: font.body, fontWeight: '800', color: colors.success, marginBottom: space.xs },
   live: { fontSize: font.small + 1, color: colors.success, fontWeight: '700', marginBottom: space.md },
   paidLine: { fontSize: font.body - 1, color: colors.textSoft, fontWeight: '700', marginTop: space.md },
   ticket: { backgroundColor: colors.paper, borderRadius: radius.md, borderWidth: 1, borderColor: colors.cream, padding: space.md, marginTop: space.md },

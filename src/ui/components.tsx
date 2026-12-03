@@ -16,7 +16,7 @@ export function Logo({ size = 72 }: { size?: number }) {
 type ButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'honey' | 'ghost';
+  variant?: 'primary' | 'honey' | 'ghost' | 'danger';
   disabled?: boolean;
 };
 
@@ -31,6 +31,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
         variant === 'primary' && styles.buttonPrimary,
         variant === 'honey' && styles.buttonHoney,
         variant === 'ghost' && styles.buttonGhost,
+        variant === 'danger' && styles.buttonDanger,
         disabled && styles.buttonDisabled,
         pressed && !disabled && { opacity: 0.85 },
       ]}
@@ -41,6 +42,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
           variant === 'primary' && { color: colors.white },
           variant === 'honey' && { color: colors.brown },
           variant === 'ghost' && { color: colors.brown },
+          variant === 'danger' && { color: colors.white },
           disabled && { color: colors.textSoft },
         ]}
       >
@@ -167,6 +169,7 @@ const styles = StyleSheet.create({
   buttonPrimary: { backgroundColor: colors.brown },
   buttonHoney: { backgroundColor: colors.honey },
   buttonGhost: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.brown },
+  buttonDanger: { backgroundColor: colors.danger },
   buttonDisabled: { backgroundColor: colors.greige, borderColor: colors.greige },
   buttonText: { fontSize: font.body, fontWeight: '700' },
   label: { fontSize: font.small, fontWeight: '700', color: colors.brown, marginBottom: space.xs },

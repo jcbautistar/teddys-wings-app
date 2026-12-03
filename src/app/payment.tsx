@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CASH_PAYMENTS_ENABLED, TEST_MODE, WEB_URL } from '@/core/config';
@@ -8,7 +8,7 @@ import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
 import { formatPoints } from '@/core/rewards';
-import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
+import { cashInstruction, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
 import { buildPlaceRequest } from '@/core/server-orders';
 import { useBranch } from '@/state/branch';
 import { useCardProvider } from '@/state/card-provider';
@@ -16,7 +16,8 @@ import { useCart } from '@/state/cart';
 import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
-import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { Button, Card, Notice } from '@/ui/components';
+import { CashFields } from '@/ui/CashFields';
 import { openCheckout } from '@/ui/open-checkout';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -27,7 +28,8 @@ const newClientRef = () => `${Date.now().toString(36)}${Math.random().toString(3
  * Pantalla de pago. Dos formas de pagar:
  *  - Tarjeta: con Mercado Pago (cobro real) se crea el pedido "esperando pago" y se lleva al cliente a pagar; mientras el servidor
  *    esté en pruebas es simulada.
- *  - Efectivo: se paga al recibir. El repartidor (o el encargado) marca que recibió el dinero ANTES de entregar.
+ *  - Efectivo: se paga al recibir. Primero el cliente dice su código y después entrega el dinero; el equipo marca "efectivo recibido".
+ * Si la tarjeta no pasa, aquí mismo se ofrece pagar en efectivo.
  * El resto del flujo (crear pedido, puntos, limpiar carrito) ya es el real.
  */
 export default function PaymentScreen() {
@@ -46,7 +48,17 @@ export default function PaymentScreen() {
   const [placing, setPlacing] = useState(false);
   const [placeError, setPlaceError] = useState<string | null>(null);
   const busy = useRef(false);
-  const clientRef = useRef(newClientRef());
+  const scroller = useRef<ScrollViewInstance>(null);
+  // Un identificador por forma de pago: así, si la tarjeta falló y el cliente cambia a efectivo, no se le devuelve el pedido fallido.
+  const clientRefs = useRef<Record<PaymentMethod, string>>({ card: newClientRef(), cash: newClientRef() });
+
+  // Si la tarjeta falla, baja solo hasta la opción de pagar en efectivo para que no quede escondida detrás del botón.
+  const showCashOffer = method === 'card' && CASH_PAYMENTS_ENABLED && (declined || !!placeError);
+  useEffect(() => {
+    if (!showCashOffer) return;
+    const t = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 150);
+    return () => clearTimeout(t);
+  }, [showCashOffer]);
 
   if (!draft || lines.length === 0) {
     return (
@@ -96,7 +108,7 @@ export default function PaymentScreen() {
         paymentRef: paidWith === 'card' ? `SIM-${Date.now().toString(36).toUpperCase()}` : undefined,
       },
       request: buildPlaceRequest({
-        clientRef: clientRef.current,
+        clientRef: clientRefs.current[paidWith],
         branchId: branch.id,
         mode: draft.mode,
         lines,
@@ -113,6 +125,8 @@ export default function PaymentScreen() {
       busy.current = false;
       setPlacing(false);
       setPlaceError(res.message);
+      // Sin señal se reintenta con el mismo identificador (no se duplica); con cualquier otro error se empieza un intento nuevo.
+      if (!res.network) clientRefs.current[paidWith] = newClientRef();
       return;
     }
     const order = res.order;
@@ -129,7 +143,7 @@ export default function PaymentScreen() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 200 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: space.lg, paddingBottom: 220 }} keyboardShouldPersistTaps="handled">
         <Card>
           <Text style={styles.small}>{draft.mode === 'delivery' ? 'A domicilio' : 'Recoger en sucursal'}</Text>
           <Text style={styles.total}>{formatMXN(total)}</Text>
@@ -175,39 +189,16 @@ export default function PaymentScreen() {
         <View style={{ height: space.lg }} />
         {method === 'cash' ? (
           <View>
-            <TextField
-              label="¿Con cuánto vas a pagar? (opcional)"
+            <CashFields
+              total={total}
               value={cashWith}
-              onChangeText={(v) => {
-                setCashWith(v.replace(/[^\d]/g, '').slice(0, 6));
+              onChange={(v) => {
+                setCashWith(v);
                 setCashError(null);
               }}
-              keyboardType="number-pad"
-              placeholder={`Ej. ${cashSuggestions(total)[0] ?? total}`}
-              error={cashError ?? undefined}
-              hint="Así llevamos tu cambio. Si lo dejas vacío, pagas el total justo."
+              error={cashError}
             />
-            <View style={styles.chips}>
-              <Chip label="Justo" selected={cashWith === ''} onPress={() => { setCashWith(''); setCashError(null); }} />
-              {cashSuggestions(total).map((b) => (
-                <Chip
-                  key={b}
-                  label={`$${b}`}
-                  selected={cashWith === String(b)}
-                  onPress={() => {
-                    setCashWith(String(b));
-                    setCashError(null);
-                  }}
-                />
-              ))}
-            </View>
-            {parseCashAmount(cashWith) !== null && !validateCashChangeFor(total, cashWith) ? (
-              <Text style={styles.changeLine}>Tu cambio: {formatMXN(changeDue(total, parseCashAmount(cashWith) ?? undefined))}</Text>
-            ) : null}
-            <Notice>
-              Ten tu efectivo listo. El repartidor (o el equipo en sucursal) lo recibe primero y después te pide tu código de
-              4 dígitos para entregarte el pedido.
-            </Notice>
+            <Notice>{cashInstruction(draft.mode)}</Notice>
           </View>
         ) : provider === 'mercadopago' ? (
           <Notice>
@@ -231,6 +222,21 @@ export default function PaymentScreen() {
         ) : null}
         {declined && method === 'card' ? (
           <Text style={styles.declined}>El pago fue rechazado. Revisa tu tarjeta o intenta con otra. Tu pedido sigue aquí.</Text>
+        ) : null}
+        {showCashOffer ? (
+          <View style={styles.cashOffer} testID="cash-offer">
+            <Text style={styles.cashOfferTitle}>¿No te pasa la tarjeta?</Text>
+            <Text style={styles.cashOfferText}>Paga en efectivo cuando recibas tu pedido. Tu pedido sigue aquí.</Text>
+            <Button
+              label="Mejor pagar en efectivo"
+              variant="ghost"
+              onPress={() => {
+                setMethod('cash');
+                setDeclined(false);
+                setPlaceError(null);
+              }}
+            />
+          </View>
         ) : null}
       </ScrollView>
 
@@ -320,8 +326,16 @@ const styles = StyleSheet.create({
   radio: { width: 26, height: 26, borderRadius: 13, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
   radioOn: { backgroundColor: colors.brown, borderColor: colors.brown },
   radioCheck: { color: colors.white, fontWeight: '800', fontSize: 15, lineHeight: 18 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.md },
-  changeLine: { fontSize: font.body, fontWeight: '800', color: colors.brown, marginBottom: space.md },
+  cashOffer: {
+    backgroundColor: colors.white,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.cream,
+    padding: space.lg,
+    marginTop: space.lg,
+  },
+  cashOfferTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
+  cashOfferText: { fontSize: font.body - 1, color: colors.textSoft, marginTop: 2, marginBottom: space.md, lineHeight: 22 },
   declined: { color: colors.danger, fontSize: font.body - 1, fontWeight: '700', marginTop: space.lg, lineHeight: 24 },
   footer: {
     position: 'absolute',
