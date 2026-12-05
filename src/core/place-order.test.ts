@@ -133,6 +133,13 @@ describe('buildOrder: el servidor calcula todo', () => {
     expect(buildOrder(base(), ctx({ now: MONDAY, testMode: true })).ok).toBe(true);
   });
 
+  it('la cuenta de revisión de la App Store puede pedir fuera de horario, pero el pago con tarjeta simulada sigue cerrado', () => {
+    expect(buildOrder(base(), ctx({ now: MONDAY, hoursOverride: true })).ok).toBe(true);
+    expect(buildOrder(base({ branchId: 'sfr' }), ctx({ now: MONDAY, hoursOverride: true }))).toMatchObject({ ok: false, code: 'branch' });
+    const card = buildOrder(base({ payment: { method: 'card' } }), ctx({ now: MONDAY, hoursOverride: true, cardProvider: 'simulated' }));
+    expect(card).toMatchObject({ ok: false, code: 'card_unavailable' });
+  });
+
   it('una sucursal que aún no abre o que no existe se rechaza', () => {
     expect(buildOrder(base({ branchId: 'sfr' }), ctx())).toMatchObject({ ok: false, code: 'branch' });
     expect(buildOrder(base({ branchId: 'nadie' }), ctx())).toMatchObject({ ok: false, code: 'branch' });

@@ -53,7 +53,7 @@ function ModeCard({ title, subtitle, selected, onPress }: { title: string; subti
 export default function CheckoutScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useSession();
+  const { user, isReviewer } = useSession();
   const { branch } = useBranch();
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
@@ -104,7 +104,7 @@ export default function CheckoutScreen() {
   const submitMsg = showErrors ? Object.values(allErrors)[0] : undefined;
   const discount = coupon?.discount ?? 0;
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0, pointsPer10);
-  const open = isOpenAt(new Date(), branch.schedule);
+  const open = isReviewer || isOpenAt(new Date(), branch.schedule);
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
   const canPay = (open || TEST_MODE) && goneNames.length === 0;
 

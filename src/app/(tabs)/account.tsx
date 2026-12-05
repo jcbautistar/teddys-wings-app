@@ -8,6 +8,7 @@ import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
+import { DeleteAccount } from '@/ui/DeleteAccount';
 import { colors, font, space } from '@/ui/theme';
 
 export default function AccountScreen() {
@@ -71,6 +72,16 @@ export default function AccountScreen() {
           signOut();
         }}
       />
+
+      {user && !isDemo ? (
+        <View style={{ marginTop: space.md }}>
+          {staff ? (
+            <Text style={styles.line}>Las cuentas del equipo las elimina el dueño.</Text>
+          ) : (
+            <DeleteAccount />
+          )}
+        </View>
+      ) : null}
 
       <View style={{ height: space.xl }} />
       <Notice>

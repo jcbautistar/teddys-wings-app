@@ -49,6 +49,8 @@ export type PlaceContext = {
   now: Date;
   /** Modo de prueba del servidor: permite pedir fuera de horario y "pagar" con tarjeta simulada. */
   testMode: boolean;
+  /** Cuenta de revisión de la App Store: puede pedir fuera de horario (todo lo demás se valida igual). */
+  hoursOverride?: boolean;
   /** Llaves agotadas de ESA sucursal. */
   soldOut: readonly string[];
   /** Puntos que tiene el cliente. */
@@ -264,7 +266,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   const branch = findOrderableBranch(req.branchId);
   if (!branch) return fail('branch', 'Esa sucursal todavía no recibe pedidos.');
 
-  if (!ctx.testMode && !isOpenAt(ctx.now, branch.schedule)) return fail('closed', closedMessage(ctx.now, branch.schedule));
+  if (!ctx.testMode && !ctx.hoursOverride && !isOpenAt(ctx.now, branch.schedule)) return fail('closed', closedMessage(ctx.now, branch.schedule));
 
   // Productos: existen, la selección es válida y nada está agotado.
   const cartLines: CartLine[] = [];

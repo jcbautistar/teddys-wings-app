@@ -1,3 +1,4 @@
+import { FunctionsHttpError } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
@@ -18,7 +19,7 @@ import {
 import { TEST_MODE } from '@/core/config';
 import { normalizePhone } from '@/core/validation';
 
-import { loadJSON, saveJSON, usePersistedState } from './storage';
+import { clearUserData, loadJSON, saveJSON, usePersistedState } from './storage';
 import { supabase } from './supabase';
 
 export type User = { id: string; name: string; email?: string; phone?: string };
@@ -51,6 +52,13 @@ type SessionContext = {
   saveProfile: (name: string, phone: string) => Promise<string | null>;
   /** Solo en modo de prueba: entrar sin cuenta (los datos quedan en este teléfono). */
   startDemo: () => void;
+  /** Es la cuenta que usa el revisor de la App Store: puede pedir fuera de horario (el servidor lo vuelve a revisar). */
+  isReviewer: boolean;
+  /**
+   * Elimina para siempre la cuenta de quien tiene sesión (perfil y puntos; los pedidos se conservan sin sus datos personales).
+   * Devuelve null si salió bien (la sesión se cierra sola) o el mensaje en español de por qué no se pudo.
+   */
+  deleteAccount: () => Promise<string | null>;
   signOut: () => Promise<void>;
 };
 
@@ -75,6 +83,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [staff, setStaff] = useState<StaffInfo | null>(null);
+  const [isReviewer, setIsReviewer] = useState(false);
   // Cambiando la contraseña: el código ya abrió una sesión, pero no se entra a la app hasta terminar.
   const [recovering, setRecovering] = useState(false);
   const [demo, setDemo, demoReady] = usePersistedState<User | null>('tw:demo', null);
@@ -107,14 +116,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!authId) {
       setProfile(null);
       setStaff(null);
+      setIsReviewer(false);
       return;
     }
     let cancelled = false;
     (async () => {
       const cacheKey = `tw:profile:${authId}`;
-      const [p, s] = await Promise.all([
+      const [p, s, rev] = await Promise.all([
         supabase.from('profiles').select('name, phone').eq('id', authId).maybeSingle(),
         supabase.from('staff').select('role, branch_id, active').eq('user_id', authId).maybeSingle(),
+        supabase.rpc('is_review_account'),
       ]);
       if (cancelled) return;
       if (p.error) {
@@ -127,6 +138,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       }
       const row = s.data;
       setStaff(!s.error && row?.active && isStaffRole(row.role) ? { role: row.role, branchId: row.branch_id ?? null } : null);
+      setIsReviewer(!rev.error && rev.data === true);
       setProfileLoaded(true);
     })().catch(() => {
       if (!cancelled) setProfileLoaded(true);
@@ -313,6 +325,37 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [authUser, setDemo]);
 
+  const deleteAccount = useCallback(async (): Promise<string | null> => {
+    if (!authUser) return 'Primero inicia sesión.';
+    const id = authUser.id;
+    try {
+      const { data, error } = await supabase.functions.invoke('delete-account', { body: { confirm: true } });
+      if (error) {
+        if (error instanceof FunctionsHttpError) {
+          try {
+            const body = (await error.context.json()) as { message?: unknown };
+            if (typeof body?.message === 'string' && body.message) return body.message;
+          } catch {
+            // cae al mensaje general
+          }
+          return 'No pudimos eliminar tu cuenta. Inténtalo de nuevo.';
+        }
+        return NETWORK_ERROR;
+      }
+      if (!data?.ok) return typeof data?.message === 'string' ? data.message : 'No pudimos eliminar tu cuenta. Inténtalo de nuevo.';
+    } catch {
+      return NETWORK_ERROR;
+    }
+    // La cuenta ya no existe: se cierra la sesión en este teléfono y se borra lo que quedó guardado de ella.
+    await supabase.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    setAuthUser(null);
+    setProfile(null);
+    setStaff(null);
+    setIsReviewer(false);
+    setTimeout(() => void clearUserData(id), 500); // después de que las pantallas dejen de usar sus llaves
+    return null;
+  }, [authUser]);
+
   const value = useMemo<SessionContext>(
     () => ({
       user,
@@ -328,6 +371,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       resetPassword,
       saveProfile,
       startDemo,
+      isReviewer: !!authUser && isReviewer,
+      deleteAccount,
       signOut,
     }),
     [
@@ -347,6 +392,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       resetPassword,
       saveProfile,
       startDemo,
+      isReviewer,
+      deleteAccount,
       signOut,
     ],
   );

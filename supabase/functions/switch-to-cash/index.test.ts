@@ -16,8 +16,14 @@ vi.mock('npm:@supabase/supabase-js@2', () => ({
       const q: any = {
         select: () => q,
         eq: () => q,
+        in: async () => ({
+          data: [
+            { key: 'test_mode', value: db.testMode },
+            ...(db.reviewUser ? [{ key: 'review_user_id', value: db.reviewUser }] : []),
+          ],
+          error: null,
+        }),
         maybeSingle: async () => {
-          if (table === 'app_settings') return { data: { value: db.testMode }, error: null };
           return { data: db.order ? { ...db.order } : null, error: null };
         },
       };
@@ -178,6 +184,19 @@ describe('switch-to-cash', () => {
     expect(r.status).toBe(409);
     expect(r.json.code).toBe('closed');
     expect(calls).toEqual([]);
+  });
+
+  it('la cuenta de revisión de la App Store sí puede cambiar a efectivo aunque esté cerrado', async () => {
+    vi.setSystemTime(new Date('2026-12-08T01:00:00Z')); // lunes, cerrado
+    db.reviewUser = 'u1';
+    const r = await call({ orderId: ID });
+    expect(r.status).toBe(200);
+    expect(calls).toContain('rpc:switch_order_to_cash');
+    db.reviewUser = 'otra-persona';
+    calls.length = 0;
+    db.order = { ...db.order, payment_method: 'card', payment_state: 'pending' };
+    const r2 = await call({ orderId: ID });
+    expect(r2.json.code).toBe('closed');
   });
 
   it('pedido de otra persona o que no existe', async () => {

@@ -19,6 +19,17 @@ export async function saveJSON(key: string, value: unknown): Promise<void> {
   }
 }
 
+/** Borra del teléfono todo lo que se guardó de una cuenta (las llaves terminan en `:<id de la cuenta>`). */
+export async function clearUserData(userId: string): Promise<void> {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const mine = keys.filter((k) => k.endsWith(`:${userId}`));
+    if (mine.length > 0) await AsyncStorage.multiRemove(mine);
+  } catch {
+    // si no se puede, no pasa nada: la cuenta ya no existe en el servidor
+  }
+}
+
 /**
  * Estado que se guarda en el teléfono. Si cambia la llave (por ejemplo otro
  * usuario) carga lo de esa llave y nunca mezcla datos entre llaves.

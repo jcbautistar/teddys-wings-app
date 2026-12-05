@@ -10,7 +10,7 @@ import { colors, font, space } from '@/ui/theme';
  * tiendas App Store y Google Play y para los clientes, en https://<sitio>/privacidad) y /aviso-privacidad (con sesión,
  * desde "Mi cuenta"). Si cambia algo de lo que la app guarda o con quién lo comparte, hay que actualizar este texto y la fecha.
  */
-const UPDATED = '2 de diciembre de 2026';
+const UPDATED = '4 de diciembre de 2026';
 
 function H({ children }: { children: string }) {
   return (
@@ -91,8 +91,8 @@ export default function PrivacyNotice() {
         desde el correo con el que te registraste, indicando tu nombre y lo que solicitas. Te respondemos en un máximo de 20 días hábiles. Es gratuito.
       </P>
       <P>
-        Si quieres que eliminemos tu cuenta y tus datos, también puedes pedirlo por ese correo. Algunos registros de pedidos se conservan por el tiempo que exijan las
-        obligaciones fiscales y contables; los demás datos se borran.
+        Puedes eliminar tu cuenta tú mismo en la app, en «Mi cuenta», con el botón «Eliminar mi cuenta»; también puedes pedirlo por ese correo. Se borran tu cuenta, tu
+        perfil y tus puntos. Los registros de pedidos se conservan por el tiempo que exijan las obligaciones fiscales y contables, pero sin tu nombre, celular ni domicilio.
       </P>
       <P>Si consideras que no atendimos bien tu solicitud, puedes acudir a la autoridad en la materia: la Secretaría Anticorrupción y Buen Gobierno.</P>
 

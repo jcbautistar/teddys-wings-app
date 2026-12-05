@@ -79,11 +79,13 @@ Deno.serve(async (req: Request) => {
     if (problem) return fail(422, 'cash', problem);
     const cashChangeFor = changeText.trim() === '' ? null : Number(changeText.replace(/\D/g, ''));
 
-    const { data: setting } = await admin.from('app_settings').select('value').eq('key', 'test_mode').maybeSingle();
-    const testMode = setting?.value === true;
+    const { data: settings } = await admin.from('app_settings').select('key, value').in('key', ['test_mode', 'review_user_id']);
+    const setting = (key: string) => (settings ?? []).find((s: { key: string }) => s.key === key)?.value;
+    const testMode = setting('test_mode') === true;
+    const hoursOverride = setting('review_user_id') === userId; // cuenta de revisión de la App Store
     const branch = findOrderableBranch(order.branch_id);
     if (!branch) return fail(409, 'branch', 'Esa sucursal todavía no recibe pedidos.');
-    if (!testMode && !isOpenAt(new Date(), branch.schedule)) return fail(409, 'closed', closedMessage(new Date(), branch.schedule));
+    if (!testMode && !hoursOverride && !isOpenAt(new Date(), branch.schedule)) return fail(409, 'closed', closedMessage(new Date(), branch.schedule));
 
     // 4) Mercado Pago: que no quede un cobro vivo de este pedido.
     if (order.mp_order_id && hasMpToken()) {

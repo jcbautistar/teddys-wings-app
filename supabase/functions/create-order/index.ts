@@ -96,7 +96,7 @@ Deno.serve(async (req: Request) => {
     //    las recompensas y el valor de los puntos que define el dueño, y el cupón que escribió el cliente (con sus usos).
     await admin.rpc('expire_pending_orders', { p_user: userId }); // los que esperaban pago hace mucho dejan de contar
     const [settings, sold, ledger, active, rewardRows, couponRes] = await Promise.all([
-      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email', 'points_per_10']),
+      admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email', 'points_per_10', 'review_user_id']),
       admin.from('sold_out').select('item_key').eq('branch_id', request.branchId),
       admin.from('points_ledger').select('delta').eq('user_id', userId),
       admin.from('orders').select('id', { count: 'exact', head: true }).eq('customer_id', userId).not('status', 'in', '(delivered,cancelled)'),
@@ -125,6 +125,7 @@ Deno.serve(async (req: Request) => {
     const built = buildOrder(request, {
       now: new Date(),
       testMode,
+      hoursOverride: setting('review_user_id') === userId,
       cardProvider,
       soldOut: (sold.data ?? []).map((r: { item_key: string }) => r.item_key),
       pointsBalance: (ledger.data ?? []).reduce((s: number, r: { delta: number }) => s + r.delta, 0),
