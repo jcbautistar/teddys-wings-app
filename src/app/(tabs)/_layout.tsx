@@ -37,10 +37,11 @@ export default function TabsLayout() {
           tabBarLabelStyle: { fontSize: 13, fontWeight: '700' },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Menú', tabBarIcon: icon('🍔') }} />
+        <Tabs.Screen name="index" options={{ title: 'Inicio', tabBarIcon: icon('🏠') }} />
+        <Tabs.Screen name="menu" options={{ title: 'Menú', tabBarIcon: icon('🍔') }} />
         <Tabs.Screen name="orders" options={{ title: 'Pedidos', tabBarIcon: icon('🧾') }} />
         <Tabs.Screen name="rewards" options={{ title: 'Puntos', tabBarIcon: icon('⭐') }} />
-        <Tabs.Screen name="account" options={{ title: 'Cuenta', tabBarIcon: icon('👤') }} />
+        <Tabs.Screen name="account" options={{ title: 'Mi cuenta', tabBarIcon: icon('👤') }} />
       </Tabs>
       {showTracker ? <OrderTracker orders={tracked} bottom={66 + insets.bottom} /> : null}
     </View>

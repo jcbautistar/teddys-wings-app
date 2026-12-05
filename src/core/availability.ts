@@ -64,6 +64,7 @@ export function stockSections(): StockSection[] {
       const group = p.optionGroups.find((g) => g.id === opt.groupId);
       if (!group) continue;
       for (const c of group.choices) {
+        if (c.id === group.noneChoiceId) continue; // "Sin salsa" nunca se agota
         const key = choiceKey(group, c.id);
         if (!seen.has(key)) seen.set(key, { key, name: c.summary ?? c.name });
       }

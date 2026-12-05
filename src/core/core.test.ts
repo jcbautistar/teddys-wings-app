@@ -276,3 +276,23 @@ describe('validación de cuenta', () => {
     expect(isMxPhone('722123456')).toBe(false);
   });
 });
+
+describe('sin salsa', () => {
+  const alitas = PRODUCTS_BY_ID['alitas-boneless'];
+  const base = { tipo: ['alitas'], tamano: ['p12'] };
+  it('es una selección válida y no reparte piezas', () => {
+    const sel = { ...base, salsas: ['sin-salsa'] };
+    expect(validateSelection(alitas, sel)).toEqual([]);
+    expect(describeSelection(alitas, sel)).toContain('Salsas: Sin salsa');
+  });
+  it('si viene junto con salsas, gana "sin salsa"', () => {
+    const sel = normalizeSelection(alitas, { ...base, salsas: ['diablo', 'sin-salsa'] });
+    expect(sel.salsas).toEqual(['sin-salsa']);
+  });
+  it('sigue pidiendo al menos una opción', () => {
+    expect(validateSelection(alitas, base).length).toBeGreaterThan(0);
+  });
+  it('el precio no cambia', () => {
+    expect(unitPrice(alitas, { ...base, salsas: ['sin-salsa'] })).toBe(179);
+  });
+});

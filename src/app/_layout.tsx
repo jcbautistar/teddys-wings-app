@@ -47,9 +47,11 @@ function Navigation() {
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
         <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
         <Stack.Screen name="aviso-privacidad" options={{ ...header, title: 'Aviso de privacidad' }} />
+        <Stack.Screen name="tarjeta" options={{ ...header, title: 'Mi tarjeta' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>
         <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
+        <Stack.Screen name="escanear" options={{ ...header, title: 'Sumar puntos' }} />
       </Stack.Protected>
       {/* Primera vez: falta su nombre y celular. */}
       <Stack.Protected guard={!!user && needsProfile}>

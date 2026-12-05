@@ -1,29 +1,55 @@
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useIsFocused, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BUSINESS } from '@/core/config';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
-import { startingPrice } from '@/core/options';
+import { formatPoints } from '@/core/rewards';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
-import { useAvailability } from '@/state/availability';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
-import { Chip, Logo } from '@/ui/components';
+import { Logo } from '@/ui/components';
+import { ProductCard } from '@/ui/ProductCard';
 import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
-export default function MenuScreen() {
+/** Icono de QR dibujado con cuadritos (sin imágenes ni librerías). */
+function QrGlyph({ size = 22, color = colors.brown }: { size?: number; color?: string }) {
+  const u = size / 7;
+  const block = (left: number, top: number) => (
+    <View
+      style={{ position: 'absolute', left: left * u, top: top * u, width: 3 * u, height: 3 * u, borderWidth: u * 0.8, borderColor: color, borderRadius: u * 0.5 }}
+    />
+  );
+  const dot = (left: number, top: number) => (
+    <View style={{ position: 'absolute', left: left * u, top: top * u, width: u * 1.1, height: u * 1.1, backgroundColor: color, borderRadius: u * 0.2 }} />
+  );
+  return (
+    <View style={{ width: size, height: size }}>
+      {block(0, 0)}
+      {block(4, 0)}
+      {block(0, 4)}
+      {dot(4.2, 4.2)}
+      {dot(5.9, 5.9)}
+      {dot(5.9, 4.2)}
+    </View>
+  );
+}
+
+const FEATURED_COUNT = 4;
+
+export default function HomeScreen() {
   const router = useRouter();
+  const focused = useIsFocused();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { user } = useSession();
-  const { count, subtotal, add } = useCart();
-  const { activeReward } = useRewards();
-  const { isSoldOut } = useAvailability();
+  const { count, subtotal } = useCart();
+  const { balance, catalog, activeReward } = useRewards();
   const { branch, source, detecting, notice, autoDetect } = useBranch();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
 
@@ -33,127 +59,180 @@ export default function MenuScreen() {
   }, [autoDetect]);
 
   const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
-  const products = productsByCategory(category.id);
-
+  const featured = useMemo(() => productsByCategory(category.id).slice(0, FEATURED_COUNT), [category.id]);
   const open = (p: Product) => router.push({ pathname: '/product/[id]', params: { id: p.id } });
+  const goMenu = (cat?: string) => router.navigate(cat ? { pathname: '/menu', params: { cat } } : '/menu');
+
+  // Próxima recompensa: la más cercana que todavía no alcanza; si ya alcanza todas, la más cara.
+  const sorted = useMemo(() => [...catalog].sort((a, b) => a.points - b.points), [catalog]);
+  const next = sorted.find((r) => r.points > balance) ?? sorted[sorted.length - 1];
+  const pct = next ? Math.min(1, balance / next.points) : 0;
+  const remaining = next ? Math.max(0, next.points - balance) : 0;
+
+  const bannerW = Math.min(width * 0.78, 330);
+
+  // Las pestañas se quedan montadas aunque no se vean: solo dibuja la que está al frente.
+  if (!focused) return <View style={{ flex: 1 }} />;
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top }}>
-      <View style={styles.header}>
-        <Logo size={48} />
-        <View style={{ marginLeft: space.md, flex: 1 }}>
-          <Text style={styles.hello}>Hola, {user?.name.split(' ')[0]}</Text>
-          <Pressable
-            onPress={() => router.push('/branch')}
-            accessibilityRole="button"
-            accessibilityLabel={`Sucursal ${branch.name}. Cambiar sucursal`}
-            hitSlop={8}
-          >
-            <Text style={styles.branch} numberOfLines={1}>
-              📍 {BUSINESS.name} · {branch.name} <Text style={styles.change}>· Cambiar</Text>
+    <View style={{ flex: 1 }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: count > 0 ? 110 : space.xxl }} showsVerticalScrollIndicator={false}>
+        {/* 1) Encabezado marrón con curva asimétrica */}
+        <View style={[styles.header, { paddingTop: insets.top + space.md }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.avatar}>
+              <Logo size={52} />
+            </View>
+            <View style={{ flex: 1, marginLeft: space.md }}>
+              <Text style={styles.hello}>Hola, {user?.name.split(' ')[0]}</Text>
+              <Pressable
+                onPress={() => router.push('/branch')}
+                accessibilityRole="button"
+                accessibilityLabel={`Sucursal ${branch.name}. Cambiar sucursal`}
+                hitSlop={8}
+              >
+                <Text style={styles.branch} numberOfLines={1}>
+                  📍 {BUSINESS.name} • {branch.name}
+                </Text>
+                <Text style={styles.change}>Cambiar sucursal</Text>
+              </Pressable>
+            </View>
+            <Pressable
+              onPress={() => router.push('/tarjeta')}
+              accessibilityRole="button"
+              accessibilityLabel="Mi tarjeta con código QR"
+              style={styles.qrBtn}
+              hitSlop={6}
+            >
+              <QrGlyph />
+            </Pressable>
+          </View>
+        </View>
+
+        {source === 'default' && !detecting ? (
+          <Pressable onPress={() => router.push('/branch')} accessibilityRole="button" style={styles.pickBanner}>
+            <Text style={styles.pickBannerText}>{notice ?? '📍 Elige tu sucursal.'} Toca para elegir.</Text>
+          </Pressable>
+        ) : null}
+
+        {activeReward ? (
+          <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
+            <Text style={styles.rewardBannerText}>
+              🎁 Tu {activeReward.reward.name}
+              {activeReward.choice ? ` (${activeReward.choice})` : ''} va gratis en tu siguiente pedido
             </Text>
           </Pressable>
-        </View>
-      </View>
+        ) : null}
 
-      {source === 'default' && !detecting ? (
-        <Pressable onPress={() => router.push('/branch')} accessibilityRole="button" style={styles.pickBanner}>
-          <Text style={styles.pickBannerText}>{notice ?? '📍 Elige tu sucursal.'} Toca para elegir.</Text>
-        </Pressable>
-      ) : null}
-
-      {activeReward ? (
-        <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
-          <Text style={styles.rewardBannerText}>
-            🎁 Tu {activeReward.reward.name}
-            {activeReward.choice ? ` (${activeReward.choice})` : ''} va gratis en tu siguiente pedido
-          </Text>
-        </Pressable>
-      ) : null}
-
-      <View>
+        {/* 2) Tarjetas destacadas deslizables */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.sm }}
+          snapToInterval={bannerW + space.md}
+          decelerationRate="fast"
+          contentContainerStyle={{ paddingHorizontal: space.lg, paddingVertical: space.lg }}
         >
-          {CATEGORIES.map((c) => (
-            <Chip key={c.id} label={c.name} selected={c.id === categoryId} onPress={() => setCategoryId(c.id)} />
-          ))}
+          <Pressable
+            onPress={() => goMenu('alitas')}
+            accessibilityRole="button"
+            accessibilityLabel="Especiales: alitas y boneless"
+            style={[styles.banner, { width: bannerW, backgroundColor: colors.honey }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.bannerKicker, { color: colors.brownMid }]}>Especiales</Text>
+              <Text style={styles.bannerTitle}>Alitas & Boneless</Text>
+              <Text style={styles.bannerSub}>22 salsas o sin salsa</Text>
+              <View style={styles.bannerCta}>
+                <Text style={styles.bannerCtaText}>Pedir</Text>
+              </View>
+            </View>
+            <View style={styles.bannerPhotoFrame}>
+              <Image source={productImage('alitas-boneless')} style={styles.bannerPhoto} resizeMode="contain" accessibilityIgnoresInvertColors />
+            </View>
+          </Pressable>
+          <View style={{ width: space.md }} />
+          <Pressable
+            onPress={() => goMenu('burgers')}
+            accessibilityRole="button"
+            accessibilityLabel="Combos Teddy: hamburguesa, papas y bebida"
+            style={[styles.banner, { width: bannerW, backgroundColor: colors.brown }]}
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.bannerKicker, { color: colors.honey }]}>Combos Teddy</Text>
+              <Text style={[styles.bannerTitle, { color: colors.white }]}>Hamburguesa + papas + bebida</Text>
+              <Text style={[styles.bannerSub, { color: colors.cream }]}>Hazla combo por $79</Text>
+              <View style={[styles.bannerCta, { backgroundColor: colors.honey }]}>
+                <Text style={styles.bannerCtaText}>Ver combos</Text>
+              </View>
+            </View>
+            <View style={styles.bannerPhotoFrame}>
+              <Image source={productImage('teddy-burger')} style={styles.bannerPhoto} resizeMode="contain" accessibilityIgnoresInvertColors />
+            </View>
+          </Pressable>
         </ScrollView>
-      </View>
 
-      <FlatList
-        // Cuadrícula de 2 columnas; si la cantidad es impar se agrega un hueco para que el último no se estire.
-        data={products.length % 2 === 1 ? [...products, null] : products}
-        keyExtractor={(p, i) => p?.id ?? `hueco-${i}`}
-        numColumns={2}
-        key={category.id}
-        columnWrapperStyle={{ gap: space.md }}
-        contentContainerStyle={{ padding: space.lg, paddingBottom: count > 0 ? 110 : space.xl }}
-        ListHeaderComponent={
-          <View style={{ marginBottom: space.md }}>
-            <Text style={styles.sectionTitle}>{category.name}</Text>
-            {category.subtitle ? <Text style={styles.sectionSub}>{category.subtitle}</Text> : null}
+        {/* 3) Categorías en píldora */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: space.lg }}>
+          {CATEGORIES.map((c) => {
+            const on = c.id === categoryId;
+            return (
+              <Pressable
+                key={c.id}
+                onPress={() => setCategoryId(c.id)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                style={[styles.pill, on && styles.pillOn]}
+              >
+                <Text style={[styles.pillText, on && { color: colors.white }]}>{c.name}</Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* 4) Puntos y recompensas */}
+        <Pressable
+          onPress={() => router.navigate('/rewards')}
+          accessibilityRole="button"
+          accessibilityLabel={`${formatPoints(balance)} puntos. Ver mis puntos`}
+          style={styles.loyalty}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.loyaltyKicker}>Tus puntos</Text>
+            <Text style={styles.loyaltyPoints}>{formatPoints(balance)} pts</Text>
+            <Text style={styles.loyaltyMsg}>¡Tu próxima recompensa te espera!</Text>
+            <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}>
+              <View style={[styles.fill, { width: `${Math.max(pct * 100, balance > 0 ? 4 : 0)}%` }]} />
+            </View>
+            <Text style={styles.loyaltyFoot}>
+              {next ? (remaining > 0 ? `Te faltan ${formatPoints(remaining)} pts para ${next.name}` : `Ya alcanzas ${next.name}. ¡Canjéala!`) : 'Gana puntos con cada pedido'}
+            </Text>
           </View>
-        }
-        ItemSeparatorComponent={() => <View style={{ height: space.md }} />}
-        renderItem={({ item }) => {
-          if (!item) return <View style={{ flex: 1 }} />;
-          const simple = item.optionGroups.length === 0;
-          const photo = productImage(item.id);
-          const out = isSoldOut(item.id);
-          return (
-            <Pressable
-              onPress={out ? undefined : () => open(item)}
-              accessibilityState={{ disabled: out }}
-              accessibilityRole="button"
-              accessibilityLabel={out ? `${item.name}, agotado` : `${item.name}, desde ${formatMXN(startingPrice(item))}`}
-              style={({ pressed }) => [styles.card, pressed && { opacity: 0.9 }]}
-            >
-              <View style={styles.photoBox}>
-                {photo ? (
-                  <Image
-                    source={photo}
-                    style={[styles.photo, out && { opacity: 0.35 }]}
-                    resizeMode="contain"
-                    accessibilityIgnoresInvertColors
-                  />
-                ) : (
-                  <Text style={{ fontSize: 48 }}>🍗</Text>
-                )}
-                {out ? (
-                  <View style={styles.soldBadge}>
-                    <Text style={styles.soldBadgeText}>Agotado</Text>
-                  </View>
-                ) : null}
-              </View>
-              <View style={styles.cardBody}>
-                <Text style={styles.name} numberOfLines={2}>
-                  {item.name}
-                </Text>
-                <View style={styles.cardFoot}>
-                  <Text style={[styles.price, out && { color: colors.textSoft, textDecorationLine: 'line-through' }]}>
-                    {simple ? '' : 'Desde '}
-                    {formatMXN(startingPrice(item))}
-                  </Text>
-                  {simple && !out ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Agregar ${item.name}`}
-                      onPress={() => add(item, {}, 1)}
-                      style={styles.addBtn}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.addText}>+</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
-            </Pressable>
-          );
-        }}
-      />
+          <View style={styles.coins}>
+            <Image source={require('../../../assets/images/logo.png')} style={styles.coinLogo} accessibilityIgnoresInvertColors />
+            <View style={[styles.coin, { right: -2, top: 2 }]}>
+              <Text style={styles.coinText}>★</Text>
+            </View>
+            <View style={[styles.coin, { left: -4, bottom: 0, width: 26, height: 26, borderRadius: 13 }]}>
+              <Text style={[styles.coinText, { fontSize: 13 }]}>★</Text>
+            </View>
+          </View>
+        </Pressable>
+
+        {/* 5) Productos destacados */}
+        <View style={styles.sectionHead}>
+          <Text style={styles.sectionTitle}>{category.name}</Text>
+          <Pressable onPress={() => goMenu(category.id)} accessibilityRole="button" hitSlop={8}>
+            <Text style={styles.seeAll}>Ver todo →</Text>
+          </Pressable>
+        </View>
+        <View style={styles.grid}>
+          {featured.map((p) => (
+            <View key={p.id} style={styles.gridItem}>
+              <ProductCard item={p} onOpen={open} />
+            </View>
+          ))}
+        </View>
+      </ScrollView>
 
       {count > 0 ? (
         <Pressable onPress={() => router.push('/cart')} style={styles.cartBar} accessibilityRole="button">
@@ -169,62 +248,68 @@ export default function MenuScreen() {
 }
 
 const styles = StyleSheet.create({
+  header: {
+    backgroundColor: colors.brown,
+    paddingHorizontal: space.lg,
+    paddingBottom: space.xl + space.sm,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 76,
+  },
+  headerRow: { flexDirection: 'row', alignItems: 'center' },
+  avatar: { borderRadius: 30, borderWidth: 2, borderColor: colors.honey, overflow: 'hidden' },
+  hello: { fontSize: font.h2, fontWeight: '800', color: colors.white },
+  branch: { fontSize: font.small, color: colors.cream, marginTop: 2 },
+  change: { fontSize: font.small, fontWeight: '800', color: colors.honey, marginTop: 1 },
+  qrBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.honey, alignItems: 'center', justifyContent: 'center', marginLeft: space.sm },
+  pickBanner: { backgroundColor: colors.cream, borderRadius: radius.md, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
+  pickBannerText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   rewardBanner: {
     backgroundColor: '#EEF6EE',
     borderColor: '#BFDDBF',
     borderWidth: 1,
     borderRadius: radius.md,
     marginHorizontal: space.lg,
+    marginTop: space.md,
     padding: space.md,
   },
-  pickBanner: {
-    backgroundColor: colors.cream,
-    borderRadius: radius.md,
-    marginHorizontal: space.lg,
-    marginBottom: space.sm,
-    padding: space.md,
-  },
-  pickBannerText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   rewardBannerText: { color: colors.success, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: space.md },
-  hello: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
-  change: { fontWeight: '800', color: colors.brownMid },
-  branch: { fontSize: font.small, color: colors.textSoft },
-  sectionTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
-  sectionSub: { fontSize: font.small, color: colors.textSoft, marginTop: 2 },
-  card: {
-    flex: 1,
-    backgroundColor: colors.white,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.cream,
-    overflow: 'hidden',
-  },
-  photoBox: { aspectRatio: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  photo: { width: '100%', height: '100%' },
-  cardBody: { padding: space.md, paddingTop: space.xs },
-  name: { fontSize: font.body - 1, fontWeight: '800', color: colors.text, minHeight: 40, lineHeight: 20 },
-  soldBadge: {
-    position: 'absolute',
-    alignSelf: 'center',
-    backgroundColor: colors.danger,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.lg,
-    paddingVertical: space.sm,
-  },
-  soldBadgeText: { color: colors.white, fontWeight: '800', fontSize: font.small + 1 },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, marginTop: space.xs },
-  price: { fontSize: font.body, fontWeight: '800', color: colors.brownMid, flexShrink: 1 },
-  addBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.honey,
+  banner: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: space.lg, minHeight: 168, overflow: 'hidden' },
+  bannerKicker: { fontSize: font.small, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+  bannerTitle: { fontSize: font.h3 + 1, fontWeight: '900', color: colors.brown, marginTop: 2, lineHeight: 25 },
+  bannerSub: { fontSize: font.small, color: colors.brownMid, marginTop: space.xs },
+  bannerCta: { alignSelf: 'flex-start', backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, marginTop: space.md },
+  bannerCtaText: { color: colors.brown, fontSize: font.small, fontWeight: '800' },
+  bannerPhotoFrame: { width: 112, height: 132, marginLeft: space.sm, backgroundColor: colors.white, borderRadius: radius.lg, overflow: 'hidden' },
+  bannerPhoto: { width: '100%', height: '100%' },
+  pill: { backgroundColor: colors.cream, borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: 10, marginRight: space.sm, minHeight: 44, justifyContent: 'center' },
+  pillOn: { backgroundColor: colors.brown },
+  pillText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '800' },
+  loyalty: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: space.sm,
+    backgroundColor: colors.white,
+    borderColor: colors.cream,
+    borderWidth: 1,
+    borderRadius: radius.lg,
+    marginHorizontal: space.lg,
+    marginTop: space.xl,
+    padding: space.lg,
   },
-  addText: { fontSize: 28, fontWeight: '700', color: colors.brown, lineHeight: 32 },
+  loyaltyKicker: { color: colors.textSoft, fontSize: font.small, fontWeight: '700' },
+  loyaltyPoints: { color: colors.brown, fontSize: 32, fontWeight: '900', marginTop: 2 },
+  loyaltyMsg: { color: colors.brownMid, fontSize: font.small + 1, fontWeight: '700', marginTop: 2 },
+  track: { height: 12, borderRadius: 6, backgroundColor: colors.cream, marginTop: space.md, overflow: 'hidden' },
+  fill: { height: 12, borderRadius: 6, backgroundColor: colors.tan },
+  loyaltyFoot: { color: colors.textSoft, fontSize: font.small, marginTop: space.sm },
+  coins: { width: 84, height: 84, marginLeft: space.md, alignItems: 'center', justifyContent: 'center' },
+  coinLogo: { width: 72, height: 72, borderRadius: 36 },
+  coin: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.honey, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
+  coinText: { color: colors.brown, fontSize: 16, fontWeight: '900' },
+  sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.lg, marginTop: space.xl, marginBottom: space.md },
+  sectionTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
+  seeAll: { fontSize: font.small + 1, fontWeight: '800', color: colors.brownMid },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.lg, gap: space.md },
+  gridItem: { width: '47.5%' },
   cartBar: {
     position: 'absolute',
     left: space.lg,
@@ -237,15 +322,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: space.lg,
   },
-  cartCount: {
-    minWidth: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: colors.honey,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
+  cartCount: { minWidth: 30, height: 30, borderRadius: 15, backgroundColor: colors.honey, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   cartCountText: { fontWeight: '800', color: colors.brown, fontSize: font.small },
   cartLabel: { flex: 1, color: colors.white, fontSize: font.body, fontWeight: '700', marginLeft: space.md },
   cartTotal: { color: colors.white, fontSize: font.body, fontWeight: '800' },

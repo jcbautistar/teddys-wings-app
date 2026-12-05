@@ -22,7 +22,7 @@ import { normalizePhone } from '@/core/validation';
 import { clearUserData, loadJSON, saveJSON, usePersistedState } from './storage';
 import { supabase } from './supabase';
 
-export type User = { id: string; name: string; email?: string; phone?: string };
+export type User = { id: string; name: string; email?: string; phone?: string; memberCode?: string };
 export type StaffInfo = { role: StaffRole; branchId: string | null };
 
 type SessionContext = {
@@ -65,7 +65,7 @@ type SessionContext = {
 const Ctx = createContext<SessionContext | null>(null);
 
 type AuthUser = { id: string; email?: string };
-type Profile = { name: string; phone: string };
+type Profile = { name: string; phone: string; memberCode?: string };
 
 const toAuthUser = (u: { id: string; email?: string | null } | null | undefined): AuthUser | null =>
   u ? { id: u.id, email: u.email ?? undefined } : null;
@@ -123,7 +123,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     (async () => {
       const cacheKey = `tw:profile:${authId}`;
       const [p, s, rev] = await Promise.all([
-        supabase.from('profiles').select('name, phone').eq('id', authId).maybeSingle(),
+        supabase.from('profiles').select('name, phone, member_code').eq('id', authId).maybeSingle(),
         supabase.from('staff').select('role, branch_id, active').eq('user_id', authId).maybeSingle(),
         supabase.rpc('is_review_account'),
       ]);
@@ -132,7 +132,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         // Sin internet: usa lo último que se guardó en el teléfono.
         setProfile(await loadJSON<Profile | null>(cacheKey, null));
       } else {
-        const next = { name: p.data?.name ?? '', phone: p.data?.phone ?? '' };
+        const next = { name: p.data?.name ?? '', phone: p.data?.phone ?? '', memberCode: p.data?.member_code ?? '' };
         setProfile(next);
         void saveJSON(cacheKey, next);
       }
@@ -151,7 +151,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const user = useMemo<User | null>(() => {
     if (recovering) return null;
     if (authUser) {
-      return { id: authUser.id, email: authUser.email, name: profile?.name ?? '', phone: profile?.phone || undefined };
+      return { id: authUser.id, email: authUser.email, name: profile?.name ?? '', phone: profile?.phone || undefined, memberCode: profile?.memberCode || undefined };
     }
     return demo;
   }, [authUser, profile, demo, recovering]);
@@ -292,7 +292,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
             .select('name, phone')
             .maybeSingle();
           if (error || !data) return 'No pudimos guardar tus datos. Revisa tu internet e inténtalo de nuevo.';
-          const next = { name: data.name ?? name, phone: data.phone ?? phone };
+          const next = { name: data.name ?? name, phone: data.phone ?? phone, memberCode: profile?.memberCode };
           setProfile(next);
           void saveJSON(`tw:profile:${authUser.id}`, next);
           return null;

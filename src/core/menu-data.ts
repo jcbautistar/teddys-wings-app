@@ -220,7 +220,7 @@ const alitas: Product = {
   id: 'alitas-boneless',
   categoryId: 'alitas',
   name: 'Alitas o Boneless',
-  description: 'Elige tamaño y tus salsas. Hazla combo con papas y bebida.',
+  description: 'Elige tamaño y tus salsas (o sin salsa). Hazla combo con papas y bebida.',
   basePrice: 0,
   optionGroups: [
     {
@@ -251,8 +251,9 @@ const alitas: Product = {
       name: 'Salsas',
       required: true,
       splitsPieces: true,
+      noneChoiceId: 'sin-salsa',
       limitBy: { groupId: 'tamano', byChoice: { p6: 1, p12: 2, p24: 3, p32: 4 } },
-      choices: SALSAS.map((n) => ({ id: slug(n), name: n, price: 0 })),
+      choices: [{ id: 'sin-salsa', name: 'Sin salsa', price: 0 }, ...SALSAS.map((n) => ({ id: slug(n), name: n, price: 0 }))],
     },
     ...comboGroups,
     aderezoExtra,

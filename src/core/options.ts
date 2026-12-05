@@ -37,7 +37,10 @@ export function normalizeSelection(product: Product, selection: Selection): Sele
     const valid = new Set(group.choices.map((c) => c.id));
     const { max } = limitsFor(group, out);
     const picked = (selection[group.id] ?? []).filter((id, i, arr) => valid.has(id) && arr.indexOf(id) === i);
-    if (picked.length > 0 && max > 0) out[group.id] = picked.slice(0, max);
+    if (picked.length > 0 && max > 0) {
+      // "Sin salsa" no se combina con salsas: si viene junto con otras, gana ella.
+      out[group.id] = group.noneChoiceId && picked.includes(group.noneChoiceId) ? [group.noneChoiceId] : picked.slice(0, max);
+    }
   }
   return out;
 }
@@ -134,6 +137,7 @@ export function pieceSplit(
   const total = sizeGroup?.choices.find((c) => c.id === sizeId)?.pieces;
   const picked = selection[group.id] ?? [];
   if (!total || picked.length === 0) return null;
+  if (group.noneChoiceId && picked.includes(group.noneChoiceId)) return null;
   const parts = splitPieces(total, picked.length);
   return picked.map((id, i) => ({ id, pieces: parts[i] }));
 }

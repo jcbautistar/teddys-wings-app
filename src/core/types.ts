@@ -30,6 +30,8 @@ export type OptionGroup = {
    * las que sobran van a las primeras que se eligieron.
    */
   splitsPieces?: boolean;
+  /** Opción que excluye a las demás (ej. "Sin salsa"): si se elige, no se puede combinar con otras. */
+  noneChoiceId?: string;
   /** El grupo solo aplica cuando en otro grupo se eligió esa opción. */
   visibleWhen?: { groupId: string; choiceId: string };
 };
@@ -62,7 +64,7 @@ export type CartLine = {
 
 export type LatLng = { lat: number; lng: number };
 
-export type LedgerReason = 'purchase' | 'redeem' | 'welcome' | 'adjust';
+export type LedgerReason = 'purchase' | 'redeem' | 'welcome' | 'adjust' | 'visit';
 
 export type LedgerEntry = {
   id: string;

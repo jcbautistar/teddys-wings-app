@@ -67,8 +67,12 @@ export default function ProductScreen() {
     let next: string[];
     if (current.includes(choiceId)) {
       next = current.filter((c) => c !== choiceId);
+    } else if (choiceId === group.noneChoiceId) {
+      next = [choiceId]; // "Sin salsa" reemplaza a las salsas elegidas
     } else if (max === 1) {
       next = [choiceId]; // cambio directo, como un botón de radio
+    } else if (group.noneChoiceId && current.includes(group.noneChoiceId)) {
+      next = [choiceId]; // al elegir una salsa se quita "Sin salsa"
     } else if (current.length < max) {
       next = [...current, choiceId];
     } else {
@@ -120,7 +124,9 @@ export default function ProductScreen() {
                   {group.choices.map((choice, i) => {
                     const on = picked.includes(choice.id);
                     const gone = isChoiceSoldOut(soldOut, group, choice.id);
-                    const blocked = (!on && max > 1 && full) || (gone && !on);
+                    const isNone = choice.id === group.noneChoiceId;
+                    const noneOn = !!group.noneChoiceId && picked.includes(group.noneChoiceId);
+                    const blocked = (!on && max > 1 && full && !noneOn && !isNone) || (gone && !on);
                     const radio = max === 1;
                     return (
                       <Pressable

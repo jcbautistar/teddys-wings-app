@@ -14,6 +14,7 @@ const REASONS: Record<string, string> = {
   redeem: 'Canje',
   welcome: 'Bienvenida',
   adjust: 'Ajuste',
+  visit: 'Compra en sucursal',
 };
 
 export default function RewardsScreen() {
@@ -33,6 +34,10 @@ export default function RewardsScreen() {
         <Text style={styles.rule}>Ganas {formatPoints(pointsPer10)} puntos por cada $10 de comida.</Text>
       </View>
 
+      <View style={{ marginBottom: space.lg }}>
+        <Button label="Mi tarjeta con QR (para comer en la sucursal)" variant="honey" onPress={() => router.navigate('/tarjeta')} />
+      </View>
+
       {activeReward ? (
         <View style={styles.active}>
           <Text style={styles.activeTitle}>🎁 Tu recompensa está lista</Text>
@@ -42,7 +47,7 @@ export default function RewardsScreen() {
             {formatPoints(activeReward.reward.points)} puntos se descuentan cuando se aprueba tu pago.
           </Text>
           <View style={{ height: space.md }} />
-          <Button label="Pedir ahora" onPress={() => router.navigate('/')} />
+          <Button label="Pedir ahora" onPress={() => router.navigate('/menu')} />
           <Pressable onPress={clearReward} hitSlop={10} style={{ alignSelf: 'center', padding: space.md }}>
             <Text style={styles.cancel}>Quitar recompensa</Text>
           </Pressable>
