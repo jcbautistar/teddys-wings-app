@@ -178,6 +178,8 @@ function DeliveryRow({ order }: { order: Order }) {
         ))}
       </View>
 
+      {order.tip ? <Text style={styles.paidLine}>🙌 Incluye propina para el repartidor: {formatMXN(order.tip)}</Text> : null}
+
       {cash ? (
         <View style={[styles.cashBox, !pending && styles.cashBoxDone]}>
           {pending ? (

@@ -8,6 +8,8 @@ import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
 import { mapsPlaceUrl } from '@/core/maps';
 import { formatMXN } from '@/core/money';
 import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
+import { describeCar, formatEta } from '@/core/curbside';
+import { scheduledLabel } from '@/core/scheduled';
 import { cashInstruction, cashPending, changeDue, isCash } from '@/core/payment';
 import { formatPoints } from '@/core/rewards';
 import { useOrders } from '@/state/orders';
@@ -22,7 +24,9 @@ export default function OrderScreen() {
   const { id, pago } = useLocalSearchParams<{ id: string; pago?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders, server, advance, setAccess, markReviewed, checkPayment } = useOrders();
+  const { orders, server, advance, setAccess, markReviewed, checkPayment, markArrived } = useOrders();
+  const [arriving, setArriving] = useState(false);
+  const [arriveError, setArriveError] = useState(false);
   const order = orders.find((o) => o.id === id);
   const orderId = order?.id;
   const pending = !!order && awaitingPayment(order);
@@ -178,6 +182,40 @@ export default function OrderScreen() {
               ? 'Díselo al repartidor cuando te entregue tu pedido. Así sabemos que lo recibiste tú.'
               : 'Díselo al equipo en sucursal cuando pases por tu pedido.'}
           </Text>
+        </View>
+      ) : null}
+
+      {order.scheduledFor && active ? (
+        <View style={styles.cashBox}>
+          <Text style={styles.cashTitle}>🕒 Pedido programado</Text>
+          <Text style={styles.cashLine}>Lo tendremos listo {scheduledLabel(order.scheduledFor, new Date(), getBranch(order.branchId).schedule)}.</Text>
+        </View>
+      ) : null}
+
+      {order.curbside && active && !pending ? (
+        <View style={styles.cashBox}>
+          <Text style={styles.cashTitle}>🚗 Pick up en auto</Text>
+          <Text style={styles.cashLine}>
+            {describeCar(order.curbside)} · llegas {formatEta(order.curbside.etaAt, getBranch(order.branchId).schedule.utcOffsetHours)}
+          </Text>
+          {order.curbside.arrivedAt ? (
+            <Text style={styles.cashLine}>✅ Ya avisaste que llegaste. En un momento te lo llevamos a tu auto.</Text>
+          ) : (
+            <View style={{ marginTop: space.sm }}>
+              <Button
+                label={arriving ? 'Avisando…' : 'Ya llegué'}
+                disabled={arriving}
+                onPress={async () => {
+                  setArriving(true);
+                  setArriveError(false);
+                  const ok = await markArrived(order.id);
+                  setArriving(false);
+                  setArriveError(!ok);
+                }}
+              />
+              {arriveError ? <Text style={styles.cashLine}>No pudimos avisar. Inténtalo otra vez o llámanos.</Text> : null}
+            </View>
+          )}
         </View>
       ) : null}
 

@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BUSINESS } from '@/core/config';
+import { BRANCHES, BUSINESS } from '@/core/config';
+import { demandMessage } from '@/core/demand';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
+import { useDemand } from '@/state/demand';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Chip, Logo } from '@/ui/components';
@@ -24,6 +26,7 @@ export default function MenuScreen() {
   const { count, subtotal, add } = useCart();
   const { activeReward } = useRewards();
   const { branch, source, detecting, notice, autoDetect } = useBranch();
+  const demand = useDemand(branch.id);
   const { cat } = useLocalSearchParams<{ cat?: string }>();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
   // Si vienen desde el Inicio (tarjeta o categoría), abre directo esa categoría.
@@ -63,10 +66,16 @@ export default function MenuScreen() {
         </View>
       </View>
 
-      {source === 'default' && !detecting ? (
+      {source === 'default' && !detecting && BRANCHES.filter((b) => !b.comingSoon).length > 1 ? (
         <Pressable onPress={() => router.push('/branch')} accessibilityRole="button" style={styles.pickBanner}>
           <Text style={styles.pickBannerText}>{notice ?? '📍 Elige tu sucursal.'} Toca para elegir.</Text>
         </Pressable>
+      ) : null}
+
+      {demand.level === 'high' ? (
+        <View style={styles.demandBanner}>
+          <Text style={styles.demandText}>🔥 Alta demanda. {demandMessage(demand)}</Text>
+        </View>
       ) : null}
 
       {activeReward ? (
@@ -122,6 +131,8 @@ export default function MenuScreen() {
 }
 
 const styles = StyleSheet.create({
+  demandBanner: { backgroundColor: '#FFF1CC', marginHorizontal: space.lg, marginBottom: space.sm, borderRadius: radius.md, padding: space.md },
+  demandText: { color: '#8A5A00', fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   rewardBanner: {
     backgroundColor: '#EEF6EE',
     borderColor: '#BFDDBF',

@@ -16,6 +16,9 @@ import { PRODUCTS_BY_ID } from './menu-data';
 import { normalizeSelection, validateSelection } from './options';
 import { computeTotals, rewardLine, toOrderLines, type OrderLine, type OrderMode } from './orders';
 import { validateCashChangeFor, type PaymentMethod } from './payment';
+import { cleanPlate, etaInRange, validateCurbside } from './curbside';
+import { scheduleValid } from './scheduled';
+import { cleanTip } from './tip';
 import { canRedeem, getReward, isRewardReady } from './rewards';
 import type { CartLine, LatLng, Reward, Selection } from './types';
 import { isMxPhone, normalizePhone } from './validation';
@@ -42,6 +45,12 @@ export type PlaceRequest = {
     access?: { community: string; method: AccessMethodInput; notes?: string };
   };
   payment: { method: PaymentMethod; cashChangeFor?: number };
+  /** Propina para el repartidor en pesos (solo domicilio; 0 o ausente = sin propina). */
+  tip?: number;
+  /** Pick up en auto: datos del auto y hora estimada de llegada (solo pick up). */
+  curbside?: { car: string; plate?: string; etaAt: string };
+  /** Pedido programado (solo con la tienda cerrada): hora (ISO) en que lo quiere. */
+  scheduledFor?: string;
 };
 
 /** Lo que el servidor sabe y la app no puede cambiar. */
@@ -94,6 +103,9 @@ export type OrderRecord = {
   discount: number;
   couponCode: string | null;
   deliveryFee: number;
+  tip: number;
+  curbside: { car: string; plate?: string; etaAt: string } | null;
+  scheduledFor: string | null;
   total: number;
   pointsEarned: number;
   contactName: string;
@@ -227,6 +239,24 @@ export function parsePlaceRequest(raw: unknown): { ok: true; request: PlaceReque
     reward = { id, choice };
   }
 
+  let curbside: PlaceRequest['curbside'];
+  if (mode === 'pickup' && raw.curbside !== undefined && raw.curbside !== null) {
+    const c = raw.curbside;
+    if (!isRecord(c)) return fail('bad_request', BAD);
+    const car = typeof c.car === 'string' ? c.car.trim() : '';
+    const plate = typeof c.plate === 'string' && c.plate.trim() ? cleanPlate(c.plate) : undefined;
+    const etaAt = typeof c.etaAt === 'string' ? c.etaAt : null;
+    if (Object.keys(validateCurbside({ car, plate: plate ?? '', etaAt })).length > 0) {
+      return fail('bad_request', 'Revisa los datos de tu auto y la hora a la que llegas.');
+    }
+    curbside = { car, plate, etaAt: etaAt! };
+  }
+  const scheduledFor = typeof raw.scheduledFor === 'string' && Number.isFinite(Date.parse(raw.scheduledFor)) ? new Date(raw.scheduledFor).toISOString() : undefined;
+  if (raw.scheduledFor !== undefined && raw.scheduledFor !== null && !scheduledFor) return fail('bad_request', BAD);
+
+  const tip = cleanTip(raw.tip);
+  if (tip === null) return fail('bad_request', 'La propina no es válida.');
+
   const pay = raw.payment;
   if (!isRecord(pay) || (pay.method !== 'card' && pay.method !== 'cash')) return fail('bad_request', 'Elige cómo vas a pagar.');
   let cashChangeFor: number | undefined;
@@ -250,6 +280,9 @@ export function parsePlaceRequest(raw: unknown): { ok: true; request: PlaceReque
       contact: { name: contactName, phone: normalizePhone(phoneRaw) },
       delivery,
       payment: { method: pay.method, cashChangeFor },
+      tip: tip > 0 ? tip : undefined,
+      curbside,
+      scheduledFor,
     },
   };
 }
@@ -266,7 +299,17 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   const branch = findOrderableBranch(req.branchId);
   if (!branch) return fail('branch', 'Esa sucursal todavía no recibe pedidos.');
 
-  if (!ctx.testMode && !ctx.hoursOverride && !isOpenAt(ctx.now, branch.schedule)) return fail('closed', closedMessage(ctx.now, branch.schedule));
+  // Horario: abierto = pedido normal. Cerrado = solo si programó una hora válida (la cuenta de revisión y el modo de prueba también pueden pedir ya).
+  const openNow = isOpenAt(ctx.now, branch.schedule);
+  let scheduledFor: string | null = null;
+  if (!openNow) {
+    if (req.scheduledFor) {
+      if (!scheduleValid(req.scheduledFor, ctx.now, branch.schedule)) return fail('closed', 'Esa hora ya no está disponible. Elige otra.');
+      scheduledFor = new Date(req.scheduledFor).toISOString();
+    } else if (!ctx.testMode && !ctx.hoursOverride) {
+      return fail('closed', closedMessage(ctx.now, branch.schedule));
+    }
+  }
 
   // Productos: existen, la selección es válida y nada está agotado.
   const cartLines: CartLine[] = [];
@@ -325,7 +368,17 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
     };
   }
 
-  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, ctx.pointsPer10);
+  // Pick up en auto: la hora de llegada es la programada, o debe estar cerca de ahora.
+  let curbside: OrderRecord['curbside'] = null;
+  if (req.mode === 'pickup' && req.curbside) {
+    const etaAt = scheduledFor ?? req.curbside.etaAt;
+    if (!scheduledFor && !etaInRange(etaAt, ctx.now)) return fail('bad_request', 'Esa hora de llegada ya pasó. Elige otra.');
+    curbside = { car: req.curbside.car, plate: req.curbside.plate, etaAt };
+  }
+
+  // Propina: solo en pedidos a domicilio.
+  const tip = req.mode === 'delivery' ? (req.tip ?? 0) : 0;
+  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, ctx.pointsPer10, tip);
 
   // Forma de pago.
   const method = req.payment.method;
@@ -359,6 +412,9 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
       discount,
       couponCode,
       deliveryFee: 0,
+      tip,
+      curbside,
+      scheduledFor,
       total,
       pointsEarned,
       contactName: req.contact.name,

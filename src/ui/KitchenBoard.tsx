@@ -2,6 +2,9 @@ import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { describeCar, formatEta } from '@/core/curbside';
+import { BRANCH } from '@/core/config';
+import { scheduledLabel } from '@/core/scheduled';
 import { ageLevel, ageMinutes, formatAge, kitchenActionLabel, kitchenBoard, type AgeLevel } from '@/core/kitchen';
 import { isKitchenOrder, statusLabel, type Order } from '@/core/orders';
 import { isCash } from '@/core/payment';
@@ -66,7 +69,17 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           <Text style={styles.newBandText}>🔔 PEDIDO NUEVO</Text>
         </View>
       ) : null}
+      {order.curbside?.arrivedAt ? (
+        <View style={styles.arrivedBand}>
+          <Text style={styles.arrivedText}>🚗 YA LLEGÓ · llévale su pedido</Text>
+        </View>
+      ) : null}
       <View style={styles.cardBody}>
+        {order.scheduledFor ? (
+          <View style={styles.schedBox}>
+            <Text style={styles.schedText}>🕒 PROGRAMADO para {scheduledLabel(order.scheduledFor, new Date(now), BRANCH.schedule)}</Text>
+          </View>
+        ) : null}
         <View style={styles.headRow}>
           <Text style={styles.number}>{order.number}</Text>
           <View style={[styles.agePill, { backgroundColor: age.bg }]}>
@@ -77,6 +90,12 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           {order.mode === 'delivery' ? '🏍️ A domicilio' : '🛍️ Recoger en sucursal'} · {isCash(order) ? '💵 Efectivo' : '💳 Pagado'}
         </Text>
         <Text style={styles.customer}>{order.contact.name}</Text>
+        {order.curbside ? (
+          <Text style={styles.meta}>
+            🚗 Pick up en auto: {describeCar(order.curbside)} · llega {formatEta(order.curbside.etaAt, BRANCH.schedule.utcOffsetHours)}
+          </Text>
+        ) : null}
+        {order.tip ? <Text style={styles.meta}>🙌 Propina para el repartidor: ${order.tip}</Text> : null}
 
         <View style={styles.items}>
           {order.lines.map((l, i) => (
@@ -205,6 +224,10 @@ export function KitchenBoard() {
 }
 
 const styles = StyleSheet.create({
+  arrivedBand: { backgroundColor: colors.success, paddingVertical: space.sm, paddingHorizontal: space.md },
+  arrivedText: { color: colors.white, fontSize: font.body, fontWeight: '800', textAlign: 'center' },
+  schedBox: { backgroundColor: '#FFF1CC', borderRadius: radius.md, padding: space.sm, marginBottom: space.sm },
+  schedText: { color: '#8A5A00', fontSize: font.small + 1, fontWeight: '800' },
   soundBar: { marginBottom: space.md },
   arm: { backgroundColor: colors.honey, borderRadius: radius.md, padding: space.lg, marginBottom: space.md },
   armText: { fontSize: font.body, fontWeight: '800', color: colors.brown, textAlign: 'center' },

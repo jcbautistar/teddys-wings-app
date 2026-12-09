@@ -11,6 +11,10 @@ export type CheckoutDraft = {
   delivery?: { street: string; colonia: string; references?: string; point: LatLng; distanceKm: number; pinned?: boolean; access?: AccessInfo };
   couponCode?: string;
   discount: number;
+  /** Propina para el repartidor (solo domicilio). */
+  tip?: number;
+  scheduledFor?: string;
+  curbside?: { car: string; plate?: string; etaAt: string };
 };
 
 type CheckoutContext = { draft: CheckoutDraft | null; setDraft: (d: CheckoutDraft | null) => void };

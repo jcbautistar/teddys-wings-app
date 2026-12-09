@@ -22,6 +22,10 @@ export type OrderRow = {
   discount: number;
   coupon_code: string | null;
   delivery_fee: number;
+  tip?: number;
+  curbside?: { car: string; plate?: string; etaAt: string } | null;
+  arrived_at?: string | null;
+  scheduled_for?: string | null;
   total: number;
   points_earned: number;
   contact_name: string;
@@ -60,6 +64,9 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
     discount: row.discount,
     couponCode: row.coupon_code ?? undefined,
     deliveryFee: row.delivery_fee,
+    tip: row.tip ?? 0,
+    curbside: row.curbside ? { ...row.curbside, arrivedAt: row.arrived_at ?? undefined } : undefined,
+    scheduledFor: row.scheduled_for ?? undefined,
     total: row.total,
     pointsEarned: row.points_earned,
     contact: { name: row.contact_name, phone: row.contact_phone },
@@ -115,6 +122,9 @@ export function buildPlaceRequest(input: {
   contact: { name: string; phone: string };
   delivery?: { street: string; colonia: string; references?: string; point: LatLng; pinned?: boolean; access?: AccessInfo };
   payment: { method: PaymentMethod; cashChangeFor?: number };
+  tip?: number;
+  curbside?: { car: string; plate?: string; etaAt: string };
+  scheduledFor?: string;
 }): PlaceRequest {
   return {
     clientRef: input.clientRef,
@@ -139,6 +149,9 @@ export function buildPlaceRequest(input: {
           }
         : undefined,
     payment: input.payment,
+    curbside: input.mode === 'pickup' ? input.curbside : undefined,
+    scheduledFor: input.scheduledFor,
+    tip: input.mode === 'delivery' && input.tip && input.tip > 0 ? input.tip : undefined,
   };
 }
 

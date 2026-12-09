@@ -301,3 +301,63 @@ describe('buildOrder: el servidor calcula todo', () => {
     });
   });
 });
+
+describe('propina para el repartidor', () => {
+  const delivery = (point: { lat: number; lng: number }) => ({
+    street: 'Av. Hidalgo 12',
+    colonia: 'Centro',
+    point,
+    access: { community: 'Las Torres', method: 'meet_at_gate' as const },
+  });
+  const dl = (over: Partial<PlaceRequest> = {}) =>
+    base({ mode: 'delivery', lines: BURGER_X2, delivery: delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng }), ...over });
+
+  it('suma al total en domicilio y no da puntos', () => {
+    const sin = ok(buildOrder(dl(), ctx()));
+    const con = ok(buildOrder(dl({ tip: 20 }), ctx()));
+    expect(con.record.tip).toBe(20);
+    expect(con.record.total).toBe(sin.record.total + 20);
+    expect(con.record.pointsEarned).toBe(sin.record.pointsEarned);
+  });
+
+  it('en pick up se ignora', () => {
+    const r = ok(buildOrder(base({ tip: 50 }), ctx()));
+    expect(r.record.tip).toBe(0);
+  });
+
+  it('rechaza propinas inválidas', () => {
+    for (const tip of [-5, 1.5, 501, 'x']) {
+      const r = parsePlaceRequest({ clientRef: 'ref-12345678', branchId: 'calimaya', mode: 'pickup', lines: [{ productId: 'teddy-burger', selection: {}, quantity: 1 }], contact: { name: 'Mario', phone: '7221234567' }, payment: { method: 'cash' }, tip });
+      expect(r.ok).toBe(false);
+    }
+  });
+});
+
+describe('pedidos programados y pick up en auto', () => {
+  const car = (etaAt: string) => ({ car: 'Versa gris', plate: 'ABC-123', etaAt });
+  it('cerrado sin hora programada: se rechaza', () => {
+    const r = buildOrder(base(), ctx({ now: MONDAY }));
+    expect(r.ok).toBe(false);
+  });
+  it('cerrado con hora válida (martes 4 pm): se programa', () => {
+    const r = ok(buildOrder(base({ scheduledFor: '2026-12-01T16:00:00-06:00' }), ctx({ now: MONDAY })));
+    expect(r.record.scheduledFor).toBe('2026-12-01T22:00:00.000Z');
+  });
+  it('cerrado con hora en que seguimos cerrados: se rechaza', () => {
+    const r = buildOrder(base({ scheduledFor: '2026-12-01T10:00:00-06:00' }), ctx({ now: MONDAY }));
+    expect(r.ok).toBe(false);
+  });
+  it('abierto: la hora programada se ignora', () => {
+    const r = ok(buildOrder(base({ scheduledFor: '2026-12-02T16:00:00-06:00' }), ctx()));
+    expect(r.record.scheduledFor).toBeNull();
+  });
+  it('pick up en auto guarda auto y hora; programado usa la hora programada', () => {
+    const eta = new Date(OPEN.getTime() + 20 * 60_000).toISOString();
+    expect(ok(buildOrder(base({ curbside: car(eta) }), ctx())).record.curbside).toEqual({ car: 'Versa gris', plate: 'ABC-123', etaAt: eta });
+    const s = ok(buildOrder(base({ curbside: car('2026-01-01T00:00:00Z'), scheduledFor: '2026-12-01T16:00:00-06:00' }), ctx({ now: MONDAY })));
+    expect(s.record.curbside?.etaAt).toBe('2026-12-01T22:00:00.000Z');
+  });
+  it('hora de llegada vieja se rechaza', () => {
+    expect(buildOrder(base({ curbside: car('2026-01-01T00:00:00Z') }), ctx()).ok).toBe(false);
+  });
+});

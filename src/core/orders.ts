@@ -31,6 +31,12 @@ export type Order = {
   discount: number;
   couponCode?: string;
   deliveryFee: number;
+  /** Propina para el repartidor (ya incluida en `total`). */
+  tip?: number;
+  /** Pick up en auto: datos del auto, hora de llegada y cuándo avisó "Ya llegué". */
+  curbside?: { car: string; plate?: string; etaAt: string; arrivedAt?: string };
+  /** Pedido programado: hora para la que lo quiere (ISO). */
+  scheduledFor?: string;
   total: number;
   pointsEarned: number;
   contact: { name: string; phone: string };
@@ -219,7 +225,8 @@ export function rewardLine(reward: Reward, choice?: string): OrderLine {
   };
 }
 
-export function computeTotals(subtotal: number, discount: number, deliveryFee: number, pointsPer10?: number) {
+export function computeTotals(subtotal: number, discount: number, deliveryFee: number, pointsPer10?: number, tip = 0) {
   const food = Math.max(subtotal - discount, 0);
-  return { total: food + deliveryFee, pointsEarned: pointsForSubtotal(food, pointsPer10) };
+  // La propina suma al total pero no genera puntos.
+  return { total: food + deliveryFee + tip, pointsEarned: pointsForSubtotal(food, pointsPer10) };
 }

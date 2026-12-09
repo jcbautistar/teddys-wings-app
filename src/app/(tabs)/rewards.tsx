@@ -25,7 +25,7 @@ export default function RewardsScreen() {
   const [choosing, setChoosing] = useState<string | null>(null);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.lg, paddingBottom: space.xxl }}>
+    <ScrollView contentContainerStyle={{ padding: space.lg, paddingTop: insets.top + space.xl, paddingBottom: space.xxl }}>
       <Text style={styles.title}>Mis puntos</Text>
 
       <View style={styles.balanceCard}>
@@ -35,7 +35,7 @@ export default function RewardsScreen() {
       </View>
 
       <View style={{ marginBottom: space.lg }}>
-        <Button label="Mi tarjeta con QR (para comer en la sucursal)" variant="honey" onPress={() => router.navigate('/tarjeta')} />
+        <Button label="Mi tarjeta con QR" variant="honey" onPress={() => router.navigate('/tarjeta')} />
       </View>
 
       {activeReward ? (

@@ -70,7 +70,7 @@ export default function PaymentScreen() {
     );
   }
 
-  const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0, pointsPer10);
+  const { total, pointsEarned } = computeTotals(subtotal, draft.discount, 0, pointsPer10, draft.mode === 'delivery' ? (draft.tip ?? 0) : 0);
 
   const createOrder = async (paidWith: PaymentMethod) => {
     if (busy.current) return; // evita crear el pedido dos veces con doble toque
@@ -99,6 +99,9 @@ export default function PaymentScreen() {
         discount: draft.discount,
         couponCode: draft.couponCode,
         deliveryFee: 0,
+        tip: draft.mode === 'delivery' ? (draft.tip ?? 0) : 0,
+        curbside: draft.mode === 'pickup' ? draft.curbside : undefined,
+        scheduledFor: draft.scheduledFor,
         total,
         pointsEarned,
         contact: draft.contact,
@@ -117,6 +120,9 @@ export default function PaymentScreen() {
         contact: draft.contact,
         delivery: draft.delivery,
         payment: { method: paidWith, cashChangeFor },
+        tip: draft.tip,
+        curbside: draft.curbside,
+        scheduledFor: draft.scheduledFor,
       }),
       // Mercado Pago regresa al cliente a esta misma app web (en iOS/Android, a la dirección configurada).
       returnOrigin: Platform.OS === 'web' ? window.location.origin : WEB_URL || undefined,

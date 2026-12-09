@@ -15,6 +15,11 @@ import { formatMXN } from '@/core/money';
 import { getProduct } from '@/core/menu-data';
 import { computeTotals, type OrderMode } from '@/core/orders';
 import { formatPoints } from '@/core/rewards';
+import { demandMessage } from '@/core/demand';
+import { useDemand } from '@/state/demand';
+import { cleanPlate, etaSlots, validateCurbside, CAR_MAX } from '@/core/curbside';
+import { scheduleSlots } from '@/core/scheduled';
+import { parseTipInput, TIP_NOTE, TIP_OPTIONS } from '@/core/tip';
 import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
 import { normalizePhone } from '@/core/validation';
@@ -75,6 +80,14 @@ export default function CheckoutScreen() {
   const [coupon, setCoupon] = useState<{ code: string; description: string; discount: number } | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const demand = useDemand(branch.id);
+  const [curbOn, setCurbOn] = useState(false);
+  const [car, setCar] = useState('');
+  const [plate, setPlate] = useState('');
+  const [eta, setEta] = useState<string | null>(null);
+  const [scheduled, setScheduled] = useState<string | null>(null);
+  const [tipChoice, setTipChoice] = useState<number | 'other'>(0);
+  const [tipOther, setTipOther] = useState('');
   // Los avisos en rojo aparecen después del primer intento y se quitan solos al corregir.
   const [showErrors, setShowErrors] = useState(false);
 
@@ -103,10 +116,21 @@ export default function CheckoutScreen() {
   const errors = showErrors ? allErrors : {};
   const submitMsg = showErrors ? Object.values(allErrors)[0] : undefined;
   const discount = coupon?.discount ?? 0;
-  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, pointsPer10);
-  const open = isReviewer || isOpenAt(new Date(), branch.schedule);
+  const tipValue = mode === 'delivery' ? (tipChoice === 'other' ? (parseTipInput(tipOther) ?? 0) : tipChoice) : 0;
+  const tipInvalid = mode === 'delivery' && tipChoice === 'other' && parseTipInput(tipOther) === null;
+  const { total, pointsEarned } = computeTotals(subtotal, discount, 0, pointsPer10, tipValue);
+  const nowDate = new Date();
+  const realOpen = isOpenAt(nowDate, branch.schedule);
+  const open = isReviewer || realOpen;
+  // Con la tienda cerrada se puede programar el pedido para cuando abramos.
+  const slots = realOpen ? [] : scheduleSlots(nowDate, branch.schedule);
+  const needsSchedule = !open && !TEST_MODE;
+  const etaOptions = scheduled ? [] : etaSlots(nowDate, branch.schedule, TEST_MODE || isReviewer);
+  const curbActive = mode === 'pickup' && curbOn;
+  const curbErrors = curbActive ? validateCurbside({ car, plate, etaAt: scheduled ?? eta }) : {};
+  const scheduleMissing = needsSchedule && !scheduled;
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
-  const canPay = (open || TEST_MODE) && goneNames.length === 0;
+  const canPay = (open || TEST_MODE || !!scheduled) && goneNames.length === 0;
 
   const applyCode = async () => {
     let list: Coupon[] = TEST_MODE ? SAMPLE_COUPONS : [];
@@ -135,7 +159,7 @@ export default function CheckoutScreen() {
 
   const submit = () => {
     setShowErrors(true);
-    if (Object.keys(allErrors).length > 0) return;
+    if (Object.keys(allErrors).length > 0 || tipInvalid || Object.keys(curbErrors).length > 0) return;
     setDraft({
       mode,
       contact: { name: name.trim(), phone: normalizePhone(phone) },
@@ -153,6 +177,9 @@ export default function CheckoutScreen() {
           : undefined,
       couponCode: coupon?.code,
       discount,
+      tip: tipValue > 0 ? tipValue : undefined,
+      scheduledFor: !realOpen && scheduled ? scheduled : undefined,
+      curbside: curbActive ? { car: car.trim(), plate: plate ? cleanPlate(plate) : undefined, etaAt: (scheduled ?? eta)! } : undefined,
     });
     router.push('/payment');
   };
@@ -166,6 +193,30 @@ export default function CheckoutScreen() {
               {closedMessage(new Date(), branch.schedule)}
               {TEST_MODE ? ' (En modo de prueba puedes continuar de todas formas.)' : ''}
             </Notice>
+          </View>
+        ) : null}
+
+        {realOpen && demand.level === 'high' ? (
+          <View style={{ marginBottom: space.lg }}>
+            <Notice>🔥 Alta demanda. {demandMessage(demand)}</Notice>
+          </View>
+        ) : null}
+
+        {!realOpen ? (
+          <View style={{ marginBottom: space.lg }}>
+            <Text style={styles.section}>Programa tu pedido</Text>
+            <Text style={styles.modeSub}>Elige a qué hora lo quieres y lo tendremos listo cuando abramos.</Text>
+            <View style={[styles.tipRow, { marginTop: space.md }]}>
+              {slots.map((s) => {
+                const on = scheduled === s.iso;
+                return (
+                  <Pressable key={s.iso} onPress={() => setScheduled(on ? null : s.iso)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.tipChip, on && styles.tipChipOn]}>
+                    <Text style={[styles.tipText, on && styles.tipTextOn]}>{s.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            {scheduleMissing && showErrors ? <Text style={styles.bad}>Elige la hora de tu pedido.</Text> : null}
           </View>
         ) : null}
 
@@ -269,6 +320,42 @@ export default function CheckoutScreen() {
             <Text style={styles.modeSub}>{branch.address}</Text>
             <Text style={styles.modeSub}>Tel. {phoneDisplay(branch.phone)}</Text>
             {branch.hours ? <Text style={styles.modeSub}>Horario: {branch.hours}</Text> : null}
+            <Pressable
+              onPress={() => setCurbOn((v) => !v)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: curbOn }}
+              style={[styles.gatedToggle, { marginTop: space.md }]}
+            >
+              <View style={[styles.check, curbOn && styles.checkOn]}>{curbOn ? <Text style={styles.checkMark}>✓</Text> : null}</View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.modeTitle}>🚗 Lo recojo en mi auto</Text>
+                <Text style={styles.modeSub}>Avísanos cuando llegues y te lo llevamos hasta tu auto.</Text>
+              </View>
+            </Pressable>
+            {curbOn ? (
+              <View style={{ marginTop: space.md }}>
+                <TextField label="Tu auto (marca, modelo y color)" value={car} onChangeText={setCar} maxLength={CAR_MAX} error={showErrors ? curbErrors.car : undefined} />
+                <TextField label="Placas (opcional)" value={plate} onChangeText={(t) => setPlate(cleanPlate(t))} autoCapitalize="characters" />
+                {scheduled ? (
+                  <Text style={styles.modeSub}>Llegas a la hora de tu pedido programado.</Text>
+                ) : (
+                  <View>
+                    <Text style={styles.modeTitle}>¿A qué hora llegas?</Text>
+                    <View style={[styles.tipRow, { marginTop: space.sm }]}>
+                      {etaOptions.map((s) => {
+                        const on = eta === s.iso;
+                        return (
+                          <Pressable key={s.iso} onPress={() => setEta(s.iso)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.tipChip, on && styles.tipChipOn]}>
+                            <Text style={[styles.tipText, on && styles.tipTextOn]}>{s.label}</Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                    {showErrors && curbErrors.eta ? <Text style={styles.bad}>{curbErrors.eta}</Text> : null}
+                  </View>
+                )}
+              </View>
+            ) : null}
           </View>
         )}
 
@@ -325,6 +412,46 @@ export default function CheckoutScreen() {
             <Button label={checkingCoupon ? 'Revisando…' : 'Aplicar cupón'} variant="ghost" disabled={checkingCoupon} onPress={() => void applyCode()} />
           </View>
         )}
+
+        {mode === 'delivery' ? (
+          <View>
+            <Text style={[styles.section, { marginTop: space.xl }]}>Propina para tu repartidor (opcional)</Text>
+            <View style={styles.tipRow}>
+              {TIP_OPTIONS.map((v) => {
+                const on = tipChoice === v;
+                return (
+                  <Pressable
+                    key={v}
+                    onPress={() => setTipChoice(v)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on }}
+                    style={[styles.tipChip, on && styles.tipChipOn]}
+                  >
+                    <Text style={[styles.tipText, on && styles.tipTextOn]}>{v === 0 ? 'Sin propina' : formatMXN(v)}</Text>
+                  </Pressable>
+                );
+              })}
+              <Pressable
+                onPress={() => setTipChoice('other')}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: tipChoice === 'other' }}
+                style={[styles.tipChip, tipChoice === 'other' && styles.tipChipOn]}
+              >
+                <Text style={[styles.tipText, tipChoice === 'other' && styles.tipTextOn]}>Otro monto</Text>
+              </Pressable>
+            </View>
+            {tipChoice === 'other' ? (
+              <TextField
+                label="Monto de la propina (pesos)"
+                value={tipOther}
+                onChangeText={setTipOther}
+                keyboardType="number-pad"
+                error={tipInvalid ? 'El máximo es $500.' : undefined}
+              />
+            ) : null}
+            <Text style={styles.tipNote}>{TIP_NOTE}</Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       <LocationPicker
@@ -353,6 +480,12 @@ export default function CheckoutScreen() {
           <Text style={styles.sumSmall}>Envío</Text>
           <Text style={styles.sumSmall}>{mode === 'delivery' ? 'Gratis' : '—'}</Text>
         </View>
+        {tipValue > 0 ? (
+          <View style={styles.sumRow}>
+            <Text style={styles.sumSmall}>Propina</Text>
+            <Text style={styles.sumSmall}>{formatMXN(tipValue)}</Text>
+          </View>
+        ) : null}
         <View style={[styles.sumRow, { marginTop: space.xs }]}>
           <Text style={styles.sumLabel}>Total</Text>
           <Text style={styles.sumValue}>{formatMXN(total)}</Text>
@@ -360,8 +493,9 @@ export default function CheckoutScreen() {
         {pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganarás {formatPoints(pointsEarned)} puntos</Text> : null}
         {goneNames.length > 0 ? <Text style={styles.footerError}>Se agotó {goneNames[0]}. Regresa al pedido para quitarlo.</Text> : null}
         {submitMsg ? <Text style={styles.footerError}>{submitMsg}</Text> : null}
+        {scheduleMissing ? <Text style={styles.footerError}>Elige la hora de tu pedido programado.</Text> : null}
         <View style={{ height: space.sm }} />
-        <Button label={`Continuar al pago · ${formatMXN(total)}`} onPress={submit} disabled={!canPay} />
+        <Button label={`Continuar al pago · ${formatMXN(total)}`} onPress={submit} disabled={!canPay || scheduleMissing} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -425,6 +559,20 @@ const styles = StyleSheet.create({
   },
   checkOn: { backgroundColor: colors.brown, borderColor: colors.brown },
   checkMark: { color: colors.white, fontWeight: '800', fontSize: 15, lineHeight: 18 },
+  tipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  tipChip: {
+    minHeight: 48,
+    paddingHorizontal: space.lg,
+    justifyContent: 'center',
+    borderRadius: radius.lg,
+    borderWidth: 2,
+    borderColor: colors.cream,
+    backgroundColor: colors.white,
+  },
+  tipChipOn: { borderColor: colors.brown, backgroundColor: '#FBF8EF' },
+  tipText: { fontSize: font.body, fontWeight: '700', color: colors.text },
+  tipTextOn: { color: colors.brown },
+  tipNote: { fontSize: font.small, color: colors.textSoft, marginTop: space.md, lineHeight: 20 },
   pickupBox: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,

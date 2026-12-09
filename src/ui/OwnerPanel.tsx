@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { CANCEL_CODE_MINUTES, codeMinutesLeft, type CancelCode } from '@/core/cancel';
+import { DEMAND_MODES, DEFAULT_EXTRA_MINUTES, parseDemandMode, type DemandMode } from '@/core/demand';
+import { supabase } from '@/state/supabase';
 import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel } from '@/core/orders';
 import { isCash } from '@/core/payment';
@@ -38,7 +40,7 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel'>('rewards');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand'>('rewards');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
@@ -47,8 +49,57 @@ export function OwnerPanel() {
         <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
         <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
         <Chip label="Cancelaciones" selected={section === 'cancel'} onPress={() => setSection('cancel')} />
+        <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : <CancelSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : <CancelSection />}
+    </View>
+  );
+}
+
+/** Alta demanda: aviso a los clientes de que hoy tardamos más (automático, siempre o apagado). */
+function DemandSection() {
+  const [mode, setMode] = useState<DemandMode>('auto');
+  const [extra, setExtra] = useState(String(DEFAULT_EXTRA_MINUTES));
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    void supabase
+      .from('app_settings')
+      .select('value')
+      .eq('key', 'demand_mode')
+      .maybeSingle()
+      .then(({ data }) => setMode(parseDemandMode(data?.value)));
+  }, []);
+
+  const save = async (next: DemandMode) => {
+    const minutes = Number(extra.replace(/[^\d]/g, ''));
+    if (!Number.isInteger(minutes) || minutes < 5 || minutes > 120) {
+      setMsg({ ok: false, text: 'Los minutos extra deben ser entre 5 y 120.' });
+      return;
+    }
+    setBusy(true);
+    const { data, error } = await supabase.rpc('owner_set_demand', { p_mode: next, p_extra_minutes: minutes });
+    setBusy(false);
+    if (error || data !== 'ok') {
+      setMsg({ ok: false, text: 'No se pudo guardar. Inténtalo de nuevo.' });
+      return;
+    }
+    setMode(next);
+    setMsg({ ok: true, text: 'Listo, ya lo ven los clientes.' });
+  };
+
+  return (
+    <View>
+      <Text style={styles.msg}>Avisa a los clientes que hoy tardamos un poco más.</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md }}>
+        {DEMAND_MODES.map((m) => (
+          <Chip key={m.id} label={m.label} selected={mode === m.id} onPress={() => !busy && void save(m.id)} />
+        ))}
+      </View>
+      <Text style={styles.msg}>{DEMAND_MODES.find((m) => m.id === mode)?.help}</Text>
+      <TextField label="Minutos extra que se avisan" value={extra} onChangeText={setExtra} keyboardType="number-pad" />
+      <Msg msg={msg} />
     </View>
   );
 }

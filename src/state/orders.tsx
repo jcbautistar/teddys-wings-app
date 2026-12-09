@@ -73,6 +73,8 @@ type OrdersContext = {
   markReviewed: (orderId: string) => void;
   /** Tarjeta: le pregunta al servidor (que le pregunta a Mercado Pago) cómo va el pago de ese pedido. */
   checkPayment: (orderId: string) => Promise<void>;
+  /** Cliente (pick up en auto): avisa a la cocina que ya llegó. Devuelve true si quedó avisado. */
+  markArrived: (orderId: string) => Promise<boolean>;
   /** Equipo: ya llegó la primera lista de pedidos del servidor (para no avisar de los que ya estaban). */
   staffLoaded: boolean;
 };
@@ -358,12 +360,30 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [server, refreshMine],
   );
 
+  const markArrived = useCallback(
+    async (orderId: string): Promise<boolean> => {
+      if (!server) {
+        const at = new Date().toISOString();
+        setLocalOrders((prev) => prev.map((o) => (o.id === orderId && o.curbside ? { ...o, curbside: { ...o.curbside, arrivedAt: at } } : o)));
+        return true;
+      }
+      try {
+        const { data, error } = await supabase.rpc('mark_arrived', { p_order: orderId });
+        await refreshAll();
+        return !error && (data === 'ok' || data === 'already');
+      } catch {
+        return false;
+      }
+    },
+    [server, setLocalOrders, refreshAll],
+  );
+
   const orders = server ? remoteOrders : localOrders;
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, staffLoaded }),
-    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, staffLoaded],
+    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded }),
+    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
