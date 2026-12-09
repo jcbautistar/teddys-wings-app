@@ -66,3 +66,8 @@ export function canSwitchToCash(
   const age = now - new Date(o.createdAt).getTime();
   return Number.isFinite(age) && age < CASH_SWITCH_MAX_MIN * 60_000;
 }
+
+/** Pedidos de más de $500 solo se pagan con tarjeta (no se manejan efectivos grandes ni cambio alto). */
+export const CASH_MAX_TOTAL = 500;
+export const cashAllowed = (total: number) => total <= CASH_MAX_TOTAL;
+export const CASH_LIMIT_MESSAGE = `Los pedidos de más de $${CASH_MAX_TOTAL} se pagan solo con tarjeta.`;

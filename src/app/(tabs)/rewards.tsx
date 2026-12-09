@@ -7,6 +7,8 @@ import { canRedeem, formatPoints } from '@/core/rewards';
 import { useRewards } from '@/state/rewards';
 import { Button, Card, Chip, Notice } from '@/ui/components';
 import { rewardImage } from '@/ui/reward-images';
+import { useSession } from '@/state/session';
+import { GuestGate } from '@/ui/GuestGate';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const REASONS: Record<string, string> = {
@@ -17,7 +19,7 @@ const REASONS: Record<string, string> = {
   visit: 'Compra en sucursal',
 };
 
-export default function RewardsScreen() {
+function RewardsScreenInner() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { balance, ledger, addTestPoints, canAddTestPoints, activeReward, selectReward, clearReward, catalog, catalogLoading, pointsPer10 } = useRewards();
@@ -194,3 +196,9 @@ const styles = StyleSheet.create({
   entryDate: { fontSize: font.small, color: colors.textSoft },
   entryDelta: { fontSize: font.h3, fontWeight: '800' },
 });
+
+export default function RewardsScreen() {
+  const { user } = useSession();
+  if (!user) return <GuestGate emoji="⭐" title="Tus puntos" text="Crea tu cuenta para juntar puntos con cada pedido y canjearlos por comida gratis." />;
+  return <RewardsScreenInner />;
+}

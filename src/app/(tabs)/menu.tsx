@@ -49,7 +49,7 @@ export default function MenuScreen() {
       <View style={styles.header}>
         <Logo size={48} />
         <View style={{ marginLeft: space.md, flex: 1 }}>
-          <Text style={styles.hello}>Hola, {user?.name.split(' ')[0]}</Text>
+          <Text style={styles.hello}>{user ? `Hola, ${user.name.split(' ')[0]}` : '¡Bienvenido!'}</Text>
           <Pressable
             onPress={() => router.push('/branch')}
             accessibilityRole="button"

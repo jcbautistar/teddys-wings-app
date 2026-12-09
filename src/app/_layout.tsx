@@ -38,15 +38,19 @@ function Navigation() {
 
   return (
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
-      <Stack.Protected guard={!!user && !needsProfile}>
+      {/* Ver el menú, armar el pedido y leer el aviso de privacidad no requiere cuenta (App Store 5.1.1v). */}
+      <Stack.Protected guard={!needsProfile}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="product/[id]" options={{ ...header, title: '' }} />
         <Stack.Screen name="cart" options={{ ...header, title: 'Tu pedido' }} />
+        <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
+        <Stack.Screen name="aviso-privacidad" options={{ ...header, title: 'Aviso de privacidad' }} />
+      </Stack.Protected>
+      {/* Hacer el pedido y todo lo de la cuenta sí necesita sesión. */}
+      <Stack.Protected guard={!!user && !needsProfile}>
         <Stack.Screen name="checkout" options={{ ...header, title: 'Finalizar pedido' }} />
         <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
         <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
-        <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
-        <Stack.Screen name="aviso-privacidad" options={{ ...header, title: 'Aviso de privacidad' }} />
         <Stack.Screen name="tarjeta" options={{ ...header, title: 'Mi tarjeta' }} />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>

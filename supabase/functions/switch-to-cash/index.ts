@@ -11,7 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { closedMessage, isOpenAt } from '../../../src/core/hours';
 import { mpErrorSummary, mpVerdict } from '../../../src/core/mercadopago';
-import { validateCashChangeFor } from '../../../src/core/payment';
+import { CASH_LIMIT_MESSAGE, cashAllowed, validateCashChangeFor } from '../../../src/core/payment';
 import { findOrderableBranch } from '../../../src/core/place-order';
 import { applyMpOrder, getMpOrder, hasMpToken, mpRequest } from '../_shared/mp';
 
@@ -75,6 +75,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // 3) Monto y horario (igual que al hacer un pedido nuevo: en efectivo solo se pide cuando la sucursal está abierta).
+    if (!cashAllowed(order.total)) return fail(422, 'cash', CASH_LIMIT_MESSAGE);
     const problem = validateCashChangeFor(order.total, changeText);
     if (problem) return fail(422, 'cash', problem);
     const cashChangeFor = changeText.trim() === '' ? null : Number(changeText.replace(/\D/g, ''));

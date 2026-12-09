@@ -9,9 +9,10 @@ import { useCart } from '@/state/cart';
 import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
 import { DeleteAccount } from '@/ui/DeleteAccount';
+import { GuestGate } from '@/ui/GuestGate';
 import { colors, font, space } from '@/ui/theme';
 
-export default function AccountScreen() {
+function AccountScreenInner() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user, staff, isDemo, signOut } = useSession();
@@ -102,3 +103,9 @@ const styles = StyleSheet.create({
   line: { fontSize: font.body, color: colors.textSoft, marginTop: space.xs },
   role: { fontSize: font.body, color: colors.brown, fontWeight: '800', marginTop: space.sm },
 });
+
+export default function AccountScreen() {
+  const { user } = useSession();
+  if (!user) return <GuestGate emoji="👤" title="Mi cuenta" text="Crea tu cuenta o inicia sesión para guardar tus datos y hacer pedidos." />;
+  return <AccountScreenInner />;
+}

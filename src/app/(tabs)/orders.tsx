@@ -5,12 +5,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { formatMXN } from '@/core/money';
 import { isActive, orderStatusText, type Order } from '@/core/orders';
 import { useOrders } from '@/state/orders';
+import { useSession } from '@/state/session';
+import { GuestGate } from '@/ui/GuestGate';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-export default function OrdersScreen() {
+function OrdersScreenInner() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { orders } = useOrders();
@@ -99,3 +101,9 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: font.h3, fontWeight: '800', color: colors.brown, marginTop: space.md },
   emptySub: { fontSize: font.body - 1, color: colors.textSoft, marginTop: space.xs },
 });
+
+export default function OrdersScreen() {
+  const { user } = useSession();
+  if (!user) return <GuestGate emoji="🧾" title="Tus pedidos" text="Crea tu cuenta o inicia sesión para hacer pedidos y seguirlos aquí." />;
+  return <OrdersScreenInner />;
+}

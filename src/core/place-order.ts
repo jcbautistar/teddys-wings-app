@@ -15,7 +15,7 @@ import { closedMessage, isOpenAt } from './hours';
 import { PRODUCTS_BY_ID } from './menu-data';
 import { normalizeSelection, validateSelection } from './options';
 import { computeTotals, rewardLine, toOrderLines, type OrderLine, type OrderMode } from './orders';
-import { validateCashChangeFor, type PaymentMethod } from './payment';
+import { CASH_LIMIT_MESSAGE, cashAllowed, validateCashChangeFor, type PaymentMethod } from './payment';
 import { canRedeem, getReward, isRewardReady } from './rewards';
 import type { CartLine, LatLng, Reward, Selection } from './types';
 import { isMxPhone, normalizePhone } from './validation';
@@ -334,6 +334,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   let pendingPayment = false;
   if (method === 'cash') {
     if (!CASH_PAYMENTS_ENABLED) return fail('cash', 'Por ahora no recibimos pagos en efectivo.');
+    if (!cashAllowed(total)) return fail('cash', CASH_LIMIT_MESSAGE);
     const problem = validateCashChangeFor(total, req.payment.cashChangeFor === undefined ? '' : String(req.payment.cashChangeFor));
     if (problem) return fail('cash', problem);
     cashChangeFor = req.payment.cashChangeFor ?? null;

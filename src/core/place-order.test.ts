@@ -301,3 +301,18 @@ describe('buildOrder: el servidor calcula todo', () => {
     });
   });
 });
+
+describe('pedidos de más de $500', () => {
+  const big = (qty: number, method: 'cash' | 'card') =>
+    base({ lines: [{ productId: 'teddy-burger', selection: {}, quantity: qty }], payment: method === 'cash' ? { method, cashChangeFor: 2000 } : { method } });
+  it('efectivo: se rechaza si el total pasa de $500', () => {
+    const r = buildOrder(big(7, 'cash'), ctx()); // 7 × $79 = $553
+    expect(r).toMatchObject({ ok: false, code: 'cash' });
+  });
+  it('efectivo: hasta $500 sigue permitido', () => {
+    expect(buildOrder(big(6, 'cash'), ctx()).ok).toBe(true); // $474
+  });
+  it('tarjeta: sin límite', () => {
+    expect(buildOrder(big(7, 'card'), ctx({ cardProvider: 'mercadopago' })).ok).toBe(true);
+  });
+});

@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { formatMXN } from '@/core/money';
 import type { Order } from '@/core/orders';
-import { canSwitchToCash, cashInstruction, parseCashAmount, validateCashChangeFor } from '@/core/payment';
+import { cashAllowed, canSwitchToCash, cashInstruction, parseCashAmount, validateCashChangeFor } from '@/core/payment';
 import { useOrders } from '@/state/orders';
 import { CashFields } from '@/ui/CashFields';
 import { Button, Notice } from '@/ui/components';
@@ -21,7 +21,7 @@ export function SwitchToCash({ order, onDone }: { order: Order; onDone?: () => v
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (!server || !canSwitchToCash(order)) return null;
+  if (!server || !canSwitchToCash(order) || !cashAllowed(order.total)) return null;
 
   if (!open) {
     return <Button label="¿Problemas con tu tarjeta? Pagar en efectivo" variant="ghost" onPress={() => setOpen(true)} />;

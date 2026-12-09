@@ -8,7 +8,7 @@ import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { computeTotals, rewardLine, toOrderLines } from '@/core/orders';
 import { formatPoints } from '@/core/rewards';
-import { cashInstruction, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
+import { CASH_LIMIT_MESSAGE, cashAllowed, cashInstruction, parseCashAmount, validateCashChangeFor, type PaymentMethod } from '@/core/payment';
 import { buildPlaceRequest } from '@/core/server-orders';
 import { useBranch } from '@/state/branch';
 import { useCardProvider } from '@/state/card-provider';
@@ -53,7 +53,8 @@ export default function PaymentScreen() {
   const clientRefs = useRef<Record<PaymentMethod, string>>({ card: newClientRef(), cash: newClientRef() });
 
   // Si la tarjeta falla, baja solo hasta la opción de pagar en efectivo para que no quede escondida detrás del botón.
-  const showCashOffer = method === 'card' && CASH_PAYMENTS_ENABLED && (declined || !!placeError);
+  const cashOk = CASH_PAYMENTS_ENABLED && cashAllowed(computeTotals(subtotal, draft?.discount ?? 0, 0, pointsPer10).total);
+  const showCashOffer = method === 'card' && cashOk && (declined || !!placeError);
   useEffect(() => {
     if (!showCashOffer) return;
     const t = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 150);
@@ -166,7 +167,8 @@ export default function PaymentScreen() {
           ) : null}
         </Card>
 
-        {CASH_PAYMENTS_ENABLED ? (
+        {CASH_PAYMENTS_ENABLED && !cashOk ? <Notice>{CASH_LIMIT_MESSAGE}</Notice> : null}
+        {cashOk ? (
           <>
             <Text style={styles.section}>¿Cómo vas a pagar?</Text>
             <PayOption
