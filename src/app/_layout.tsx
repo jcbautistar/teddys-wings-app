@@ -10,6 +10,7 @@ import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
 import { OrderAlertsProvider } from '@/state/order-alerts';
 import { OrdersProvider } from '@/state/orders';
+import { PushRegistration } from '@/state/push';
 import { RewardsProvider } from '@/state/rewards';
 import { SessionProvider, useSession } from '@/state/session';
 import { Logo } from '@/ui/components';
@@ -80,6 +81,7 @@ export default function RootLayout() {
                 <OrdersProvider>
                   <OrderAlertsProvider>
                     <CheckoutProvider>
+                      <PushRegistration />
                       <Navigation />
                     </CheckoutProvider>
                   </OrderAlertsProvider>

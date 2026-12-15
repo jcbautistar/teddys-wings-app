@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "241061104419",
+    "project_id": "teddys-wings",
+    "storage_bucket": "teddys-wings.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:241061104419:android:e634a2b172c2b8f0bdda96",
+        "android_client_info": {
+          "package_name": "com.teddyswings.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDrkQYpB5j-pgOAPYiJUL5V17aFM8nEZgs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
