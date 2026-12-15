@@ -1,6 +1,6 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeCar, formatEta } from '@/core/curbside';
 import { BRANCH } from '@/core/config';
@@ -90,6 +90,16 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           {order.mode === 'delivery' ? '🏍️ A domicilio' : '🛍️ Recoger en sucursal'} · {isCash(order) ? '💵 Efectivo' : '💳 Pagado'}
         </Text>
         <Text style={styles.customer}>{order.contact.name}</Text>
+        {order.contact.phone ? (
+          <Pressable
+            onPress={() => void Linking.openURL(`tel:+52${order.contact.phone}`)}
+            accessibilityRole="link"
+            accessibilityLabel={`Llamar a ${order.contact.name}`}
+            hitSlop={8}
+          >
+            <Text style={styles.phone}>📞 {formatPhone(order.contact.phone)} · toca para llamar</Text>
+          </Pressable>
+        ) : null}
         {order.curbside ? (
           <Text style={styles.meta}>
             🚗 Pick up en auto: {describeCar(order.curbside)} · llega {formatEta(order.curbside.etaAt, BRANCH.schedule.utcOffsetHours)}
@@ -169,6 +179,8 @@ function SoundBar() {
  * COCINA: pantalla grande para la tablet. Pedidos nuevos arriba (con aviso sonoro que se repite hasta aceptarlos),
  * los que se están preparando después, y abajo un recordatorio de los que ya salieron. La pantalla no se apaga.
  */
+const formatPhone = (p: string) => (p.length === 10 ? `${p.slice(0, 3)} ${p.slice(3, 6)} ${p.slice(6)}` : p);
+
 export function KitchenBoard() {
   const { staffOrders, server } = useOrders();
   const { staff } = useSession();
@@ -254,6 +266,7 @@ const styles = StyleSheet.create({
   agePill: { borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6 },
   ageText: { fontSize: font.body, fontWeight: '800' },
   meta: { fontSize: font.body, fontWeight: '700', color: colors.brown, marginTop: space.xs },
+  phone: { fontSize: font.body, fontWeight: '800', color: colors.brown, marginTop: 2, textDecorationLine: 'underline' },
   customer: { fontSize: font.body, color: colors.textSoft, marginTop: 2 },
   items: { marginTop: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: colors.cream },
   itemName: { fontSize: 22, fontWeight: '800', color: colors.text },

@@ -38,7 +38,7 @@ import { colors, font, radius, space } from '@/ui/theme';
 /** Punto que el cliente marcó a mano en el mapa. */
 type Place = { point: LatLng };
 
-function ModeCard({ title, subtitle, selected, onPress }: { title: string; subtitle: string; selected: boolean; onPress: () => void }) {
+function ModeCard({ title, subtitle, selected, onPress, badge }: { title: string; subtitle: string; selected: boolean; onPress: () => void; badge?: string }) {
   return (
     <Pressable
       onPress={onPress}
@@ -48,7 +48,14 @@ function ModeCard({ title, subtitle, selected, onPress }: { title: string; subti
     >
       <View style={[styles.radio, selected && styles.radioOn]}>{selected ? <View style={styles.radioDot} /> : null}</View>
       <View style={{ flex: 1 }}>
-        <Text style={styles.modeTitle}>{title}</Text>
+        <View style={styles.modeTitleRow}>
+          <Text style={styles.modeTitle}>{title}</Text>
+          {badge ? (
+            <View style={styles.modeBadge}>
+              <Text style={styles.modeBadgeText}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
         <Text style={styles.modeSub}>{subtitle}</Text>
       </View>
     </Pressable>
@@ -238,7 +245,13 @@ export default function CheckoutScreen() {
           </View>
         ) : null}
         <View style={{ height: space.sm }} />
-        <ModeCard title="Recoger en sucursal" subtitle={branch.address} selected={mode === 'pickup'} onPress={() => setMode('pickup')} />
+        <ModeCard
+          title="Recoger en sucursal"
+          badge="Más rápido"
+          subtitle={`Sin esperar al repartidor, tu pedido sale en cuanto está listo · ${branch.address}`}
+          selected={mode === 'pickup'}
+          onPress={() => setMode('pickup')}
+        />
 
         <Text style={[styles.section, { marginTop: space.xl }]}>Tus datos</Text>
         <TextField label="Nombre" value={name} onChangeText={setName} autoCapitalize="words" error={errors.name} />
@@ -573,6 +586,9 @@ const styles = StyleSheet.create({
   tipText: { fontSize: font.body, fontWeight: '700', color: colors.text },
   tipTextOn: { color: colors.brown },
   tipNote: { fontSize: font.small, color: colors.textSoft, marginTop: space.md, lineHeight: 20 },
+  modeTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  modeBadge: { backgroundColor: colors.honey, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  modeBadgeText: { fontSize: 11, fontWeight: '800', color: colors.text },
   pickupBox: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,
