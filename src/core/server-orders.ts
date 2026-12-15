@@ -26,6 +26,7 @@ export type OrderRow = {
   curbside?: { car: string; plate?: string; etaAt: string } | null;
   arrived_at?: string | null;
   scheduled_for?: string | null;
+  parent_number?: string | null;
   total: number;
   points_earned: number;
   contact_name: string;
@@ -67,6 +68,7 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
     tip: row.tip ?? 0,
     curbside: row.curbside ? { ...row.curbside, arrivedAt: row.arrived_at ?? undefined } : undefined,
     scheduledFor: row.scheduled_for ?? undefined,
+    parentNumber: row.parent_number ?? undefined,
     total: row.total,
     pointsEarned: row.points_earned,
     contact: { name: row.contact_name, phone: row.contact_phone },
@@ -125,6 +127,8 @@ export function buildPlaceRequest(input: {
   tip?: number;
   curbside?: { car: string; plate?: string; etaAt: string };
   scheduledFor?: string;
+  /** Adición: id del pedido al que se agrega (el servidor toma modo y datos de entrega de ese pedido). */
+  addToOrderId?: string;
 }): PlaceRequest {
   return {
     clientRef: input.clientRef,
@@ -151,6 +155,7 @@ export function buildPlaceRequest(input: {
     payment: input.payment,
     curbside: input.mode === 'pickup' ? input.curbside : undefined,
     scheduledFor: input.scheduledFor,
+    addToOrderId: input.addToOrderId,
     tip: input.mode === 'delivery' && input.tip && input.tip > 0 ? input.tip : undefined,
   };
 }

@@ -11,6 +11,7 @@ import { formatPoints, pointsForSubtotal } from '@/core/rewards';
 import { useAvailability } from '@/state/availability';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
+import { useCheckout } from '@/state/checkout';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Button, Notice, Stepper } from '@/ui/components';
@@ -24,6 +25,7 @@ export default function CartScreen() {
   const { activeReward, clearReward, pointsPer10 } = useRewards();
   const { soldOut } = useAvailability();
   const { branch } = useBranch();
+  const { addition, setAddition, setDraft } = useCheckout();
 
   if (lines.length === 0) {
     return (
@@ -51,9 +53,26 @@ export default function CartScreen() {
   const gone = new Map(lines.map((l) => [l.id, soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut)]));
   const anyGone = [...gone.values()].some((g) => g.length > 0);
 
+  const goPay = () => {
+    if (!addition) return router.push(user ? '/checkout' : '/register');
+    // Adición: sin dirección, cupón ni propina; el servidor toma esos datos del pedido original.
+    setDraft({ mode: addition.mode, contact: addition.contact, delivery: addition.delivery, discount: 0, addToOrderId: addition.orderId });
+    router.push('/payment');
+  };
+
   return (
     <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 220 }}>
+        {addition ? (
+          <View style={{ marginBottom: space.md }}>
+            <Notice>
+              ➕ Estás agregando a tu pedido {addition.number}. Se cobra aparte y sale junto con el tuyo. Sin costo de envío.
+            </Notice>
+            <Pressable onPress={() => setAddition(null)} hitSlop={10} style={{ alignSelf: 'flex-start', paddingVertical: space.sm }}>
+              <Text style={styles.remove}>Ya no quiero agregar nada</Text>
+            </Pressable>
+          </View>
+        ) : null}
         {lines.map((line) => {
           const product = getProduct(line.productId)!;
           const details = describeSelection(product, line.selection);
@@ -111,13 +130,15 @@ export default function CartScreen() {
           <Text style={styles.sumValue}>{formatMXN(subtotal)}</Text>
         </View>
         {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {formatPoints(points)} puntos</Text> : null}
+        {addition ? null : (
         <Text style={styles.points}>
           {shortfall > 0
             ? `🛵 Te faltan ${formatMXN(shortfall)} para envío gratis a domicilio (desde ${formatMXN(branch.delivery.minOrder)}). También puedes recoger.`
             : '🛵 ¡Ya alcanzas envío gratis a domicilio!'}
         </Text>
+        )}
         <View style={{ height: space.md }} />
-        <Button label={user ? 'Continuar' : 'Crea tu cuenta para pedir'} onPress={() => router.push(user ? '/checkout' : '/register')} disabled={anyGone} />
+        <Button label={user ? 'Continuar' : 'Crea tu cuenta para pedir'} onPress={goPay} disabled={anyGone} />
       </View>
     </View>
   );

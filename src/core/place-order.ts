@@ -51,6 +51,8 @@ export type PlaceRequest = {
   curbside?: { car: string; plate?: string; etaAt: string };
   /** Pedido programado (solo con la tienda cerrada): hora (ISO) en que lo quiere. */
   scheduledFor?: string;
+  /** Adición: id del pedido original (el servidor lo revisa y toma de él modo y datos de entrega). */
+  addToOrderId?: string;
 };
 
 /** Lo que el servidor sabe y la app no puede cambiar. */
@@ -74,6 +76,8 @@ export type PlaceContext = {
   testPaymentRef: string;
   /** Quién cobra las tarjetas: 'simulated' (pruebas) o 'mercadopago' (cobro real). Sin dato = simulado. */
   cardProvider?: 'simulated' | 'mercadopago';
+  /** Es una adición a un pedido ya hecho: no se revisa horario ni mínimo de envío, no hay envío, propina, cupón ni recompensa. */
+  addition?: { parentId: string; parentNumber: string };
 };
 
 export type PlaceErrorCode =
@@ -106,6 +110,8 @@ export type OrderRecord = {
   tip: number;
   curbside: { car: string; plate?: string; etaAt: string } | null;
   scheduledFor: string | null;
+  parentOrderId: string | null;
+  parentNumber: string | null;
   total: number;
   pointsEarned: number;
   contactName: string;
@@ -254,6 +260,10 @@ export function parsePlaceRequest(raw: unknown): { ok: true; request: PlaceReque
   const scheduledFor = typeof raw.scheduledFor === 'string' && Number.isFinite(Date.parse(raw.scheduledFor)) ? new Date(raw.scheduledFor).toISOString() : undefined;
   if (raw.scheduledFor !== undefined && raw.scheduledFor !== null && !scheduledFor) return fail('bad_request', BAD);
 
+  const addToOrderId =
+    typeof raw.addToOrderId === 'string' && /^[0-9a-f-]{36}$/i.test(raw.addToOrderId) ? raw.addToOrderId : undefined;
+  if (raw.addToOrderId !== undefined && raw.addToOrderId !== null && !addToOrderId) return fail('bad_request', BAD);
+
   const tip = cleanTip(raw.tip);
   if (tip === null) return fail('bad_request', 'La propina no es válida.');
 
@@ -283,6 +293,7 @@ export function parsePlaceRequest(raw: unknown): { ok: true; request: PlaceReque
       tip: tip > 0 ? tip : undefined,
       curbside,
       scheduledFor,
+      addToOrderId,
     },
   };
 }
@@ -302,7 +313,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   // Horario: abierto = pedido normal. Cerrado = solo si programó una hora válida (la cuenta de revisión y el modo de prueba también pueden pedir ya).
   const openNow = isOpenAt(ctx.now, branch.schedule);
   let scheduledFor: string | null = null;
-  if (!openNow) {
+  if (!openNow && !ctx.addition) {
     if (req.scheduledFor) {
       if (!scheduleValid(req.scheduledFor, ctx.now, branch.schedule)) return fail('closed', 'Esa hora ya no está disponible. Elige otra.');
       scheduledFor = new Date(req.scheduledFor).toISOString();
@@ -329,7 +340,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   // Cupón.
   let discount = 0;
   let couponCode: string | null = null;
-  if (req.couponCode) {
+  if (req.couponCode && !ctx.addition) {
     const c = applyCoupon(req.couponCode, subtotal, ctx.coupons, ctx.now);
     if (!c.ok) return fail('coupon', c.reason);
     discount = c.discount;
@@ -338,7 +349,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
 
   // Recompensa con puntos (va gratis; los puntos se descuentan al crear el pedido).
   let reward: OrderRecord['reward'] = null;
-  if (req.reward) {
+  if (req.reward && !ctx.addition) {
     const r = getReward(req.reward.id, ctx.rewards);
     if (!r || !isRewardReady(r, req.reward.choice)) return fail('points', 'Esa recompensa ya no está disponible. Elígela de nuevo.');
     if (!canRedeem(ctx.pointsBalance, r)) return fail('points', 'Ya no te alcanzan los puntos para esa recompensa.');
@@ -355,7 +366,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
       return fail('zone', `Tu ubicación está fuera de la zona de entrega (${branch.delivery.radiusKm} km). Puedes recoger en la sucursal.`);
     }
     // Pedido mínimo para envío gratis: se mide con lo que realmente paga de comida (ya con cupón).
-    const short = deliveryShortfall(Math.max(subtotal - discount, 0), branch.delivery.minOrder);
+    const short = ctx.addition ? 0 : deliveryShortfall(Math.max(subtotal - discount, 0), branch.delivery.minOrder);
     if (short > 0) return fail('delivery_min', minOrderMessage(branch.delivery.minOrder, short));
     delivery = {
       street: d.street,
@@ -370,14 +381,14 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
 
   // Pick up en auto: la hora de llegada es la programada, o debe estar cerca de ahora.
   let curbside: OrderRecord['curbside'] = null;
-  if (req.mode === 'pickup' && req.curbside) {
+  if (req.mode === 'pickup' && req.curbside && !ctx.addition) {
     const etaAt = scheduledFor ?? req.curbside.etaAt;
     if (!scheduledFor && !etaInRange(etaAt, ctx.now)) return fail('bad_request', 'Esa hora de llegada ya pasó. Elige otra.');
     curbside = { car: req.curbside.car, plate: req.curbside.plate, etaAt };
   }
 
   // Propina: solo en pedidos a domicilio.
-  const tip = req.mode === 'delivery' ? (req.tip ?? 0) : 0;
+  const tip = req.mode === 'delivery' && !ctx.addition ? (req.tip ?? 0) : 0;
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0, ctx.pointsPer10, tip);
 
   // Forma de pago.
@@ -415,6 +426,8 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
       tip,
       curbside,
       scheduledFor,
+      parentOrderId: ctx.addition?.parentId ?? null,
+      parentNumber: ctx.addition?.parentNumber ?? null,
       total,
       pointsEarned,
       contactName: req.contact.name,

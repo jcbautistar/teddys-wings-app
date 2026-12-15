@@ -361,3 +361,47 @@ describe('pedidos programados y pick up en auto', () => {
     expect(buildOrder(base({ curbside: car('2026-01-01T00:00:00Z') }), ctx()).ok).toBe(false);
   });
 });
+
+describe('adición a un pedido ya hecho', () => {
+  const addition = { parentId: '123e4567-e89b-12d3-a456-426614174000', parentNumber: 'TW-101' };
+  const POINT = { lat: CENTER.lat, lng: CENTER.lng };
+  const delivery = { street: 'Calle 1', colonia: 'Centro', point: POINT };
+
+  it('se acepta addToOrderId solo si parece un id', () => {
+    const good = { clientRef: 'ref-12345678', branchId: 'calimaya', mode: 'pickup', lines: [{ productId: 'teddy-burger', selection: {}, quantity: 1 }], contact: { name: 'Mario', phone: '7221234567' }, payment: { method: 'cash' } };
+    const r = parsePlaceRequest({ ...good, addToOrderId: addition.parentId });
+    expect(r.ok && r.request.addToOrderId).toBe(addition.parentId);
+    expect(parsePlaceRequest({ ...good, addToOrderId: 'hola' }).ok).toBe(false);
+  });
+
+  it('una adición chica a domicilio no tiene mínimo, envío, propina ni cupón, y queda ligada al original', () => {
+    const r = ok(
+      buildOrder(
+        base({ mode: 'delivery', delivery, tip: 30, couponCode: 'X', reward: { id: 'r' }, payment: { method: 'cash' } }),
+        ctx({ addition, coupons: SAMPLE_COUPONS }),
+      ),
+    );
+    expect(r.record.deliveryFee).toBe(0);
+    expect(r.record.tip).toBe(0);
+    expect(r.record.discount).toBe(0);
+    expect(r.record.reward).toBeNull();
+    expect(r.record.parentOrderId).toBe(addition.parentId);
+    expect(r.record.parentNumber).toBe('TW-101');
+    expect(r.record.total).toBe(r.record.subtotal);
+  });
+
+  it('un pedido normal chico a domicilio sí se rechaza por el mínimo', () => {
+    const r = buildOrder(base({ mode: 'delivery', delivery }), ctx());
+    expect(r.ok).toBe(false);
+  });
+
+  it('no se revisa el horario en una adición (el original ya se hizo abierto)', () => {
+    expect(ok(buildOrder(base(), ctx({ now: MONDAY, addition }))).record.parentOrderId).toBe(addition.parentId);
+    expect(buildOrder(base(), ctx({ now: MONDAY })).ok).toBe(false);
+  });
+
+  it('lo agotado se sigue respetando', () => {
+    const r = buildOrder(base(), ctx({ addition, soldOut: ['teddy-burger'] }));
+    expect(r.ok).toBe(false);
+  });
+});

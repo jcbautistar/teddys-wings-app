@@ -16,6 +16,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { parseCoupon, SAMPLE_COUPONS } from '../../../src/core/coupons';
 import { mpErrorSummary, buildMpOrderBody, parseMpOrder, sanitizeReturnOrigin } from '../../../src/core/mercadopago';
+import { ADD_WINDOW_MINUTES } from '../../../src/core/addition';
 import { buildOrder, findOrderableBranch, parsePlaceRequest } from '../../../src/core/place-order';
 import { rewardFromRow } from '../../../src/core/rewards';
 import { hasMpToken, mpRequest } from '../_shared/mp';
@@ -89,8 +90,42 @@ Deno.serve(async (req: Request) => {
     }
     const parsed = parsePlaceRequest(body);
     if (!parsed.ok) return json(400, parsed);
-    const request = parsed.request;
+    let request = parsed.request;
     const returnOrigin = sanitizeReturnOrigin((body as { returnOrigin?: unknown })?.returnOrigin);
+
+    // 2b) Adición a un pedido ya hecho: se revisa el original y de ÉL se toman sucursal, modo y datos de entrega (la app no decide eso).
+    let addition: { parentId: string; parentNumber: string } | undefined;
+    if (request.addToOrderId) {
+      const { data: parent } = await admin
+        .from('orders')
+        .select('id, number, branch_id, mode, status, payment_state, created_at, contact_name, contact_phone, delivery, parent_order_id')
+        .eq('id', request.addToOrderId)
+        .eq('customer_id', userId)
+        .maybeSingle();
+      const windowMs = ADD_WINDOW_MINUTES * 60_000;
+      const valid =
+        !!parent &&
+        !parent.parent_order_id &&
+        ['received', 'preparing'].includes(parent.status) &&
+        ['paid', 'on_delivery'].includes(parent.payment_state) &&
+        Date.now() - Date.parse(parent.created_at) < windowMs;
+      if (!valid) {
+        return json(422, { ok: false, code: 'addition_closed', message: 'Ya pasó el tiempo para agregar productos a ese pedido. Puedes hacer un pedido nuevo.' });
+      }
+      addition = { parentId: parent.id, parentNumber: parent.number };
+      request = {
+        ...request,
+        branchId: parent.branch_id,
+        mode: parent.mode,
+        contact: { name: parent.contact_name, phone: parent.contact_phone },
+        delivery: parent.mode === 'delivery' ? parent.delivery : undefined,
+        curbside: undefined,
+        scheduledFor: undefined,
+        couponCode: undefined,
+        reward: undefined,
+        tip: undefined,
+      };
+    }
 
     // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos, pedidos abiertos,
     //    las recompensas y el valor de los puntos que define el dueño, y el cupón que escribió el cliente (con sus usos).
@@ -132,6 +167,7 @@ Deno.serve(async (req: Request) => {
       coupons: [...(dbCoupon ? [dbCoupon] : []), ...(testMode ? SAMPLE_COUPONS : [])],
       rewards: (rewardRows.data ?? []).map((r: unknown) => rewardFromRow(r)),
       pointsPer10: typeof per10 === 'number' && per10 >= 1 ? per10 : 10,
+      addition,
       testPaymentRef: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     });
     if (!built.ok) return json(422, built);

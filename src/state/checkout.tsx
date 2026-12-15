@@ -15,15 +15,32 @@ export type CheckoutDraft = {
   tip?: number;
   scheduledFor?: string;
   curbside?: { car: string; plate?: string; etaAt: string };
+  /** Adición: id del pedido al que se está agregando (el servidor toma de él modo y entrega). */
+  addToOrderId?: string;
 };
 
-type CheckoutContext = { draft: CheckoutDraft | null; setDraft: (d: CheckoutDraft | null) => void };
+/** Pedido al que el cliente está agregando productos ahora mismo. */
+export type AdditionTarget = {
+  orderId: string;
+  number: string;
+  mode: OrderMode;
+  contact: { name: string; phone: string };
+  delivery?: CheckoutDraft['delivery'];
+};
+
+type CheckoutContext = {
+  draft: CheckoutDraft | null;
+  setDraft: (d: CheckoutDraft | null) => void;
+  addition: AdditionTarget | null;
+  setAddition: (a: AdditionTarget | null) => void;
+};
 
 const Ctx = createContext<CheckoutContext | null>(null);
 
 export function CheckoutProvider({ children }: { children: ReactNode }) {
   const [draft, setDraft] = useState<CheckoutDraft | null>(null);
-  const value = useMemo(() => ({ draft, setDraft }), [draft]);
+  const [addition, setAddition] = useState<AdditionTarget | null>(null);
+  const value = useMemo(() => ({ draft, setDraft, addition, setAddition }), [draft, addition]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

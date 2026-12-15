@@ -36,7 +36,7 @@ export default function PaymentScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { lines, subtotal, clear } = useCart();
-  const { draft, setDraft } = useCheckout();
+  const { draft, setDraft, setAddition } = useCheckout();
   const { place, server } = useOrders();
   const provider = useCardProvider(server);
   const { branch } = useBranch();
@@ -85,7 +85,7 @@ export default function PaymentScreen() {
     busy.current = true;
     setPlacing(true);
     setPlaceError(null);
-    const reward = activeReward; // se fija aquí: el canje se descuenta solo con el pedido hecho
+    const reward = draft.addToOrderId ? null : activeReward; // se fija aquí: el canje se descuenta solo con el pedido hecho
     const cashChangeFor = paidWith === 'cash' ? (parseCashAmount(cashWith) ?? undefined) : undefined;
     const res = await place({
       // Con cuenta real el servidor vuelve a calcular todo; esta vista previa solo se usa en "Probar sin cuenta".
@@ -124,6 +124,7 @@ export default function PaymentScreen() {
         tip: draft.tip,
         curbside: draft.curbside,
         scheduledFor: draft.scheduledFor,
+        addToOrderId: draft.addToOrderId,
       }),
       // Mercado Pago regresa al cliente a esta misma app web (en iOS/Android, a la dirección configurada).
       returnOrigin: Platform.OS === 'web' ? window.location.origin : WEB_URL || undefined,
@@ -137,11 +138,12 @@ export default function PaymentScreen() {
       return;
     }
     const order = res.order;
-    redeemActive(order.id);
+    if (!draft.addToOrderId) redeemActive(order.id);
     // Tarjeta simulada: los puntos se dan al aprobarse; con Mercado Pago, al confirmarse el pago; en efectivo, al entregar.
     if (paidWith === 'card' && !res.checkoutUrl) earnFromOrder(subtotal - draft.discount, order.id);
     clear();
     setDraft(null);
+    setAddition(null);
     router.dismissAll();
     router.push({ pathname: '/order/[id]', params: { id: order.id } });
     // Tarjeta real: el pedido ya existe "esperando pago"; ahora se lleva al cliente a pagar en Mercado Pago.
@@ -159,7 +161,10 @@ export default function PaymentScreen() {
               ? `${draft.delivery.street}, ${draft.delivery.colonia}`
               : branch.address}
           </Text>
-          {activeReward ? (
+          {draft.addToOrderId ? (
+            <Text style={[styles.small, { marginTop: space.sm }]}>➕ Se agrega a tu pedido anterior. Sin costo de envío.</Text>
+          ) : null}
+          {activeReward && !draft.addToOrderId ? (
             <Text style={[styles.small, { marginTop: space.sm }]}>
               🎁 {activeReward.reward.name}
               {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{formatPoints(activeReward.reward.points)} puntos

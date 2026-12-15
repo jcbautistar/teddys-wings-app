@@ -70,6 +70,11 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           <Text style={styles.newBandText}>🔔 PEDIDO NUEVO</Text>
         </View>
       ) : null}
+      {order.parentNumber ? (
+        <View style={styles.newBand}>
+          <Text style={styles.newBandText}>➕ ADICIÓN al pedido {order.parentNumber}: va junto con ese pedido</Text>
+        </View>
+      ) : null}
       {order.curbside?.arrivedAt ? (
         <View style={styles.arrivedBand}>
           <Text style={styles.arrivedText}>🚗 YA LLEGÓ · llévale su pedido</Text>

@@ -12,7 +12,10 @@ import { describeCar, formatEta } from '@/core/curbside';
 import { scheduledLabel } from '@/core/scheduled';
 import { cashInstruction, cashPending, changeDue, isCash } from '@/core/payment';
 import { formatPoints } from '@/core/rewards';
+import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
+import { useNow } from '@/state/use-now';
+import { ADD_WINDOW_MINUTES, additionSecondsLeft, canAddToOrder, formatCountdown } from '@/core/addition';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
@@ -27,6 +30,8 @@ export default function OrderScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { orders, server, advance, setAccess, markReviewed, checkPayment, markArrived } = useOrders();
+  const { setAddition } = useCheckout();
+  const now = useNow(1000);
   const [arriving, setArriving] = useState(false);
   const [arriveError, setArriveError] = useState(false);
   const order = orders.find((o) => o.id === id);
@@ -170,6 +175,36 @@ export default function OrderScreen() {
           <View style={{ height: space.md }} />
           <Button label={order.reviewed ? '⭐ Calificar de nuevo en Google' : '⭐ Calificar en Google'} onPress={rate} />
           <Text style={styles.thanksSmall}>Sucursal {branch.name}</Text>
+        </View>
+      ) : null}
+      {server && canAddToOrder(order, now) ? (
+        <View style={styles.addBox}>
+          <Text style={styles.addTitle}>¿Se te olvidó algo?</Text>
+          <Text style={styles.addText}>
+            Puedes agregar productos a este pedido durante {formatCountdown(additionSecondsLeft(order.createdAt, now))} min más (tienes {ADD_WINDOW_MINUTES} minutos desde que lo hiciste). Se cobra aparte y sale junto con tu pedido, sin costo de envío.
+          </Text>
+          <View style={{ height: space.sm }} />
+          <Button
+            label="➕ Agregar algo a mi pedido"
+            variant="honey"
+            onPress={() => {
+              setAddition({
+                orderId: order.id,
+                number: order.number,
+                mode: order.mode,
+                contact: order.contact,
+                delivery: order.delivery
+                  ? { street: order.delivery.street, colonia: order.delivery.colonia, references: order.delivery.references, point: order.delivery.point, distanceKm: order.delivery.distanceKm, pinned: order.delivery.pinned, access: order.delivery.access }
+                  : undefined,
+              });
+              router.dismissTo('/(tabs)/menu');
+            }}
+          />
+        </View>
+      ) : null}
+      {order.parentNumber ? (
+        <View style={styles.addBox}>
+          <Text style={styles.addText}>➕ Esto es una adición a tu pedido {order.parentNumber}. Usa el mismo código de entrega.</Text>
         </View>
       ) : null}
       {delivered ? <RateOrder order={order} /> : null}
@@ -395,6 +430,9 @@ export default function OrderScreen() {
 }
 
 const styles = StyleSheet.create({
+  addBox: { backgroundColor: '#FFF1CC', borderRadius: radius.lg, padding: space.lg, marginTop: space.lg, borderWidth: 1, borderColor: colors.honey },
+  addTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
+  addText: { fontSize: font.body, color: colors.text, marginTop: space.xs },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   title: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   number: { fontSize: font.body, fontWeight: '700', color: colors.textSoft },

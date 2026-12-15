@@ -35,6 +35,8 @@ export type Order = {
   tip?: number;
   /** Pick up en auto: datos del auto, hora de llegada y cuándo avisó "Ya llegué". */
   curbside?: { car: string; plate?: string; etaAt: string; arrivedAt?: string };
+  /** Si es una adición (algo que se agregó a otro pedido): número del pedido original. */
+  parentNumber?: string;
   /** Pedido programado: hora para la que lo quiere (ISO). */
   scheduledFor?: string;
   total: number;
