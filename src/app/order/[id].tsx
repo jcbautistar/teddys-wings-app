@@ -16,6 +16,7 @@ import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
+import { RateOrder } from '@/ui/RateOrder';
 import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -170,6 +171,7 @@ export default function OrderScreen() {
           <Text style={styles.thanksSmall}>Sucursal {branch.name}</Text>
         </View>
       ) : null}
+      {delivered ? <RateOrder order={order} /> : null}
 
       {active && !pending ? (
         <View style={styles.codeBox}>
