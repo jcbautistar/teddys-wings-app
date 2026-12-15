@@ -53,7 +53,8 @@ export default function PaymentScreen() {
   const clientRefs = useRef<Record<PaymentMethod, string>>({ card: newClientRef(), cash: newClientRef() });
 
   // Si la tarjeta falla, baja solo hasta la opción de pagar en efectivo para que no quede escondida detrás del botón.
-  const showCashOffer = method === 'card' && CASH_PAYMENTS_ENABLED && (declined || !!placeError);
+  const cashOk = CASH_PAYMENTS_ENABLED;
+  const showCashOffer = method === 'card' && cashOk && (declined || !!placeError);
   useEffect(() => {
     if (!showCashOffer) return;
     const t = setTimeout(() => scroller.current?.scrollToEnd({ animated: true }), 150);
@@ -172,7 +173,7 @@ export default function PaymentScreen() {
           ) : null}
         </Card>
 
-        {CASH_PAYMENTS_ENABLED ? (
+        {cashOk ? (
           <>
             <Text style={styles.section}>¿Cómo vas a pagar?</Text>
             <PayOption

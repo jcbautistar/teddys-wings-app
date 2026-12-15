@@ -66,3 +66,4 @@ export function canSwitchToCash(
   const age = now - new Date(o.createdAt).getTime();
   return Number.isFinite(age) && age < CASH_SWITCH_MAX_MIN * 60_000;
 }
+

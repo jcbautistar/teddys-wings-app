@@ -12,11 +12,13 @@ import { useAvailability } from '@/state/availability';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
 import { useRewards } from '@/state/rewards';
+import { useSession } from '@/state/session';
 import { Button, Notice, Stepper } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function CartScreen() {
   const router = useRouter();
+  const { user } = useSession();
   const insets = useSafeAreaInsets();
   const { lines, subtotal, setQty, clear } = useCart();
   const { activeReward, clearReward, pointsPer10 } = useRewards();
@@ -115,7 +117,7 @@ export default function CartScreen() {
             : '🛵 ¡Ya alcanzas envío gratis a domicilio!'}
         </Text>
         <View style={{ height: space.md }} />
-        <Button label="Continuar" onPress={() => router.push('/checkout')} disabled={anyGone} />
+        <Button label={user ? 'Continuar' : 'Crea tu cuenta para pedir'} onPress={() => router.push(user ? '/checkout' : '/register')} disabled={anyGone} />
       </View>
     </View>
   );

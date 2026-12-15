@@ -84,7 +84,7 @@ export default function HomeScreen() {
               <Logo size={52} />
             </View>
             <View style={{ flex: 1, marginLeft: space.md }}>
-              <Text style={styles.hello}>Hola, {user?.name.split(' ')[0]}</Text>
+              <Text style={styles.hello}>{user ? `Hola, ${user.name.split(' ')[0]}` : '¡Bienvenido!'}</Text>
               <Pressable
                 onPress={() => router.push('/branch')}
                 accessibilityRole="button"

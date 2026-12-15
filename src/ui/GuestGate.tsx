@@ -1,0 +1,32 @@
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { Button } from '@/ui/components';
+import { colors, font, space } from '@/ui/theme';
+
+/** Pantalla para quien está viendo la app sin cuenta: el menú es libre, pero esto necesita cuenta. */
+export function GuestGate({ emoji, title, text }: { emoji: string; title: string; text: string }) {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={[styles.box, { paddingTop: insets.top + space.xxl }]}>
+      <Text style={styles.emoji}>{emoji}</Text>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.text}>{text}</Text>
+      <View style={{ height: space.lg }} />
+      <Button label="Crear mi cuenta" onPress={() => router.push('/register')} />
+      <View style={{ height: space.sm }} />
+      <Button label="Ya tengo cuenta, iniciar sesión" variant="ghost" onPress={() => router.push('/login')} />
+      <View style={{ height: space.sm }} />
+      <Button label="Aviso de privacidad" variant="ghost" onPress={() => router.push('/privacidad')} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { flex: 1, paddingHorizontal: space.lg, alignItems: 'stretch' },
+  emoji: { fontSize: 56, textAlign: 'center' },
+  title: { fontSize: font.h2, fontWeight: '800', color: colors.brown, textAlign: 'center', marginTop: space.md },
+  text: { fontSize: font.body, color: colors.textSoft, textAlign: 'center', marginTop: space.sm, lineHeight: 24 },
+});
