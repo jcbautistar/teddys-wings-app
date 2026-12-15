@@ -9,6 +9,8 @@ import { isKitchenOrder, statusLabel } from '@/core/orders';
 import { isCash } from '@/core/payment';
 import { couponSummary, couponToForm, newRewardId, pointsExample, rewardToForm, validateCouponForm, validatePointsPer10, validateRewardForm, type CouponErrors, type CouponForm, type RewardErrors, type RewardForm } from '@/core/owner-admin';
 import { average } from '@/core/rating';
+import { ADD_STAFF_TEXT, ASSIGNABLE_ROLES, ROLE_HELP, parseTeam, roleLabel, validateTeamEmail, type AssignableRole, type TeamInvite, type TeamMember } from '@/core/team';
+import { BRANCHES } from '@/core/config';
 import { formatPoints } from '@/core/rewards';
 import {
   createCancelCode,
@@ -33,6 +35,7 @@ import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { useNow } from '@/state/use-now';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { MenuEditor } from '@/ui/MenuEditor';
 import { rewardImage } from '@/ui/reward-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -41,11 +44,12 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds'>('rewards');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu'>('menu');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, marginBottom: space.md }}>
+        <Chip label="Menú" selected={section === 'menu'} onPress={() => setSection('menu')} />
         <Chip label="Recompensas" selected={section === 'rewards'} onPress={() => setSection('rewards')} />
         <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
         <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
@@ -53,8 +57,9 @@ export function OwnerPanel() {
         <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
         <Chip label="Reembolsos" selected={section === 'refunds'} onPress={() => setSection('refunds')} />
         <Chip label="Opiniones" selected={section === 'feedback'} onPress={() => setSection('feedback')} />
+        <Chip label="Equipo" selected={section === 'team'} onPress={() => setSection('team')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : <CancelSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : <CancelSection />}
     </View>
   );
 }
@@ -210,6 +215,129 @@ function FeedbackSection() {
             {'★'.repeat(r.order_rating)} {r.comment}
           </Text>
         ))}
+    </View>
+  );
+}
+
+
+/** Equipo: el dueño agrega o quita correos y elige qué rol tiene cada quien. El dueño no se puede cambiar desde aquí. */
+function TeamSection() {
+  const [members, setMembers] = useState<TeamMember[]>([]);
+  const [invites, setInvites] = useState<TeamInvite[]>([]);
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<AssignableRole>('kitchen');
+  const [branchId, setBranchId] = useState(BRANCHES[0].id);
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase.rpc('owner_list_staff');
+    const t = error ? null : parseTeam(data);
+    if (!t) {
+      setMsg({ ok: false, text: 'No pudimos cargar el equipo. Revisa tu internet.' });
+    } else {
+      setMembers(t.members);
+      setInvites(t.invites);
+    }
+    setLoaded(true);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const add = async () => {
+    const problem = validateTeamEmail(email);
+    if (problem) {
+      setMsg({ ok: false, text: problem });
+      return;
+    }
+    setBusy(true);
+    const { data, error } = await supabase.rpc('owner_add_staff', { p_email: email.trim().toLowerCase(), p_role: role, p_branch: branchId });
+    setBusy(false);
+    const status = typeof data === 'string' ? data : '';
+    if (error || !(status in ADD_STAFF_TEXT)) {
+      setMsg({ ok: false, text: 'No se pudo guardar. Inténtalo de nuevo.' });
+      return;
+    }
+    const good = status === 'ok' || status === 'invited';
+    setMsg({ ok: good, text: ADD_STAFF_TEXT[status] });
+    if (good) {
+      setEmail('');
+      await load();
+    }
+  };
+
+  const remove = async (m: TeamMember) => {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('owner_remove_staff', { p_user: m.userId });
+    setBusy(false);
+    if (error || data !== 'ok') {
+      setMsg({ ok: false, text: data === 'is_owner' ? ADD_STAFF_TEXT.is_owner : 'No se pudo quitar. Inténtalo de nuevo.' });
+      return;
+    }
+    setMsg({ ok: true, text: 'Listo: ya no tiene acceso a Modo equipo.' });
+    await load();
+  };
+
+  const cancelInvite = async (i: TeamInvite) => {
+    setBusy(true);
+    const { data, error } = await supabase.rpc('owner_cancel_invite', { p_email: i.email });
+    setBusy(false);
+    if (error || data !== 'ok') {
+      setMsg({ ok: false, text: 'No se pudo cancelar. Inténtalo de nuevo.' });
+      return;
+    }
+    setMsg({ ok: true, text: 'Invitación cancelada.' });
+    await load();
+  };
+
+  const branchName = (id: string | null) => BRANCHES.find((b) => b.id === id)?.name ?? id ?? 'Todas';
+
+  return (
+    <View>
+      <Text style={styles.msg}>
+        Agrega el correo de la persona y elige su rol. Debe usar ese mismo correo en la app. El modo dueño solo lo tienes tú.
+      </Text>
+      <TextField label="Correo de la persona" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="nombre@correo.com" />
+      <Text style={styles.msg}>Rol</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+        {ASSIGNABLE_ROLES.map((r) => (
+          <Chip key={r} label={roleLabel(r)} selected={role === r} onPress={() => setRole(r)} />
+        ))}
+      </View>
+      <Text style={styles.msg}>{ROLE_HELP[role]}</Text>
+      {BRANCHES.length > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          {BRANCHES.map((b) => (
+            <Chip key={b.id} label={b.name} selected={branchId === b.id} onPress={() => setBranchId(b.id)} />
+          ))}
+        </View>
+      ) : null}
+      <Button label={busy ? 'Guardando…' : 'Agregar al equipo'} onPress={add} disabled={busy} />
+      <Msg msg={msg} />
+
+      <Text style={[styles.msg, { fontWeight: '800', marginTop: space.lg }]}>Equipo actual</Text>
+      {!loaded ? <Text style={styles.msg}>Cargando…</Text> : null}
+      {members.map((m) => (
+        <Card key={m.userId}>
+          <Text style={{ fontSize: font.body, fontWeight: '800', color: colors.brown }}>{m.name || m.email}</Text>
+          <Text style={styles.msg}>
+            {m.email} · {roleLabel(m.role)} · {branchName(m.branchId)}
+          </Text>
+          {m.role !== 'owner' ? <Button label="Quitar del equipo" variant="ghost" onPress={() => void remove(m)} disabled={busy} /> : null}
+        </Card>
+      ))}
+      {invites.length > 0 ? <Text style={[styles.msg, { fontWeight: '800' }]}>Invitaciones pendientes</Text> : null}
+      {invites.map((i) => (
+        <Card key={i.email}>
+          <Text style={{ fontSize: font.body, fontWeight: '800', color: colors.brown }}>{i.email}</Text>
+          <Text style={styles.msg}>
+            {roleLabel(i.role)} · {branchName(i.branchId)} · espera a que cree su cuenta y confirme su correo
+          </Text>
+          <Button label="Cancelar invitación" variant="ghost" onPress={() => void cancelInvite(i)} disabled={busy} />
+        </Card>
+      ))}
     </View>
   );
 }

@@ -10,6 +10,7 @@ import { formatPoints } from '@/core/rewards';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
+import { useMenu } from '@/state/menu';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Logo } from '@/ui/components';
@@ -59,7 +60,9 @@ export default function HomeScreen() {
   }, [autoDetect]);
 
   const category = CATEGORIES.find((c) => c.id === categoryId) ?? CATEGORIES[0];
-  const featured = useMemo(() => productsByCategory(category.id).slice(0, FEATURED_COUNT), [category.id]);
+  const { version: menuVersion } = useMenu();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const featured = useMemo(() => productsByCategory(category.id).slice(0, FEATURED_COUNT), [category.id, menuVersion]);
   const open = (p: Product) => router.push({ pathname: '/product/[id]', params: { id: p.id } });
   const goMenu = (cat?: string) => router.navigate(cat ? { pathname: '/menu', params: { cat } } : '/menu');
 

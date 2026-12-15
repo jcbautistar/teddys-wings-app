@@ -18,6 +18,7 @@ import {
 import type { OptionGroup, Selection } from '@/core/types';
 import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
+import { useMenu } from '@/state/menu';
 import { Button, Stepper } from '@/ui/components';
 import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -34,6 +35,7 @@ function groupHint(group: OptionGroup, selection: Selection): string {
 
 export default function ProductScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  useMenu(); // vuelve a dibujar si el dueño cambia el menú
   const product = getProduct(String(id));
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -91,9 +93,9 @@ export default function ProductScreen() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Stack.Screen options={{ title: '' }} />
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: 200 }} keyboardShouldPersistTaps="handled">
-        {productImage(product.id) ? (
+        {productImage(product.id, product.imageUrl) ? (
           <View style={styles.hero}>
-            <Image source={productImage(product.id)} style={styles.heroImg} resizeMode="contain" accessibilityLabel={product.name} />
+            <Image source={productImage(product.id, product.imageUrl)} style={styles.heroImg} resizeMode="contain" accessibilityLabel={product.name} />
           </View>
         ) : null}
         <Text style={styles.name}>{product.name}</Text>

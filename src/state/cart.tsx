@@ -4,6 +4,7 @@ import { addLine, cartCount, cartSubtotal, setQuantity } from '@/core/cart';
 import { getProduct } from '@/core/menu-data';
 import type { CartLine, Product, Selection } from '@/core/types';
 
+import { useMenu } from './menu';
 import { usePersistedState } from './storage';
 
 type CartContext = {
@@ -19,9 +20,11 @@ const Ctx = createContext<CartContext | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [stored, setLines] = usePersistedState<CartLine[]>('tw:cart', []);
+  const { version: menuVersion } = useMenu();
 
   // Si el menú cambia y un producto ya no existe, esa línea se ignora.
-  const lines = useMemo(() => stored.filter((l) => getProduct(l.productId)), [stored]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lines = useMemo(() => stored.filter((l) => getProduct(l.productId)), [stored, menuVersion]);
 
   const add = useCallback(
     (product: Product, selection: Selection, quantity: number, note?: string) =>

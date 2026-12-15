@@ -8,6 +8,7 @@ import { AvailabilityProvider } from '@/state/availability';
 import { BranchProvider } from '@/state/branch';
 import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
+import { MenuProvider } from '@/state/menu';
 import { OrderAlertsProvider } from '@/state/order-alerts';
 import { OrdersProvider } from '@/state/orders';
 import { PushRegistration } from '@/state/push';
@@ -56,7 +57,7 @@ function Navigation() {
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>
         <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
-        <Stack.Screen name="escanear" options={{ ...header, title: 'Sumar puntos' }} />
+        <Stack.Screen name="escanear" options={{ ...header, title: 'Venta en mesa' }} />
       </Stack.Protected>
       {/* Primera vez: falta su nombre y celular. */}
       <Stack.Protected guard={!!user && needsProfile}>
@@ -73,24 +74,26 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SessionProvider>
-        <BranchProvider>
-          <AvailabilityProvider>
-            <CartProvider>
-              <RewardsProvider>
-                <OrdersProvider>
-                  <OrderAlertsProvider>
-                    <CheckoutProvider>
-                      <PushRegistration />
-                      <Navigation />
-                    </CheckoutProvider>
-                  </OrderAlertsProvider>
-                </OrdersProvider>
-              </RewardsProvider>
-            </CartProvider>
-          </AvailabilityProvider>
-        </BranchProvider>
-      </SessionProvider>
+      <MenuProvider>
+        <SessionProvider>
+          <BranchProvider>
+            <AvailabilityProvider>
+              <CartProvider>
+                <RewardsProvider>
+                  <OrdersProvider>
+                    <OrderAlertsProvider>
+                      <CheckoutProvider>
+                        <PushRegistration />
+                        <Navigation />
+                      </CheckoutProvider>
+                    </OrderAlertsProvider>
+                  </OrdersProvider>
+                </RewardsProvider>
+              </CartProvider>
+            </AvailabilityProvider>
+          </BranchProvider>
+        </SessionProvider>
+      </MenuProvider>
     </SafeAreaProvider>
   );
 }

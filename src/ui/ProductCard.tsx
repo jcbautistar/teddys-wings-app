@@ -13,7 +13,7 @@ export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Produ
   const { add } = useCart();
   const { isSoldOut } = useAvailability();
   const simple = item.optionGroups.length === 0;
-  const photo = productImage(item.id);
+  const photo = productImage(item.id, item.imageUrl);
   const out = isSoldOut(item.id);
   return (
     <Pressable

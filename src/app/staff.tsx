@@ -10,6 +10,7 @@ import { canCollectCash, cashPending, changeDue, isCash } from '@/core/payment';
 import { staffSeesKitchen } from '@/core/new-orders';
 import { nextKitchenStatus } from '@/core/server-orders';
 import { useAvailability } from '@/state/availability';
+import { useMenu } from '@/state/menu';
 import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
@@ -39,6 +40,7 @@ const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok' | 'cash_pending'>, string>
 };
 
 function SoldOutTab() {
+  useMenu(); // vuelve a dibujar si el dueño cambia el menú
   const { soldOut, isSoldOut, toggle, clearAll, error } = useAvailability();
   const [query, setQuery] = useState('');
   const q = norm(query.trim());
@@ -329,7 +331,7 @@ export default function StaffScreen() {
           {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
           <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
-          {canPoints ? <Chip label="Puntos" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}
+          {canPoints ? <Chip label="Mesa" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}
           {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
         </View>
         {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : <DeliveriesTab />}

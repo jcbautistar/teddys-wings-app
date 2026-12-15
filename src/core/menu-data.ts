@@ -13,7 +13,8 @@ export const slug = (s: string) =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
 
-export const CATEGORIES: Category[] = [
+/** Menú que trae la app de fábrica (también es el respaldo si no hay internet la primera vez). */
+export const BUNDLED_CATEGORIES: Category[] = [
   { id: 'burgers', name: 'Hamburguesas', subtitle: '100 g de carne Angus 100% res' },
   { id: 'gourmet', name: 'Gourmet Burgers' },
   { id: 'alitas', name: 'Alitas & Boneless' },
@@ -336,7 +337,7 @@ const postres: Product[] = [
   { id: 'tiramisu', categoryId: 'postres', name: 'Tiramisú', basePrice: 69, optionGroups: [] },
 ];
 
-export const PRODUCTS: Product[] = [
+const BUNDLED_PRODUCTS: Product[] = [
   ...burgers,
   ...gourmet,
   alitas,
@@ -347,7 +348,31 @@ export const PRODUCTS: Product[] = [
   ...postres,
 ];
 
+/**
+ * MENÚ EN USO. Empieza con el de fábrica y se reemplaza con el de la base de datos (`setMenu`) en cuanto llega.
+ * Son los mismos objetos de siempre (se cambian por dentro), así todo el código que los importa ve el menú vigente.
+ */
+export const CATEGORIES: Category[] = [...BUNDLED_CATEGORIES];
+export const PRODUCTS: Product[] = [...BUNDLED_PRODUCTS];
 export const PRODUCTS_BY_ID: Record<string, Product> = Object.fromEntries(PRODUCTS.map((p) => [p.id, p]));
+
+/** Cambia el menú en uso por el que mandó el servidor. Solo recibe lo activo. */
+export function setMenu(categories: Category[], products: Product[]): void {
+  CATEGORIES.splice(0, CATEGORIES.length, ...categories);
+  PRODUCTS.splice(0, PRODUCTS.length, ...products);
+  for (const k of Object.keys(PRODUCTS_BY_ID)) delete PRODUCTS_BY_ID[k];
+  for (const p of products) PRODUCTS_BY_ID[p.id] = p;
+}
+
+/** Vuelve al menú de fábrica (pruebas y modo sin servidor). */
+export const resetMenu = () => setMenu(BUNDLED_CATEGORIES, BUNDLED_PRODUCTS);
+
+/** Opciones que se le pueden dar a un producto NUEVO desde la app del dueño. */
+export const OPTION_TEMPLATES: { id: string; label: string; help: string; build: () => OptionGroup[] }[] = [
+  { id: 'none', label: 'Sin opciones', help: 'Un producto sencillo (bebida, postre…).', build: () => [] },
+  { id: 'burger', label: 'Hamburguesa', help: 'Con la opción de doble carne (+$39) y hacerla combo.', build: () => [dobleCarne(39), ...comboGroups] },
+  { id: 'aderezo', label: 'Con aderezo extra', help: 'Permite agregar aderezos extra (+$15 c/u).', build: () => [aderezoExtra] },
+];
 
 export const getProduct = (id: string): Product | undefined => PRODUCTS_BY_ID[id];
 

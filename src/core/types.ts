@@ -49,6 +49,8 @@ export type Product = {
   description?: string;
   basePrice: number;
   optionGroups: OptionGroup[];
+  /** Foto subida por el dueño (si no hay, se usa la que ya trae la app para ese producto). */
+  imageUrl?: string;
 };
 
 /** groupId -> ids de las opciones elegidas */

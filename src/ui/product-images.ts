@@ -49,8 +49,9 @@ const IMAGES: Record<string, ImageSourcePropType> = {
 
 const CORTE = require('../../assets/products/corte-premium.jpg') as ImageSourcePropType;
 
-/** Foto del producto, o undefined si todavía no tiene. */
-export function productImage(productId: string): ImageSourcePropType | undefined {
+/** Foto del producto, o undefined si todavía no tiene. Si el dueño subió una (`imageUrl`), esa es la que vale. */
+export function productImage(productId: string, imageUrl?: string): ImageSourcePropType | undefined {
+  if (imageUrl) return { uri: imageUrl };
   if (IMAGES[productId]) return IMAGES[productId];
   // Wagyu Cross aún no tiene foto propia: usa la genérica de corte premium.
   if (productId.startsWith('wagyu-cross')) return CORTE;
