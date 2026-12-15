@@ -16,6 +16,7 @@ import { useOrders } from '@/state/orders';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
+import { IssueForCustomer } from '@/ui/IssueForCustomer';
 import { RateOrder } from '@/ui/RateOrder';
 import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
@@ -172,6 +173,7 @@ export default function OrderScreen() {
         </View>
       ) : null}
       {delivered ? <RateOrder order={order} /> : null}
+      {server && (order.status === 'received' || order.status === 'preparing' || order.status === 'cancelled') ? <IssueForCustomer order={order} enabled={server} /> : null}
 
       {active && !pending ? (
         <View style={styles.codeBox}>

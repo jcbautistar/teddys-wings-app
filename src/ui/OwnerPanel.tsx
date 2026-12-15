@@ -41,7 +41,7 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback'>('rewards');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds'>('rewards');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
@@ -51,9 +51,10 @@ export function OwnerPanel() {
         <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
         <Chip label="Cancelaciones" selected={section === 'cancel'} onPress={() => setSection('cancel')} />
         <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
+        <Chip label="Reembolsos" selected={section === 'refunds'} onPress={() => setSection('refunds')} />
         <Chip label="Opiniones" selected={section === 'feedback'} onPress={() => setSection('feedback')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : <CancelSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : <CancelSection />}
     </View>
   );
 }
@@ -102,6 +103,45 @@ function DemandSection() {
       <Text style={styles.msg}>{DEMAND_MODES.find((m) => m.id === mode)?.help}</Text>
       <TextField label="Minutos extra que se avisan" value={extra} onChangeText={setExtra} keyboardType="number-pad" />
       <Msg msg={msg} />
+    </View>
+  );
+}
+
+type RefundRow = { id: string; refund_due: number | string; missing: string[]; status: string; orders: { number: string } | null };
+
+/** Reembolsos de tarjeta pendientes por producto agotado: se devuelven a mano en Mercado Pago y aquí se marcan como hechos. */
+function RefundsSection() {
+  const [rows, setRows] = useState<RefundRow[] | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const load = useCallback(() => {
+    void supabase
+      .from('order_issues')
+      .select('id, refund_due, missing, status, orders(number)')
+      .gt('refund_due', 0)
+      .eq('refund_done', false)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => (error ? setMsg('No pudimos cargar los reembolsos.') : setRows((data ?? []) as unknown as RefundRow[])));
+  }, []);
+  useEffect(load, [load]);
+  const done = async (id: string) => {
+    const { error } = await supabase.rpc('owner_mark_refunded', { p_issue: id });
+    if (error) setMsg('No se pudo marcar. Inténtalo de nuevo.');
+    else load();
+  };
+  if (!rows) return <Text style={styles.msg}>{msg ?? 'Cargando…'}</Text>;
+  if (rows.length === 0) return <Text style={styles.msg}>No tienes reembolsos pendientes. 🎉</Text>;
+  return (
+    <View>
+      <Text style={styles.msg}>Devuélvelos en Mercado Pago y luego toca "Ya lo devolví".</Text>
+      {rows.map((r) => (
+        <View key={r.id} style={{ marginTop: space.md }}>
+          <Text style={styles.msg}>
+            {r.orders?.number ?? 'Pedido'}: devolver {formatMXN(Number(r.refund_due))} ({r.status === 'cancelled' ? 'canceló todo' : `sin ${r.missing.join(', ')}`})
+          </Text>
+          <Button label="Ya lo devolví" variant="honey" onPress={() => void done(r.id)} />
+        </View>
+      ))}
+      {msg ? <Text style={styles.msg}>{msg}</Text> : null}
     </View>
   );
 }

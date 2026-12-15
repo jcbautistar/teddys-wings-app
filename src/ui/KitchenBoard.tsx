@@ -13,6 +13,7 @@ import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { useNow } from '@/state/use-now';
 import { CancelOrder } from '@/ui/CancelOrder';
+import { ReportMissing } from '@/ui/ReportMissing';
 import { Button, Chip } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -134,6 +135,7 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
           </View>
         ) : null}
         {msg ? <Text style={styles.error}>{msg}</Text> : null}
+        {canAdvance ? <ReportMissing order={order} /> : null}
         <CancelOrder order={order} />
       </View>
     </View>
