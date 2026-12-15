@@ -8,6 +8,7 @@ import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel } from '@/core/orders';
 import { isCash } from '@/core/payment';
 import { couponSummary, couponToForm, newRewardId, pointsExample, rewardToForm, validateCouponForm, validatePointsPer10, validateRewardForm, type CouponErrors, type CouponForm, type RewardErrors, type RewardForm } from '@/core/owner-admin';
+import { average } from '@/core/rating';
 import { formatPoints } from '@/core/rewards';
 import {
   createCancelCode,
@@ -40,7 +41,7 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand'>('rewards');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback'>('rewards');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
@@ -50,8 +51,9 @@ export function OwnerPanel() {
         <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
         <Chip label="Cancelaciones" selected={section === 'cancel'} onPress={() => setSection('cancel')} />
         <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
+        <Chip label="Opiniones" selected={section === 'feedback'} onPress={() => setSection('feedback')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : <CancelSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : <CancelSection />}
     </View>
   );
 }
@@ -100,6 +102,74 @@ function DemandSection() {
       <Text style={styles.msg}>{DEMAND_MODES.find((m) => m.id === mode)?.help}</Text>
       <TextField label="Minutos extra que se avisan" value={extra} onChangeText={setExtra} keyboardType="number-pad" />
       <Msg msg={msg} />
+    </View>
+  );
+}
+
+type FeedbackRow = {
+  order_id: string;
+  order_rating: number;
+  driver_rating: number | null;
+  comment: string | null;
+  items: Array<{ name: string; up: boolean }>;
+  created_at: string;
+};
+
+/** Opiniones de los clientes: promedios y comentarios recientes (solo dueño y encargado). */
+function FeedbackSection() {
+  const [rows, setRows] = useState<FeedbackRow[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void supabase
+      .from('order_feedback')
+      .select('order_id, order_rating, driver_rating, comment, items, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100)
+      .then(({ data, error }) => {
+        if (!alive) return;
+        if (error) setFailed(true);
+        else setRows((data ?? []) as FeedbackRow[]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (failed) return <Text style={styles.msg}>No pudimos cargar las opiniones.</Text>;
+  if (!rows) return <Text style={styles.msg}>Cargando…</Text>;
+  if (rows.length === 0) return <Text style={styles.msg}>Todavía no hay opiniones. Aparecerán cuando tus clientes califiquen un pedido entregado.</Text>;
+
+  const avgOrder = average(rows.map((r) => r.order_rating));
+  const avgDriver = average(rows.map((r) => r.driver_rating));
+  const votes = new Map<string, { up: number; down: number }>();
+  for (const r of rows) for (const i of r.items ?? []) {
+    const v = votes.get(i.name) ?? { up: 0, down: 0 };
+    if (i.up) v.up += 1;
+    else v.down += 1;
+    votes.set(i.name, v);
+  }
+  const products = [...votes.entries()].sort((a, b) => b[1].up + b[1].down - (a[1].up + a[1].down));
+  return (
+    <View>
+      <Text style={styles.msg}>Últimas {rows.length} opiniones</Text>
+      <Text style={styles.msg}>⭐ Pedidos: {avgOrder ?? '—'} / 5</Text>
+      <Text style={styles.msg}>🛵 Repartidores: {avgDriver ?? '—'} / 5</Text>
+      {products.length > 0 ? <Text style={[styles.msg, { fontWeight: '800' }]}>Productos</Text> : null}
+      {products.map(([name, v]) => (
+        <Text key={name} style={styles.msg}>
+          {name}: 👍 {v.up} · 👎 {v.down}
+        </Text>
+      ))}
+      <Text style={[styles.msg, { fontWeight: '800' }]}>Comentarios</Text>
+      {rows
+        .filter((r) => r.comment)
+        .slice(0, 20)
+        .map((r) => (
+          <Text key={r.order_id} style={styles.msg}>
+            {'★'.repeat(r.order_rating)} {r.comment}
+          </Text>
+        ))}
     </View>
   );
 }
