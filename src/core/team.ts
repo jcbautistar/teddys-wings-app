@@ -1,14 +1,15 @@
 import { ROLE_LABEL, type StaffRole } from './auth';
 import { isEmail } from './validation';
 
-/** Roles que el dueño puede dar desde la app. El dueño NO se agrega aquí (solo se cambia desde la base de datos). */
-export type AssignableRole = Exclude<StaffRole, 'owner'>;
-export const ASSIGNABLE_ROLES: AssignableRole[] = ['manager', 'kitchen', 'driver'];
+/** Roles que el dueño puede dar desde la app. Dar o quitar el rol de dueño solo lo puede hacer el dueño principal (la cuenta de dueño más antigua). */
+export type AssignableRole = StaffRole;
+export const ASSIGNABLE_ROLES: AssignableRole[] = ['manager', 'kitchen', 'driver', 'owner'];
 
 export const ROLE_HELP: Record<AssignableRole, string> = {
   manager: 'Cocina, agotados, pedidos, puntos y venta en mesa. Todo menos el modo dueño.',
   kitchen: 'Cocina y agotados.',
   driver: 'Pedidos (entregas).',
+  owner: 'Dueño: acceso total, incluido el modo dueño, el menú y el equipo. Solo el dueño principal puede dar o quitar este rol.',
 };
 
 export type TeamMember = { userId: string; email: string; name: string | null; role: StaffRole; branchId: string | null; active: boolean };
@@ -31,7 +32,9 @@ export const ADD_STAFF_TEXT: Record<string, string> = {
   bad_email: 'Ese correo no parece correcto.',
   bad_role: 'Ese rol no existe.',
   bad_branch: 'Esa sucursal no existe.',
-  is_owner: 'Esa cuenta es la del dueño; no se puede cambiar desde aquí.',
+  is_owner: 'Esa cuenta ya es de dueño.',
+  main_owner_only: 'Solo el dueño principal puede agregar o quitar dueños.',
+  is_main_owner: 'La cuenta del dueño principal no se puede quitar desde la app.',
 };
 
 export function parseTeam(data: unknown): { members: TeamMember[]; invites: TeamInvite[] } | null {

@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ASSIGNABLE_ROLES, parseTeam, validateTeamEmail } from './team';
 
 describe('equipo por correo', () => {
-  it('no deja asignar el rol de dueño', () => {
-    expect(ASSIGNABLE_ROLES).not.toContain('owner');
-    expect(ASSIGNABLE_ROLES).toEqual(['manager', 'kitchen', 'driver']);
+  it('permite asignar el rol de dueño (el servidor limita quién puede)', () => {
+    expect(ASSIGNABLE_ROLES).toEqual(['manager', 'kitchen', 'driver', 'owner']);
   });
   it('valida el correo', () => {
     expect(validateTeamEmail('')).toMatch(/Escribe/);

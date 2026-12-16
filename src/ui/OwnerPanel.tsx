@@ -220,7 +220,7 @@ function FeedbackSection() {
 }
 
 
-/** Equipo: el dueño agrega o quita correos y elige qué rol tiene cada quien. El dueño no se puede cambiar desde aquí. */
+/** Equipo: el dueño agrega o quita correos y elige qué rol tiene cada quien. Dar o quitar el rol de dueño solo lo hace el dueño principal. */
 function TeamSection() {
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invites, setInvites] = useState<TeamInvite[]>([]);
@@ -273,7 +273,7 @@ function TeamSection() {
     const { data, error } = await supabase.rpc('owner_remove_staff', { p_user: m.userId });
     setBusy(false);
     if (error || data !== 'ok') {
-      setMsg({ ok: false, text: data === 'is_owner' ? ADD_STAFF_TEXT.is_owner : 'No se pudo quitar. Inténtalo de nuevo.' });
+      setMsg({ ok: false, text: typeof data === 'string' && data in ADD_STAFF_TEXT ? ADD_STAFF_TEXT[data] : 'No se pudo quitar. Inténtalo de nuevo.' });
       return;
     }
     setMsg({ ok: true, text: 'Listo: ya no tiene acceso a Modo equipo.' });
@@ -285,7 +285,7 @@ function TeamSection() {
     const { data, error } = await supabase.rpc('owner_cancel_invite', { p_email: i.email });
     setBusy(false);
     if (error || data !== 'ok') {
-      setMsg({ ok: false, text: 'No se pudo cancelar. Inténtalo de nuevo.' });
+      setMsg({ ok: false, text: typeof data === 'string' && data in ADD_STAFF_TEXT ? ADD_STAFF_TEXT[data] : 'No se pudo cancelar. Inténtalo de nuevo.' });
       return;
     }
     setMsg({ ok: true, text: 'Invitación cancelada.' });
@@ -297,7 +297,7 @@ function TeamSection() {
   return (
     <View>
       <Text style={styles.msg}>
-        Agrega el correo de la persona y elige su rol. Debe usar ese mismo correo en la app. El modo dueño solo lo tienes tú.
+        Agrega el correo de la persona y elige su rol. Debe usar ese mismo correo en la app. El rol de dueño da acceso total.
       </Text>
       <TextField label="Correo de la persona" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="nombre@correo.com" />
       <Text style={styles.msg}>Rol</Text>
@@ -325,7 +325,7 @@ function TeamSection() {
           <Text style={styles.msg}>
             {m.email} · {roleLabel(m.role)} · {branchName(m.branchId)}
           </Text>
-          {m.role !== 'owner' ? <Button label="Quitar del equipo" variant="ghost" onPress={() => void remove(m)} disabled={busy} /> : null}
+          <Button label={m.role === 'owner' ? 'Quitar como dueño' : 'Quitar del equipo'} variant="ghost" onPress={() => void remove(m)} disabled={busy} />
         </Card>
       ))}
       {invites.length > 0 ? <Text style={[styles.msg, { fontWeight: '800' }]}>Invitaciones pendientes</Text> : null}
