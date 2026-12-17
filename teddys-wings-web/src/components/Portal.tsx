@@ -102,7 +102,7 @@ export default function Portal() {
         ) : (
           <>
             <div className="drift absolute inset-0 flex items-center justify-center">
-              <Image src="/products/golden-burger.webp" alt="" width={783} height={596} sizes="120vw" className="h-auto w-[135vw] max-w-none drop-shadow-[0_60px_80px_rgba(0,0,0,.6)] md:w-[86vw]" />
+              <Image src="/products/golden-burger.webp" alt="" width={1258} height={925} sizes="120vw" className="h-auto w-[135vw] max-w-none drop-shadow-[0_60px_80px_rgba(0,0,0,.6)] md:w-[86vw]" />
             </div>
             <div className="absolute inset-0 bg-[radial-gradient(80%_80%_at_50%_50%,transparent_40%,rgba(20,13,8,.55)_100%)]" />
           </>

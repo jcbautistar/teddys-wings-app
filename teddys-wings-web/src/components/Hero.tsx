@@ -51,8 +51,8 @@ export default function Hero() {
               <Image
                 src="/products/smash-teddy.webp"
                 alt=""
-                width={702}
-                height={555}
+                width={738}
+                height={575}
                 priority
                 sizes="(min-width:1024px) 62vw, 118vw"
                 className="h-auto w-full drop-shadow-[0_60px_80px_rgba(0,0,0,.75)]"
