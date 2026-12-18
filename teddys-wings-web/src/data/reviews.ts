@@ -13,8 +13,8 @@ export type Review = {
   source: "Google" | "App Store";
 };
 
-/** Calificación promedio en Google que muestra el sitio (la del brief). */
-export const RATING = "4.9";
+/** Calificación de la App en App Store (se usa en hero, métricas y reseñas). */
+export const RATING = "5.0";
 
 /**
  * Opiniones reales de Google Maps (5 ★), tomadas de capturas del cliente.

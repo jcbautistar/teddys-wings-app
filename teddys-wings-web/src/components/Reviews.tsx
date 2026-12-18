@@ -75,7 +75,7 @@ export default function Reviews() {
           <span className="display text-[clamp(5rem,10vw,9.5rem)] leading-[0.8] text-honey">{RATING}</span>
           <div className="flex flex-col gap-2 pb-1 md:items-end">
             <Stars />
-            <span className="text-[0.9rem] text-taupe">Calificación en Google</span>
+            <span className="text-[0.9rem] text-taupe">Calificación en la App Store</span>
           </div>
         </div>
       </div>

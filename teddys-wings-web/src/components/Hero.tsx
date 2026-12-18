@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { RATING } from "@/data/reviews";
 import { motion } from "framer-motion";
 import MagneticButton from "./MagneticButton";
 import { useStoreLink } from "@/lib/store-link";
@@ -26,7 +27,7 @@ function Letters({ text, delay = 0, className = "" }: { text: string; delay?: nu
 }
 
 const stats = [
-  { v: "4.9", u: "★", l: "Google" },
+  { v: RATING, u: "★", l: "App Store" },
   { v: "22", u: "", l: "Salsas" },
   { v: "APP", u: "", l: "Teddy" },
 ];

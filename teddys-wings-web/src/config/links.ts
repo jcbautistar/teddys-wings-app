@@ -10,14 +10,14 @@ export const links = {
   /** Sucursales: nombre visible + link de Google Maps. */
   branches: [
     {
+      name: "Calimaya",
+      address: "Av. Calimaya 20-2, Las Torres, San Andrés Ocotlán, Edo. Méx.",
+      maps: "https://maps.app.goo.gl/ps7vNP2GVjWBgmjEA",
+    },
+    {
       name: "San Francisco del Rincón",
       address: "Blvd. Aquiles Serdán Centro 1226, El Paraíso, Gto.",
       maps: "https://maps.app.goo.gl/SsuNJ7fjjSM4vsiR8",
-    },
-    {
-      name: "San Andrés Ocotlán",
-      address: "Av. Calimaya 20-2, Las Torres, Edo. Méx.",
-      maps: "https://maps.app.goo.gl/ps7vNP2GVjWBgmjEA",
     },
   ],
   instagram: "https://www.instagram.com/teddyswingsmx/",
