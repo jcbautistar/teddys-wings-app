@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { links } from "@/config/links";
+import { useStoreLink } from "@/lib/store-link";
 
 type FlyFn = (img: string, from: DOMRect) => void;
 const FlyCtx = createContext<FlyFn>(() => {});
@@ -12,6 +12,7 @@ export const useFlyToApp = () => useContext(FlyCtx);
  * hasta el botón flotante, que responde con un pulso y la etiqueta "+ PUNTOS".
  */
 export function FlyProvider({ children }: { children: ReactNode }) {
+  const store = useStoreLink();
   const target = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(false);
   const [bump, setBump] = useState(0);
@@ -81,7 +82,7 @@ export function FlyProvider({ children }: { children: ReactNode }) {
             <motion.a
               ref={target}
               key={bump}
-              href={links.googlePlay}
+              href={store}
               target="_blank"
               rel="noopener noreferrer"
               animate={bump ? { scale: [1, 1.12, 1] } : undefined}

@@ -20,7 +20,7 @@ const steps = [
     title: "22 salsas de autor",
     text: "Del mango habanero al mezcal. Glaseadas al momento, combínalas como quieras.",
     img: "/products/alitas-boneless.webp",
-    w: 629, h: 842,
+    w: 625, h: 836,
   },
   {
     n: "03",
@@ -84,7 +84,7 @@ export default function Ritual() {
                   <div className="relative aspect-[4/5]">
                     <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_55%,rgba(242,186,99,.28),transparent_70%)]" />
                     {media.ritualVideos[i] ? (
-                      <video className="absolute inset-0 h-full w-full object-cover" src={media.ritualVideos[i]!} autoPlay muted loop playsInline />
+                      <video className="absolute inset-0 h-full w-full object-cover" src={media.ritualVideos[i]!} poster={media.ritualVideos[i]!.replace(".mp4", "-poster.jpg")} autoPlay muted loop playsInline preload="metadata" aria-label={s.title} />
                     ) : s.img ? (
                       <div className="drift absolute inset-0 flex items-center justify-center p-8" style={{ animationDelay: `${-i * 2.3}s` }}>
                         <Image src={s.img} alt={s.title} width={s.w} height={s.h} sizes="(min-width:768px) 30vw, 90vw" className="h-auto max-h-full w-full object-contain transition-transform duration-500 ease-[var(--ease-out)] drop-shadow-[0_30px_40px_rgba(0,0,0,.6)] group-hover:scale-[1.03]" />

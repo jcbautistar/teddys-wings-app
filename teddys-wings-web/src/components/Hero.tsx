@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { motion } from "framer-motion";
 import MagneticButton from "./MagneticButton";
-import { links } from "@/config/links";
+import { useStoreLink } from "@/lib/store-link";
 import { media } from "@/config/media";
 
 const ease = [0.23, 1, 0.32, 1] as const;
@@ -32,6 +32,7 @@ const stats = [
 ];
 
 export default function Hero() {
+  const store = useStoreLink();
   return (
     <section id="top" className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-espresso" aria-label="Teddy's Wings">
       {/* Fondo cinematográfico full-bleed */}
@@ -59,7 +60,7 @@ export default function Hero() {
               />
             </motion.div>
             {/* Profundidad: piezas desenfocadas al frente */}
-            <Image src="/products/alitas-boneless.webp" alt="" width={629} height={842} className="drift absolute -left-16 bottom-[18%] hidden w-[16vw] rotate-[-18deg] opacity-60 blur-[6px] lg:block" />
+            <Image src="/products/alitas-boneless.webp" alt="" width={625} height={836} className="drift absolute -left-16 bottom-[18%] hidden w-[16vw] rotate-[-18deg] opacity-60 blur-[6px] lg:block" />
           </div>
         )}
         <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(20,13,8,.9)_0%,rgba(20,13,8,.55)_38%,rgba(20,13,8,.05)_70%)]" />
@@ -101,7 +102,7 @@ export default function Hero() {
 
           <div className="flex flex-col gap-3 sm:flex-row lg:justify-self-end">
             <MagneticButton href="#menu" variant="outline" size="lg">Ver menú</MagneticButton>
-            <MagneticButton href={links.googlePlay} external size="lg">
+            <MagneticButton href={store} external size="lg">
               Descarga la app
               <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M7 17 17 7M9 7h8v8" /></svg>
             </MagneticButton>

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import MagneticButton from "./MagneticButton";
-import { links } from "@/config/links";
+import { useStoreLink } from "@/lib/store-link";
 
 const nav = [
   { href: "#ritual", label: "El ritual" },
@@ -13,6 +13,7 @@ const nav = [
 ];
 
 export default function Navbar() {
+  const store = useStoreLink();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -52,7 +53,7 @@ export default function Navbar() {
         </ul>
 
         <div className="flex items-center gap-3 justify-self-end">
-          <MagneticButton href={links.googlePlay} external size="sm" className="hidden sm:inline-flex">
+          <MagneticButton href={store} external size="sm" className="hidden sm:inline-flex">
             Descarga la app
           </MagneticButton>
           <button
@@ -96,7 +97,7 @@ export default function Navbar() {
               ))}
             </ul>
             <div className="wrap mt-10">
-              <MagneticButton href={links.googlePlay} external size="lg" className="w-full">
+              <MagneticButton href={store} external size="lg" className="w-full">
                 Descarga la app
               </MagneticButton>
             </div>

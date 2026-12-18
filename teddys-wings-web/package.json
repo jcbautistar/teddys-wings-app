@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "export": "EXPORT=1 next build && node scripts/relativize-export.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

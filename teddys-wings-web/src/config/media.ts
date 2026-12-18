@@ -4,7 +4,7 @@
  */
 export const media = {
   heroVideo: null as string | null, // "/videos/hero.mp4"
-  ritualVideos: [null, null, null] as (string | null)[], // ["/videos/ritual-1.mp4", ...]
+  ritualVideos: ["/videos/ritual-1.mp4", null, null] as (string | null)[], // ritual-2.mp4, ritual-3.mp4 cuando existan
   appVerticalVideo: null as string | null, // "/videos/app-vertical.mp4"
   portalVideo: null as string | null, // "/videos/portal.mp4"
   /**
