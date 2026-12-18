@@ -6,7 +6,7 @@ type Metric = { value: string; unit?: string; label: string; sweep?: boolean };
 
 const metrics: Metric[] = [
   { value: "+50,000", label: "Platillos servidos" },
-  { value: "22", unit: "salsas", label: "Salsas de autor" },
+  { value: "22", unit: "salsas", label: "Salsas de la casa" },
   { value: "4.9", unit: "★", label: "Calificación promedio", sweep: true },
   { value: "100", unit: "%", label: "Puntos canjeables en la App" },
 ];

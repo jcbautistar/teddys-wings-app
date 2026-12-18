@@ -28,7 +28,7 @@ function Letters({ text, delay = 0, className = "" }: { text: string; delay?: nu
 const stats = [
   { v: "4.9", u: "★", l: "Google" },
   { v: "22", u: "", l: "Salsas" },
-  { v: "APP", u: "", l: "VIP" },
+  { v: "TEDDY", u: "", l: "App" },
 ];
 
 export default function Hero() {
@@ -84,7 +84,7 @@ export default function Hero() {
           className="mt-8 grid gap-6 border-t border-line pt-6 md:mt-10 lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-10"
         >
           <p className="max-w-[34ch] text-[0.98rem] leading-relaxed text-taupe">
-            Carne Angus aplastada al momento, 22 salsas de autor y puntos en cada visita con la App.
+            Hechas al momento. Salsas propias. Puntos con la App.
           </p>
 
           <dl className="flex items-stretch divide-x divide-line">

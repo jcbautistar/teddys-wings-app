@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://www.teddyswings.com"),
   title: "Teddy's Wings — Smash burgers, alitas y 22 salsas | Descarga la App",
   description:
-    "Smash burgers al momento, alitas y boneless con 22 salsas de autor y malteadas épicas. Descarga la App oficial de Teddy's Wings, suma puntos en cada visita y canjéalos.",
+    "Smash burgers al momento, alitas y boneless con 22 salsas de la casa y malteadas épicas. Descarga la App oficial de Teddy's Wings, suma puntos en cada visita y canjéalos.",
   icons: { icon: "/brand/icon.png", apple: "/brand/icon.png" },
   openGraph: {
     title: "Teddy's Wings — Hecha para obsesionarte",

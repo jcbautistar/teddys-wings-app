@@ -10,7 +10,7 @@ export default function AppPassMock({ compact = false }: { compact?: boolean }) 
     <div className={`relative flex h-full w-full flex-col justify-between rounded-[18px] border border-honey/25 bg-[linear-gradient(150deg,#3b281a,#1d130c_70%)] ${compact ? "p-4" : "p-5"} text-paper`}>
       <div className="flex items-center justify-between">
         <span className="eyebrow !text-[0.7rem] text-honey">Club Teddy&apos;s</span>
-        <span className="rounded-full bg-honey/15 px-2.5 py-1 text-[0.7rem] font-bold tracking-wider text-honey">VIP</span>
+        <span className="rounded-full bg-honey/15 px-2.5 py-1 text-[0.7rem] font-bold tracking-wider text-honey">Teddy App</span>
       </div>
       <div className="mx-auto grid aspect-square w-[46%] grid-cols-11 gap-[2px] rounded-lg bg-paper p-2" aria-hidden>
         {cells.map((on, i) => (

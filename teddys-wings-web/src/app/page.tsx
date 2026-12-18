@@ -6,6 +6,7 @@ import Portal from "@/components/Portal";
 import Metrics from "@/components/Metrics";
 import Reviews from "@/components/Reviews";
 import AppClub from "@/components/AppClub";
+import Branches from "@/components/Branches";
 import Footer from "@/components/Footer";
 
 export default function Home() {
@@ -20,6 +21,7 @@ export default function Home() {
         <Metrics />
         <Reviews />
         <AppClub />
+        <Branches />
       </main>
       <Footer />
     </>

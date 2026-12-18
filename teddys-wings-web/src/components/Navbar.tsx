@@ -10,6 +10,7 @@ const nav = [
   { href: "#menu", label: "Menú" },
   { href: "#app", label: "La app" },
   { href: "#resenas", label: "Reseñas" },
+  { href: "#sucursales", label: "Sucursales" },
 ];
 
 export default function Navbar() {
