@@ -24,6 +24,7 @@
     "node_modules",
     "supabase/functions",
     "dist",
-    "dist-functions"
+    "dist-functions",
+    "teddys-wings-web"
   ]
 }
