@@ -16,6 +16,19 @@ export type Review = {
 /** Calificación promedio en Google que muestra el sitio (la del brief). */
 export const RATING = "4.9";
 
+/**
+ * Opiniones reales de Google Maps (5 ★), tomadas de capturas del cliente.
+ * Se omiten a propósito las que hablan de precios (regla: sin precios en el sitio).
+ * "…" marca un fragmento de una reseña más larga.
+ */
 export const reviews: Review[] = [
-  // { name: "Nombre A.", source: "Google", text: "Texto exacto de la reseña." },
+  { name: "Lex", source: "Google", text: "Excelente servicio a domicilio. Empaquetado cuidadosamente y con atención al detalle. Las hamburguesas son deliciosas y de excelentes proporciones. Las bebidas también tienen un gran sabor." },
+  { name: "Alicia N.", source: "Google", text: "Lo recomiendo ampliamente, me encantaron sus hamburguesas, las alitas, las malteadas, todo 100/10! 👏👌🍔 Nos vemos pronto." },
+  { name: "David G.", source: "Google", text: "Que excelente servicio! Muy ricas las hamburguesas 🍔 y la variedad de sabores! El repartidor llegó a tiempo y muy amable… Muy recomendable y gran comida! 😍🖤🍔" },
+  { name: "Fernando C.", source: "Google", text: "Tienen variedad Gourmet de hamburguesas y alitas, atención increíble, la comida se siente fresca, super recomendable para venir o pedir a domicilio" },
+  { name: "Kenny H.", source: "Google", text: "Los aderezos son caseros. Los ingredientes, condimentos y la carne son frescos y de buena calidad. Recomiendo mucho la hamburguesa “Smashed burger”… Teddy’s wings nos convenció totalmente." },
+  { name: "Pablo C.", source: "Google", text: "Muy buena calidad de productos y la preparación. Ampliamente recomendable!, de lo mejor de la zona!" },
+  { name: "Ana Luisa", source: "Google", text: "Uff que deliciosa están sus alitas, 100% recomendado" },
+  { name: "Cany F.", source: "Google", text: "Pensé que era una cadena, todo delicioso, excelente servicio, tengo que regresar a probar sus malteadas" },
+  { name: "Patty J.", source: "Google", text: "Todo muy rico 😋 las alitas super crujientes, las hamburguesas ni se diga y el servicio a domicilio muy rápido 10 de 10, su logo me encantó 😍🐻" },
 ];

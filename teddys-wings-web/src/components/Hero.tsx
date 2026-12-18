@@ -28,7 +28,7 @@ function Letters({ text, delay = 0, className = "" }: { text: string; delay?: nu
 const stats = [
   { v: "4.9", u: "★", l: "Google" },
   { v: "22", u: "", l: "Salsas" },
-  { v: "TEDDY", u: "", l: "App" },
+  { v: "APP", u: "", l: "Teddy" },
 ];
 
 export default function Hero() {
