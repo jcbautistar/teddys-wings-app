@@ -1,0 +1,19 @@
+# Sitio de Netlify para la LANDING (teddyswings.com).
+# En Netlify: "Base directory" = teddys-wings-web  (este archivo se lee desde ahí).
+# El netlify.toml de la raíz del repo es otro sitio: la vista previa web de la app Expo.
+[build]
+  command = "npm run export"
+  publish = "out"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Videos e imágenes con caché larga
+[[headers]]
+  for = "/videos/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+[[headers]]
+  for = "/products/*"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
