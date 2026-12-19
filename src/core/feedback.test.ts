@@ -184,7 +184,9 @@ describe('fotos del menú', () => {
 
   it('no hay fotos sin usar en product-images.ts', () => {
     const keys = [...imagesModule.matchAll(/'([a-z0-9-]+)': require/g)].map((m) => m[1]);
-    for (const k of keys) expect(PRODUCTS_BY_ID[k], `${k} no existe en el menú`).toBeDefined();
+    // Productos que solo viven en la base de datos (no en el menú de respaldo del código).
+    const soloEnBaseDeDatos = ['malteada-snickers'];
+    for (const k of keys) if (!soloEnBaseDeDatos.includes(k)) expect(PRODUCTS_BY_ID[k], `${k} no existe en el menú`).toBeDefined();
   });
 });
 
