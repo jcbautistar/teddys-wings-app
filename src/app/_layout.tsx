@@ -74,9 +74,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <MenuProvider>
-        <SessionProvider>
-          <BranchProvider>
+      <SessionProvider>
+        <BranchProvider>
+          <MenuProvider>
             <AvailabilityProvider>
               <CartProvider>
                 <RewardsProvider>
@@ -91,9 +91,9 @@ export default function RootLayout() {
                 </RewardsProvider>
               </CartProvider>
             </AvailabilityProvider>
-          </BranchProvider>
-        </SessionProvider>
-      </MenuProvider>
+          </MenuProvider>
+        </BranchProvider>
+      </SessionProvider>
     </SafeAreaProvider>
   );
 }

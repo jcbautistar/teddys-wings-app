@@ -18,7 +18,7 @@ import { parseCoupon, SAMPLE_COUPONS } from '../../../src/core/coupons';
 import { mpErrorSummary, buildMpOrderBody, parseMpOrder, sanitizeReturnOrigin } from '../../../src/core/mercadopago';
 import { ADD_WINDOW_MINUTES } from '../../../src/core/addition';
 import { setMenu } from '../../../src/core/menu-data';
-import { activeMenu, type CategoryRow, type ProductRow } from '../../../src/core/menu-db';
+import { activeMenu, type CategoryRow, type OverrideRow, type ProductRow } from '../../../src/core/menu-db';
 import { buildOrder, findOrderableBranch, parsePlaceRequest } from '../../../src/core/place-order';
 import { rewardFromRow } from '../../../src/core/rewards';
 import { hasMpToken, mpRequest } from '../_shared/mp';
@@ -132,7 +132,7 @@ Deno.serve(async (req: Request) => {
     // 3) Lo que solo sabe el servidor: modo de prueba, proveedor de tarjeta, agotados de esa sucursal, puntos, pedidos abiertos,
     //    las recompensas y el valor de los puntos que define el dueño, y el cupón que escribió el cliente (con sus usos).
     await admin.rpc('expire_pending_orders', { p_user: userId }); // los que esperaban pago hace mucho dejan de contar
-    const [settings, sold, ledger, active, rewardRows, couponRes, menuCats, menuProds] = await Promise.all([
+    const [settings, sold, ledger, active, rewardRows, couponRes, menuCats, menuProds, menuOver] = await Promise.all([
       admin.from('app_settings').select('key, value').in('key', ['test_mode', 'card_provider', 'mp_test_payer_email', 'points_per_10', 'review_user_id']),
       admin.from('sold_out').select('item_key').eq('branch_id', request.branchId),
       admin.from('points_ledger').select('delta').eq('user_id', userId),
@@ -141,9 +141,10 @@ Deno.serve(async (req: Request) => {
       request.couponCode ? admin.rpc('coupon_lookup', { p_user: userId, p_code: request.couponCode }) : Promise.resolve({ data: null, error: null }),
       admin.from('menu_categories').select('id, name, subtitle, sort, active'),
       admin.from('menu_products').select('id, category_id, name, description, base_price, option_groups, image_path, active, sort'),
+      admin.from('menu_branch_overrides').select('branch_id, product_id, active, base_price, option_groups, name, description').eq('branch_id', request.branchId),
     ]);
-    if (settings.error || sold.error || ledger.error || active.error || rewardRows.error || couponRes.error || menuCats.error || menuProds.error) {
-      console.error('create-order: lectura', settings.error ?? sold.error ?? ledger.error ?? active.error ?? rewardRows.error ?? couponRes.error ?? menuCats.error ?? menuProds.error);
+    if (settings.error || sold.error || ledger.error || active.error || rewardRows.error || couponRes.error || menuCats.error || menuProds.error || menuOver.error) {
+      console.error('create-order: lectura', settings.error ?? sold.error ?? ledger.error ?? active.error ?? rewardRows.error ?? couponRes.error ?? menuCats.error ?? menuProds.error ?? menuOver.error);
       return json(500, { ok: false, code: 'server', message: 'No pudimos revisar tu pedido. Inténtalo de nuevo en un momento.' });
     }
     if ((active.count ?? 0) >= MAX_ACTIVE_ORDERS) {
@@ -161,7 +162,7 @@ Deno.serve(async (req: Request) => {
     const dbCoupon = parseCoupon(couponRes.data);
 
     // 4) Recalcular todo, con el MENÚ Y LOS PRECIOS VIGENTES de la base de datos (nunca los de la app): un producto borrado u oculto no se puede pedir.
-    const menu = activeMenu((menuCats.data ?? []) as CategoryRow[], (menuProds.data ?? []) as ProductRow[], Deno.env.get('SUPABASE_URL')!);
+    const menu = activeMenu((menuCats.data ?? []) as CategoryRow[], (menuProds.data ?? []) as ProductRow[], Deno.env.get('SUPABASE_URL')!, (menuOver.data ?? []) as OverrideRow[], request.branchId);
     if (menu.categories.length === 0) {
       console.error('create-order: menú vacío');
       return json(500, { ok: false, code: 'server', message: 'No pudimos revisar tu pedido. Inténtalo de nuevo en un momento.' });

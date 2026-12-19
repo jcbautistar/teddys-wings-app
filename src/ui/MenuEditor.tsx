@@ -3,7 +3,7 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { OPTION_TEMPLATES } from '@/core/menu-data';
 import { newCategoryId, newProductId, productToForm, validateCategoryName, validateProductForm, menuImageUrl, type ProductErrors, type ProductForm } from '@/core/menu-db';
-import { SUPABASE } from '@/core/config';
+import { BRANCHES, SUPABASE } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { useMenu } from '@/state/menu';
 import {
@@ -23,6 +23,7 @@ import {
   type AdminProduct,
   type MenuResult,
 } from '@/state/menu-admin';
+import { BranchMenuEditor } from '@/ui/BranchMenuEditor';
 import { Button, Card, Chip, TextField } from '@/ui/components';
 import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -31,6 +32,26 @@ const EMPTY: ProductForm = { name: '', description: '', price: '', categoryId: '
 
 /** Menú (Modo equipo → Dueño → Menú): agregar, cambiar, ocultar y borrar productos y fotos. Los clientes lo ven al instante. */
 export function MenuEditor() {
+  const [branchId, setBranchId] = useState<string>(BRANCHES[0].id);
+  const picked = BRANCHES.find((b) => b.id === branchId) ?? BRANCHES[0];
+  return (
+    <View>
+      {BRANCHES.length > 1 ? (
+        <View style={{ marginBottom: space.sm }}>
+          <Text style={styles.label}>Sucursal</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+            {BRANCHES.map((b) => (
+              <Chip key={b.id} label={b.name} selected={branchId === b.id} onPress={() => setBranchId(b.id)} />
+            ))}
+          </View>
+        </View>
+      ) : null}
+      {picked.id === BRANCHES[0].id ? <BaseMenuEditor /> : <BranchMenuEditor key={picked.id} branchId={picked.id} branchName={picked.name} />}
+    </View>
+  );
+}
+
+function BaseMenuEditor() {
   const { refresh } = useMenu();
   const [cats, setCats] = useState<AdminCategory[]>([]);
   const [prods, setProds] = useState<AdminProduct[]>([]);

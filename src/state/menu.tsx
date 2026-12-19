@@ -2,9 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 
 import { SUPABASE } from '@/core/config';
 import { setMenu } from '@/core/menu-data';
-import { activeMenu, type CategoryRow, type ProductRow } from '@/core/menu-db';
+import { activeMenu, type CategoryRow, type OverrideRow, type ProductRow } from '@/core/menu-db';
 import type { Category, Product } from '@/core/types';
 
+import { useBranch } from './branch';
 import { useLiveRefresh } from './realtime';
 import { loadJSON, saveJSON } from './storage';
 import { supabase } from './supabase';
@@ -17,7 +18,7 @@ type MenuContext = {
 };
 
 const Ctx = createContext<MenuContext | null>(null);
-const CACHE_KEY = 'tw:menu-cache';
+const cacheKey = (branchId: string) => `tw:menu-cache:${branchId}`;
 
 type Cached = { categories: Category[]; products: Product[] };
 
@@ -28,6 +29,7 @@ type Cached = { categories: Category[]; products: Product[] };
  */
 export function MenuProvider({ children }: { children: ReactNode }) {
   const [version, setVersion] = useState(0);
+  const branchId = useBranch().branch.id;
 
   const apply = useCallback((m: Cached) => {
     if (m.categories.length === 0) return;
@@ -35,32 +37,44 @@ export function MenuProvider({ children }: { children: ReactNode }) {
     setVersion((v) => v + 1);
   }, []);
 
-  // 1) Lo último guardado en el teléfono (abre rápido y sin internet).
+  // 1) Lo último guardado en el teléfono para esta sucursal (abre rápido y sin internet).
   useEffect(() => {
     let cancelled = false;
-    void loadJSON<Cached | null>(CACHE_KEY, null).then((c) => {
+    void loadJSON<Cached | null>(cacheKey(branchId), null).then((c) => {
       if (!cancelled && c && Array.isArray(c.categories) && Array.isArray(c.products)) apply(c);
     });
     return () => {
       cancelled = true;
     };
-  }, [apply]);
+  }, [apply, branchId]);
 
   // 2) Lo vigente en el servidor.
   const refresh = useCallback(async () => {
-    const [cats, prods] = await Promise.all([
+    const [cats, prods, overrides] = await Promise.all([
       supabase.from('menu_categories').select('id, name, subtitle, sort, active'),
       supabase.from('menu_products').select('id, category_id, name, description, base_price, option_groups, image_path, active, sort'),
+      supabase
+        .from('menu_branch_overrides')
+        .select('branch_id, product_id, active, base_price, option_groups, name, description')
+        .eq('branch_id', branchId),
     ]);
     if (cats.error || prods.error || !cats.data || !prods.data) return;
-    const m = activeMenu(cats.data as CategoryRow[], prods.data as ProductRow[], SUPABASE.url);
+    // Si no se pudieron leer las diferencias de la sucursal, mejor no mostrar precios que podrían ser de otra sucursal.
+    if (overrides.error || !overrides.data) return;
+    const m = activeMenu(cats.data as CategoryRow[], prods.data as ProductRow[], SUPABASE.url, overrides.data as OverrideRow[], branchId);
     if (m.categories.length === 0) return;
     apply(m);
-    void saveJSON(CACHE_KEY, m);
-  }, [apply]);
+    void saveJSON(cacheKey(branchId), m);
+  }, [apply, branchId]);
+
+  // Al cambiar de sucursal se vuelve a pedir el menú de la nueva.
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   useLiveRefresh({ channel: 'menu-products', table: 'menu_products', enabled: true, onChange: refresh, pollMs: 60_000 });
   useLiveRefresh({ channel: 'menu-categories', table: 'menu_categories', enabled: true, onChange: refresh, pollMs: 60_000 });
+  useLiveRefresh({ channel: 'menu-branch-overrides', table: 'menu_branch_overrides', enabled: true, onChange: refresh, pollMs: 60_000 });
 
   const value = useMemo(() => ({ version, refresh }), [version, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

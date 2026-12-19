@@ -2,7 +2,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
 import { base64ToBytes } from '@/core/owner-admin';
-import { MENU_IMAGES_BUCKET, type CategoryRow, type ProductRow } from '@/core/menu-db';
+import { MENU_IMAGES_BUCKET, isEmptyPatch, type CategoryRow, type OverridePatch, type OverrideRow, type ProductRow } from '@/core/menu-db';
 import type { OptionGroup } from '@/core/types';
 
 import { supabase } from './supabase';
@@ -132,5 +132,33 @@ export async function setCategoryActive(id: string, active: boolean): Promise<Me
 
 export async function deleteCategory(id: string): Promise<MenuResult> {
   const { error } = await supabase.from('menu_categories').delete().eq('id', id);
+  return error ? fail(error) : { ok: true };
+}
+
+// ───────── Menú por sucursal (diferencias sobre el menú base)
+
+export async function loadOverrides(branchId: string): Promise<{ ok: true; rows: OverrideRow[] } | { ok: false; error: string }> {
+  const { data, error } = await supabase
+    .from('menu_branch_overrides')
+    .select('branch_id, product_id, active, base_price, option_groups, name, description')
+    .eq('branch_id', branchId);
+  if (error || !data) return { ok: false, error: 'No pudimos cargar el menú de la sucursal. Revisa tu internet.' };
+  return { ok: true, rows: data as OverrideRow[] };
+}
+
+/** Guarda las diferencias de un producto en una sucursal. Si ya no hay ninguna diferencia, borra la fila (queda igual que el base). */
+export async function saveOverride(branchId: string, productId: string, patch: OverridePatch): Promise<MenuResult> {
+  if (isEmptyPatch(patch)) {
+    const { error } = await supabase.from('menu_branch_overrides').delete().eq('branch_id', branchId).eq('product_id', productId);
+    return error ? fail(error) : { ok: true };
+  }
+  const { error } = await supabase
+    .from('menu_branch_overrides')
+    .upsert({ branch_id: branchId, product_id: productId, ...patch }, { onConflict: 'branch_id,product_id' });
+  return error ? fail(error) : { ok: true };
+}
+
+export async function clearOverride(branchId: string, productId: string): Promise<MenuResult> {
+  const { error } = await supabase.from('menu_branch_overrides').delete().eq('branch_id', branchId).eq('product_id', productId);
   return error ? fail(error) : { ok: true };
 }
