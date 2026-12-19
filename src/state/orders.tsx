@@ -18,6 +18,7 @@ import {
 import { useRewards } from './rewards';
 import { useLiveRefresh } from './realtime';
 import { useSession } from './session';
+import { useWorkBranch } from './work-branch';
 import { usePersistedState } from './storage';
 import { supabase } from './supabase';
 
@@ -147,7 +148,9 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     setRemoteOrders(rows.map((r) => orderFromRow(r as OrderRow, codes.get(r.id as string) ?? '')));
   }, [server, uid]);
 
-  const staffBranch = staff?.branchId ?? null;
+  // Solo los pedidos de la sucursal con la que se trabaja (el dueño elige; el equipo, la suya).
+  const { branchId: workBranch } = useWorkBranch();
+  const staffBranch = staff ? workBranch : null;
   const isStaff = server && !!staff;
   const refreshStaff = useCallback(async () => {
     if (!isStaff) return;

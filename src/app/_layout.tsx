@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { TEST_MODE } from '@/core/config';
 import { AvailabilityProvider } from '@/state/availability';
 import { BranchProvider } from '@/state/branch';
+import { WorkBranchProvider } from '@/state/work-branch';
 import { CartProvider } from '@/state/cart';
 import { CheckoutProvider } from '@/state/checkout';
 import { MenuProvider } from '@/state/menu';
@@ -75,7 +76,8 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <SessionProvider>
-        <BranchProvider>
+        <WorkBranchProvider>
+<BranchProvider>
           <MenuProvider>
             <AvailabilityProvider>
               <CartProvider>
@@ -93,6 +95,7 @@ export default function RootLayout() {
             </AvailabilityProvider>
           </MenuProvider>
         </BranchProvider>
+</WorkBranchProvider>
       </SessionProvider>
     </SafeAreaProvider>
   );

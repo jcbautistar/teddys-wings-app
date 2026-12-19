@@ -26,11 +26,11 @@ const SAVE_ERROR = 'No pudimos guardar el cambio. Revisa tu internet o que tu cu
  * Cuenta real: lo agotado es una tabla compartida en el servidor, POR SUCURSAL. El equipo marca "agotado" y TODOS los
  * clientes de esa sucursal lo ven al instante. "Probar sin cuenta": se guarda solo en este teléfono.
  */
-export function AvailabilityProvider({ children }: { children: ReactNode }) {
+export function AvailabilityProvider({ children, branchId: forcedBranch }: { children: ReactNode; branchId?: string }) {
   const { user, isDemo } = useSession();
   const { branch } = useBranch();
   const server = !!user && !isDemo;
-  const branchId = branch.id;
+  const branchId = forcedBranch ?? branch.id;
 
   const [local, setLocal] = usePersistedState<string[]>('tw:soldout', []);
   const [remote, setRemote] = useState<string[]>([]);

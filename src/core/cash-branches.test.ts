@@ -86,7 +86,7 @@ describe('pago en efectivo', () => {
 
 describe('elegir sucursal por ubicación', () => {
   const CALIMAYA = { lat: 19.1793996, lng: -99.600025 };
-  const SFR = { lat: 21.0 + 2 / 60 + 10.7 / 3600, lng: -(101 + 51 / 60 + 13.4 / 3600) };
+  const SFR = { lat: 21.0287, lng: -101.8579 };
   const LEON_CENTRO = { lat: 21.1236, lng: -101.6819 };
   const CDMX = { lat: 19.4326, lng: -99.1332 };
   const TOLUCA = { lat: 19.2826, lng: -99.6557 };
@@ -96,6 +96,7 @@ describe('elegir sucursal por ubicación', () => {
     const sfr = BRANCHES.find((b) => b.id === 'sfr')!;
     expect(sfr.location.lat).toBeCloseTo(SFR.lat, 5);
     expect(sfr.location.lng).toBeCloseTo(SFR.lng, 5);
+    expect(sfr.delivery.radiusKm).toBe(3);
   });
 
   it('cada sucursal tiene id único y datos completos para pedir', () => {

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { describeCar, formatEta } from '@/core/curbside';
-import { BRANCH } from '@/core/config';
+import { getBranch } from '@/core/config';
 import { scheduledLabel } from '@/core/scheduled';
 import { ageLevel, ageMinutes, formatAge, kitchenActionLabel, kitchenBoard, type AgeLevel } from '@/core/kitchen';
 import { isKitchenOrder, statusLabel, type Order } from '@/core/orders';
@@ -83,7 +83,7 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
       <View style={styles.cardBody}>
         {order.scheduledFor ? (
           <View style={styles.schedBox}>
-            <Text style={styles.schedText}>🕒 PROGRAMADO para {scheduledLabel(order.scheduledFor, new Date(now), BRANCH.schedule)}</Text>
+            <Text style={styles.schedText}>🕒 PROGRAMADO para {scheduledLabel(order.scheduledFor, new Date(now), getBranch(order.branchId).schedule)}</Text>
           </View>
         ) : null}
         <View style={styles.headRow}>
@@ -108,7 +108,7 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
         ) : null}
         {order.curbside ? (
           <Text style={styles.meta}>
-            🚗 Pick up en auto: {describeCar(order.curbside)} · llega {formatEta(order.curbside.etaAt, BRANCH.schedule.utcOffsetHours)}
+            🚗 Pick up en auto: {describeCar(order.curbside)} · llega {formatEta(order.curbside.etaAt, getBranch(order.branchId).schedule.utcOffsetHours)}
           </Text>
         ) : null}
         {order.tip ? <Text style={styles.meta}>🙌 Propina para el repartidor: ${order.tip}</Text> : null}

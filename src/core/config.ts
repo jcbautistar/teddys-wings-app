@@ -57,14 +57,15 @@ export const BRANCHES: Branch[] = [
   {
     id: 'sfr',
     name: 'San Francisco del Rincón',
-    // Coordenadas dadas por el dueño: 21°02'10.7"N 101°51'13.4"W.
-    location: { lat: 21.036306, lng: -101.853722 },
-    // PENDIENTE de confirmar al abrir: dirección, teléfono, horario y radio de envío.
-    delivery: { center: { lat: 21.036306, lng: -101.853722 }, radiusKm: 2.2, minOrder: 99 },
+    location: { lat: 21.0287, lng: -101.8579 },
+    // Zona de reparto: 3 km a la redonda del local.
+    delivery: { center: { lat: 21.0287, lng: -101.8579 }, radiusKm: 3, minOrder: 99 },
+    // PENDIENTE: horario real (se supone el mismo que Calimaya hasta que el dueño lo confirme).
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
-    address: 'Dirección por confirmar',
-    phone: '',
+    address: 'Blvrd Aquiles Serdán Centro 1226, El Paraíso, 36310 San Francisco del Rincón, Gto.',
+    phone: '4761183797',
     hours: null,
+    // PENDIENTE: abrir (quitar esta línea) cuando estén los accesos de Mercado Pago de esta sucursal y el horario.
     comingSoon: true,
   },
 ];

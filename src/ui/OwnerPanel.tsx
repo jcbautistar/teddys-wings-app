@@ -309,6 +309,9 @@ function TeamSection() {
       <Text style={styles.msg}>{ROLE_HELP[role]}</Text>
       {BRANCHES.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+          <Text style={[styles.msg, { width: '100%' }]}>
+            {role === 'owner' ? 'Los dueños ven todas las sucursales.' : `¿En qué sucursal trabajará? Solo verá los pedidos de ${BRANCHES.find((b) => b.id === branchId)?.name ?? 'esa sucursal'}.`}
+          </Text>
           {BRANCHES.map((b) => (
             <Chip key={b.id} label={b.name} selected={branchId === b.id} onPress={() => setBranchId(b.id)} />
           ))}

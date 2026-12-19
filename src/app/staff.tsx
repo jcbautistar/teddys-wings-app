@@ -9,7 +9,9 @@ import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/c
 import { canCollectCash, cashPending, changeDue, isCash } from '@/core/payment';
 import { staffSeesKitchen } from '@/core/new-orders';
 import { nextKitchenStatus } from '@/core/server-orders';
-import { useAvailability } from '@/state/availability';
+import { AvailabilityProvider, useAvailability } from '@/state/availability';
+import { useWorkBranch } from '@/state/work-branch';
+import { BRANCHES, getBranch } from '@/core/config';
 import { useMenu } from '@/state/menu';
 import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
@@ -322,11 +324,24 @@ export default function StaffScreen() {
   const [saved, setTab] = usePersistedState<StaffTab>('tw:staff-tab', 'soldout');
   // Sumar puntos por compras en la sucursal: dueño y encargado con cuenta real.
   const canPoints = server && (staff?.role === 'owner' || staff?.role === 'manager');
+  const work = useWorkBranch();
   const tab: StaffTab =
     (saved === 'owner' && !isOwner) || (saved === 'kitchen' && !seesKitchen) || (saved === 'points' && !canPoints) ? 'soldout' : saved;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
+        {server && staff ? (
+          <View style={{ marginBottom: space.md }}>
+            <Text style={styles.sectionTitle}>Sucursal: {getBranch(work.branchId).name}</Text>
+            {work.canChoose && BRANCHES.length > 1 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+                {BRANCHES.map((b) => (
+                  <Chip key={b.id} label={b.name} selected={work.branchId === b.id} onPress={() => work.choose(b.id)} />
+                ))}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.lg }}>
           {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
@@ -334,7 +349,9 @@ export default function StaffScreen() {
           {canPoints ? <Chip label="Mesa" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}
           {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
         </View>
-        {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : <DeliveriesTab />}
+        <AvailabilityProvider branchId={server && staff ? work.branchId : undefined}>
+          {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : <DeliveriesTab />}
+        </AvailabilityProvider>
       </ScrollView>
     </KeyboardAvoidingView>
   );
