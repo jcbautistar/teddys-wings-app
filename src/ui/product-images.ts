@@ -27,6 +27,7 @@ const IMAGES: Record<string, ImageSourcePropType> = {
   'malteada-kinder': require('../../assets/products/malteada-kinder.jpg'),
   'malteada-magnum': require('../../assets/products/malteada-magnum.jpg'),
   'malteada-oreo': require('../../assets/products/malteada-oreo.jpg'),
+  'malteada-snickers': require('../../assets/products/malteada-snickers.jpg'),
   'malteada-vainilla': require('../../assets/products/malteada-vainilla.jpg'),
   'marina-burger': require('../../assets/products/marina-burger.jpg'),
   'nuggets': require('../../assets/products/nuggets.jpg'),
