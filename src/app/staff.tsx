@@ -22,6 +22,7 @@ import { Button, Chip, TextField } from '@/ui/components';
 import { CancelOrder } from '@/ui/CancelOrder';
 import { useDrivers } from '@/state/drivers';
 import { DriverPicker } from '@/ui/DriverPicker';
+import { TablesBoard } from '@/ui/TablesBoard';
 import { KitchenBoard } from '@/ui/KitchenBoard';
 import { MemberPoints } from '@/ui/MemberPoints';
 import { NavigateButtons } from '@/ui/NavigateButtons';
@@ -338,7 +339,7 @@ function DeliveriesTab() {
   );
 }
 
-type StaffTab = 'soldout' | 'deliveries' | 'kitchen' | 'owner' | 'points';
+type StaffTab = 'soldout' | 'deliveries' | 'kitchen' | 'owner' | 'points' | 'tables';
 
 export default function StaffScreen() {
   const insets = useSafeAreaInsets();
@@ -355,7 +356,7 @@ export default function StaffScreen() {
   const canPoints = server && (staff?.role === 'owner' || staff?.role === 'manager');
   const work = useWorkBranch();
   const tab: StaffTab =
-    (saved === 'owner' && !isOwner) || (saved === 'kitchen' && !seesKitchen) || (saved === 'points' && !canPoints) ? 'soldout' : saved;
+    (saved === 'owner' && !isOwner) || (saved === 'kitchen' && !seesKitchen) || (saved === 'tables' && !seesKitchen) || (saved === 'points' && !canPoints) ? 'soldout' : saved;
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
@@ -375,11 +376,12 @@ export default function StaffScreen() {
           {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
           <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
           <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
+          {server && seesKitchen ? <Chip label="Reservas" selected={tab === 'tables'} onPress={() => setTab('tables')} /> : null}
           {canPoints ? <Chip label="Mesa" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}
           {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
         </View>
         <AvailabilityProvider branchId={server && staff ? work.branchId : undefined}>
-          {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : <DeliveriesTab />}
+          {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : tab === 'tables' ? <TablesBoard /> : <DeliveriesTab />}
         </AvailabilityProvider>
       </ScrollView>
     </KeyboardAvoidingView>

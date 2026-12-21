@@ -165,6 +165,12 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
+        <Pressable onPress={() => router.push('/reservar')} accessibilityRole="button" style={styles.tableBanner}>
+          <IconLabel icon="chef" size={18} color={colors.brown} textStyle={styles.tableBannerText}>
+            ¿Quieres comer en la sucursal? Pide tu lugar
+          </IconLabel>
+        </Pressable>
+
         {/* 2) Tarjetas destacadas deslizables */}
         <ScrollView
           horizontal
@@ -313,6 +319,8 @@ const styles = StyleSheet.create({
     marginTop: space.md,
     padding: space.md,
   },
+  tableBanner: { marginHorizontal: space.lg, marginTop: space.sm, backgroundColor: colors.cream, borderRadius: radius.md, paddingVertical: space.md, paddingHorizontal: space.md, minHeight: 48, justifyContent: 'center' },
+  tableBannerText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '700' },
   rewardBannerText: { color: colors.success, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   banner: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: space.lg, minHeight: 168, overflow: 'hidden' },
   bannerKicker: { fontSize: font.small, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },

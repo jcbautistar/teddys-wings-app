@@ -49,6 +49,8 @@ function AccountScreenInner() {
       </Card>
       <View style={{ height: space.md }} />
       <Button label="Cambiar sucursal" variant="ghost" onPress={() => router.push('/branch')} />
+      <View style={{ height: space.md }} />
+      <Button label="Quiero comer en la sucursal" variant="honey" onPress={() => router.push('/reservar')} />
 
       <View style={{ height: space.lg }} />
       <Button label="Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />
