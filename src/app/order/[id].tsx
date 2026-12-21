@@ -4,7 +4,7 @@ import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
-import { TEST_MODE, getBranch, phoneDisplay, reviewLink } from '@/core/config';
+import { TEST_MODE, getBranch, phoneDisplay } from '@/core/config';
 import { mapsPlaceUrl } from '@/core/maps';
 import { formatMXN } from '@/core/money';
 import { awaitingPayment, isActive, nextStatus, ORDER_FLOW, orderStatusText, paymentFailed, statusEmoji, statusLabel, statusMotion } from '@/core/orders';
@@ -31,7 +31,7 @@ export default function OrderScreen() {
   const { id, pago } = useLocalSearchParams<{ id: string; pago?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { orders, server, advance, setAccess, markReviewed, checkPayment, markArrived } = useOrders();
+  const { orders, server, advance, setAccess, checkPayment, markArrived } = useOrders();
   const { setAddition } = useCheckout();
   const now = useNow(1000);
   const [arriving, setArriving] = useState(false);
@@ -81,10 +81,6 @@ export default function OrderScreen() {
   const whatsapp = () =>
     Linking.openURL(`https://wa.me/52${branch.phone}?text=${encodeURIComponent(`Hola, tengo una duda sobre mi pedido ${order.number}`)}`);
   const call = () => Linking.openURL(`tel:+52${branch.phone}`);
-  const rate = () => {
-    markReviewed(order.id);
-    Linking.openURL(reviewLink(branch));
-  };
 
   const access = order.delivery?.access;
   const startEditAccess = () => {
@@ -172,10 +168,8 @@ export default function OrderScreen() {
         <View style={styles.thanks}>
           <Text style={styles.thanksTitle}>¡Gracias por tu pedido, {order.contact.name.split(' ')[0]}! 🧡</Text>
           <Text style={styles.thanksText}>
-            Esperamos que lo hayas disfrutado. Tu opinión nos ayuda muchísimo: ¿nos calificas en Google? Toma menos de un minuto.
+            Esperamos que lo hayas disfrutado. Tu opinión nos ayuda muchísimo.
           </Text>
-          <View style={{ height: space.md }} />
-          <Button label={order.reviewed ? '⭐ Calificar de nuevo en Google' : '⭐ Calificar en Google'} onPress={rate} />
           <Text style={styles.thanksSmall}>Sucursal {branch.name}</Text>
         </View>
       ) : null}

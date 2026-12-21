@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { average, cleanFeedback, ratableItems, validateFeedback } from './rating';
+import { asksGoogleReview, average, cleanFeedback, ratableItems, validateFeedback } from './rating';
 
 const line = (name: string, isReward = false) => ({ name, details: [], quantity: 1, unitPrice: 10, isReward });
 
@@ -28,5 +28,17 @@ describe('calificaciones', () => {
   it('promedio', () => {
     expect(average([5, 4, null, undefined])).toBe(4.5);
     expect(average([])).toBeNull();
+  });
+});
+
+describe('etiquetas del repartidor y Google', () => {
+  it('solo deja etiquetas conocidas y solo en domicilio con calificación', () => {
+    const f = { orderRating: 5, driverRating: 5, items: [], driverTags: ['fast', 'raro', 'kind'] };
+    expect(cleanFeedback(f, 'delivery').p_driver_tags).toEqual(['fast', 'kind']);
+    expect(cleanFeedback(f, 'pickup').p_driver_tags).toEqual([]);
+    expect(cleanFeedback({ ...f, driverRating: undefined }, 'delivery').p_driver_tags).toEqual([]);
+  });
+  it('Google solo con 4 o 5 estrellas', () => {
+    expect([1, 2, 3, 4, 5].map(asksGoogleReview)).toEqual([false, false, false, true, true]);
   });
 });

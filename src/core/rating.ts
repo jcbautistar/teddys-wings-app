@@ -7,9 +7,21 @@ export type FeedbackInput = {
   driverRating?: number;
   comment?: string;
   items: ItemVote[];
+  /** Etiquetas rápidas para el repartidor. */
+  driverTags?: string[];
 };
 
 export const MAX_COMMENT = 500;
+
+export const DRIVER_TAGS = [
+  { id: 'fast', label: 'Llegó rápido' },
+  { id: 'kind', label: 'Muy amable' },
+  { id: 'intact', label: 'Pedido intacto' },
+  { id: 'communication', label: 'Buena comunicación' },
+] as const;
+
+/** Con 4 o 5 estrellas al pedido se invita a calificar en Google; con menos, no. */
+export const asksGoogleReview = (orderRating: number) => orderRating >= 4;
 export const STAR_LABELS = ['', 'Muy mal', 'Mal', 'Regular', 'Bien', '¡Excelente!'] as const;
 
 const star = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 5;
@@ -36,6 +48,7 @@ export function cleanFeedback(input: FeedbackInput, mode: Order['mode']) {
     p_driver_rating: mode === 'delivery' && star(input.driverRating) ? input.driverRating : null,
     p_comment: (input.comment ?? '').trim().slice(0, MAX_COMMENT) || null,
     p_items: input.items.slice(0, 30).map((i) => ({ name: i.name.slice(0, 80), up: i.up === true })),
+    p_driver_tags: mode === 'delivery' && star(input.driverRating) ? (input.driverTags ?? []).filter((t) => DRIVER_TAGS.some((d) => d.id === t)).slice(0, 4) : [],
   };
 }
 
