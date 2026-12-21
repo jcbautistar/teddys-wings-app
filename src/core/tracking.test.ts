@@ -14,6 +14,8 @@ describe('seguimiento', () => {
     const e = estimateDelivery({ createdAt: new Date(T0).toISOString(), status: 'received', delivery } as never, T0)!;
     expect(e.phase).toBe('kitchen');
     expect(e.minutesLeft).toBe(29);
+    expect(estimateDelivery({ createdAt: new Date(T0).toISOString(), status: 'preparing', delivery } as never, T0 + 10 * 60000)!.minutesLeft).toBe(19);
+    expect(estimateDelivery({ createdAt: new Date(T0).toISOString(), status: 'received', delivery } as never, T0, 10)!.minutesLeft).toBe(39);
   });
   it('en camino avanza con el tiempo y nunca llega a 100%', () => {
     const base = { createdAt: new Date(T0).toISOString(), status: 'on_the_way', onTheWayAt: new Date(T0).toISOString(), delivery } as never;
@@ -22,6 +24,8 @@ describe('seguimiento', () => {
     expect(half.routeT).toBeCloseTo(0.5, 1);
     expect(estimateDelivery(base, T0 + 60 * 60000)!.routeT).toBeLessThan(1);
     expect(estimateDelivery(base, T0 + 60 * 60000)!.minutesLeft).toBe(1);
+    // La hora de llegada es siempre pedido + 20 + ruta (9 min a 2 km), salga cuando salga el repartidor.
+    expect(estimateDelivery(base, T0 + 4 * 60000)!.minutesLeft).toBe(25);
   });
   it('entregado o cancelado', () => {
     expect(estimateDelivery({ createdAt: '', status: 'delivered', delivery } as never, T0)!.phase).toBe('arrived');

@@ -28,17 +28,18 @@ export function estimateDelivery(order: Pick<Order, 'createdAt' | 'status' | 'on
   if (!order.delivery || order.status === 'cancelled') return null;
   const travel = travelMinutes(order.delivery.distanceKm);
   if (order.status === 'delivered') return { minutesLeft: 0, arrivalAt: now, routeT: 1, phase: 'arrived' };
+  // Para todos igual: hora del pedido + 20 min de preparación (+ alta demanda) + tiempo de ruta.
+  // En pedidos programados cuenta desde la hora en que debe empezar a prepararse.
+  const placedAt = Date.parse(order.createdAt);
+  const start = order.scheduledFor ? Math.max(Date.parse(order.scheduledFor) - (PREP_MINUTES + travel) * 60000, placedAt) : placedAt;
+  const arrivalAt = start + (PREP_MINUTES + extraPrepMinutes + travel) * 60000;
+  const minutesLeft = Math.max(1, Math.ceil((arrivalAt - now) / 60000));
   if (order.status === 'on_the_way') {
     const left = order.onTheWayAt ? Date.parse(order.onTheWayAt) : now;
     const elapsed = Math.max(0, (now - left) / 60000);
-    const t = Math.min(0.97, elapsed / travel);
-    const minutesLeft = Math.max(1, Math.ceil(travel - elapsed));
-    return { minutesLeft, arrivalAt: now + minutesLeft * 60000, routeT: t, phase: 'on_the_way' };
+    return { minutesLeft, arrivalAt, routeT: Math.min(0.97, elapsed / travel), phase: 'on_the_way' };
   }
-  const start = order.scheduledFor ? Math.max(Date.parse(order.scheduledFor) - (PREP_MINUTES + travel) * 60000, Date.parse(order.createdAt)) : Date.parse(order.createdAt);
-  const readyAt = Math.max(start + (PREP_MINUTES + extraPrepMinutes) * 60000, now);
-  const arrivalAt = readyAt + travel * 60000;
-  return { minutesLeft: Math.max(1, Math.ceil((arrivalAt - now) / 60000)), arrivalAt, routeT: 0, phase: 'kitchen' };
+  return { minutesLeft, arrivalAt, routeT: 0, phase: 'kitchen' };
 }
 
 /** Curva suave (Bézier cuadrática) entre dos puntos, con un arco al costado para que no sea una raya recta. */
