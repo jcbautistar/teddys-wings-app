@@ -9,6 +9,7 @@ import { Button, Card, Chip, Notice } from '@/ui/components';
 import { rewardImage } from '@/ui/reward-images';
 import { useSession } from '@/state/session';
 import { GuestGate } from '@/ui/GuestGate';
+import { Icon, IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const REASONS: Record<string, string> = {
@@ -42,7 +43,7 @@ function RewardsScreenInner() {
 
       {activeReward ? (
         <View style={styles.active}>
-          <Text style={styles.activeTitle}>🎁 Tu recompensa está lista</Text>
+          <IconLabel icon="gift" textStyle={styles.activeTitle}>Tu recompensa está lista</IconLabel>
           <Text style={styles.activeText}>
             {activeReward.reward.name}
             {activeReward.choice ? ` · ${activeReward.choice}` : ''} va gratis en tu siguiente pedido. Los{' '}
@@ -70,7 +71,7 @@ function RewardsScreenInner() {
                   <Image source={rewardImage(reward)} style={styles.rewardImg} accessibilityLabel={reward.name} />
                 ) : (
                   <View style={[styles.rewardImg, styles.rewardImgEmpty]}>
-                    <Text style={{ fontSize: 28 }}>🎁</Text>
+                    <Icon name="gift" size={28} color={colors.brown} />
                   </View>
                 )}
                 <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -199,6 +200,6 @@ const styles = StyleSheet.create({
 
 export default function RewardsScreen() {
   const { user } = useSession();
-  if (!user) return <GuestGate emoji="⭐" title="Tus puntos" text="Crea tu cuenta para juntar puntos con cada pedido y canjearlos por comida gratis." />;
+  if (!user) return <GuestGate icon="star" title="Tus puntos" text="Crea tu cuenta para juntar puntos con cada pedido y canjearlos por comida gratis." />;
   return <RewardsScreenInner />;
 }

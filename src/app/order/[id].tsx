@@ -23,6 +23,7 @@ import { IssueForCustomer } from '@/ui/IssueForCustomer';
 import { RateOrder } from '@/ui/RateOrder';
 import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
+import { IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function OrderScreen() {
@@ -125,7 +126,7 @@ export default function OrderScreen() {
 
       {pending ? (
         <View style={styles.cashBox}>
-          <Text style={styles.cashTitle}>💳 Falta tu pago con tarjeta: {formatMXN(order.total)}</Text>
+          <IconLabel icon="card" textStyle={styles.cashTitle}>Falta tu pago con tarjeta: {formatMXN(order.total)}</IconLabel>
           <Text style={styles.cashLine}>
             {pago === 'error'
               ? 'El pago no se aprobó. Puedes intentarlo otra vez con el botón de abajo; no se te ha cobrado.'
@@ -226,7 +227,7 @@ export default function OrderScreen() {
 
       {order.scheduledFor && active ? (
         <View style={styles.cashBox}>
-          <Text style={styles.cashTitle}>🕒 Pedido programado</Text>
+          <IconLabel icon="clock" textStyle={styles.cashTitle}>Pedido programado</IconLabel>
           <Text style={styles.cashLine}>Lo tendremos listo {scheduledLabel(order.scheduledFor, new Date(), getBranch(order.branchId).schedule)}.</Text>
         </View>
       ) : null}
@@ -238,7 +239,7 @@ export default function OrderScreen() {
             {describeCar(order.curbside)} · llegas {formatEta(order.curbside.etaAt, getBranch(order.branchId).schedule.utcOffsetHours)}
           </Text>
           {order.curbside.arrivedAt ? (
-            <Text style={styles.cashLine}>✅ Ya avisaste que llegaste. En un momento te lo llevamos a tu auto.</Text>
+            <IconLabel icon="check" textStyle={styles.cashLine}>Ya avisaste que llegaste. En un momento te lo llevamos a tu auto.</IconLabel>
           ) : (
             <View style={{ marginTop: space.sm }}>
               <Button
@@ -260,7 +261,7 @@ export default function OrderScreen() {
 
       {isCash(order) && active ? (
         <View style={styles.cashBox}>
-          <Text style={styles.cashTitle}>💵 Pagas en efectivo: {formatMXN(order.total)}</Text>
+          <IconLabel icon="cash" textStyle={styles.cashTitle}>Pagas en efectivo: {formatMXN(order.total)}</IconLabel>
           <Text style={styles.cashLine}>
             {order.cashChangeFor
               ? `Pagas con ${formatMXN(order.cashChangeFor)} · te llevamos ${formatMXN(changeDue(order.total, order.cashChangeFor))} de cambio.`
@@ -302,7 +303,7 @@ export default function OrderScreen() {
             {order.delivery.references ? <Text style={styles.line}>Referencias: {order.delivery.references}</Text> : null}
             {order.delivery.pinned ? (
               <View style={{ marginTop: space.sm }}>
-                <Text style={styles.line}>📍 Marcaste tu puerta en el mapa.</Text>
+                <IconLabel icon="pin" textStyle={styles.line}>Marcaste tu puerta en el mapa.</IconLabel>
                 <Pressable onPress={() => Linking.openURL(mapsPlaceUrl(order.delivery!.point))} accessibilityRole="link" hitSlop={8}>
                   <Text style={styles.link}>Ver en Google Maps</Text>
                 </Pressable>
@@ -412,8 +413,8 @@ export default function OrderScreen() {
           </View>
         </View>
       </Card>
-      {order.pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganaste {formatPoints(order.pointsEarned)} puntos con este pedido</Text> : null}
-      {order.reward ? <Text style={styles.points}>🎁 Canjeaste {formatPoints(order.reward.points)} puntos por {order.reward.name}</Text> : null}
+      {order.pointsEarned > 0 ? <IconLabel icon="star" textStyle={styles.points}>Ganaste {formatPoints(order.pointsEarned)} puntos con este pedido</IconLabel> : null}
+      {order.reward ? <IconLabel icon="gift" textStyle={styles.points}>Canjeaste {formatPoints(order.reward.points)} puntos por {order.reward.name}</IconLabel> : null}
 
       <View style={{ height: space.xl }} />
       <Button label="¿Dudas? Escríbenos por WhatsApp" variant="honey" onPress={whatsapp} />

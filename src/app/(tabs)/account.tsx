@@ -106,6 +106,6 @@ const styles = StyleSheet.create({
 
 export default function AccountScreen() {
   const { user } = useSession();
-  if (!user) return <GuestGate emoji="👤" title="Mi cuenta" text="Crea tu cuenta o inicia sesión para guardar tus datos y hacer pedidos." />;
+  if (!user) return <GuestGate icon="account" title="Mi cuenta" text="Crea tu cuenta o inicia sesión para guardar tus datos y hacer pedidos." />;
   return <AccountScreenInner />;
 }

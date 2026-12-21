@@ -6,6 +6,7 @@ import type { Order } from '@/core/orders';
 import { useOrderIssue } from '@/state/issues';
 import { supabase } from '@/state/supabase';
 import { Button } from '@/ui/components';
+import { IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Aviso al cliente: se agotó algo de su pedido y él decide qué hacer. */
@@ -36,7 +37,7 @@ export function IssueForCustomer({ order, enabled }: { order: Order; enabled: bo
   const paid = order.paymentState === 'paid';
   return (
     <View style={styles.box} accessibilityRole="alert">
-      <Text style={styles.title}>⚠️ Se nos agotó algo de tu pedido</Text>
+      <IconLabel icon="alert" textStyle={styles.title}>Se nos agotó algo de tu pedido</IconLabel>
       <Text style={styles.text}>{issue.missing.join(', ')}</Text>
       <Text style={styles.small}>
         Tu pedido sigue esperando. ¿Qué prefieres?{paid ? ' Si eliges seguir o cancelar, te devolvemos lo que corresponda a tu tarjeta.' : ''}

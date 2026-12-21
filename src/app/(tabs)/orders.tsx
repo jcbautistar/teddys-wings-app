@@ -7,6 +7,7 @@ import { isActive, orderStatusText, type Order } from '@/core/orders';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { GuestGate } from '@/ui/GuestGate';
+import { Icon, IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 const when = (iso: string) =>
@@ -35,7 +36,7 @@ function OrdersScreenInner() {
           <Text style={[styles.badge, isActive(order) ? styles.badgeActive : styles.badgeDone]}>
             {orderStatusText(order)}
           </Text>
-          {order.status === 'delivered' && !order.reviewed ? <Text style={styles.rate}>⭐ Califícanos en Google</Text> : null}
+          {order.status === 'delivered' && !order.reviewed ? <IconLabel icon="star" textStyle={styles.rate}>Califícanos en Google</IconLabel> : null}
         </View>
         <Text style={styles.chevron}>›</Text>
       </Pressable>
@@ -48,7 +49,7 @@ function OrdersScreenInner() {
 
       {orders.length === 0 ? (
         <View style={styles.empty}>
-          <Text style={{ fontSize: 48 }}>🧾</Text>
+          <Icon name="orders" size={48} color={colors.tan} strokeWidth={1.5} />
           <Text style={styles.emptyTitle}>Aún no tienes pedidos</Text>
           <Text style={styles.emptySub}>Cuando hagas uno, aquí verás cómo va.</Text>
         </View>
@@ -104,6 +105,6 @@ const styles = StyleSheet.create({
 
 export default function OrdersScreen() {
   const { user } = useSession();
-  if (!user) return <GuestGate emoji="🧾" title="Tus pedidos" text="Crea tu cuenta o inicia sesión para hacer pedidos y seguirlos aquí." />;
+  if (!user) return <GuestGate icon="orders" title="Tus pedidos" text="Crea tu cuenta o inicia sesión para hacer pedidos y seguirlos aquí." />;
   return <OrdersScreenInner />;
 }

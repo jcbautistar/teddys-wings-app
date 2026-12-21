@@ -14,8 +14,10 @@ import { useDemand } from '@/state/demand';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Chip, Logo } from '@/ui/components';
+import { CartBar } from '@/ui/CartBar';
 import { ProductCard } from '@/ui/ProductCard';
 import { productImage } from '@/ui/product-images';
+import { IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function MenuScreen() {
@@ -59,16 +61,16 @@ export default function MenuScreen() {
             accessibilityLabel={`Sucursal ${branch.name}. Cambiar sucursal`}
             hitSlop={8}
           >
-            <Text style={styles.branch} numberOfLines={1}>
-              📍 {BUSINESS.name} · {branch.name} <Text style={styles.change}>· Cambiar</Text>
-            </Text>
+            <IconLabel icon="pin" textStyle={styles.branch}>
+              {BUSINESS.name} · {branch.name} <Text style={styles.change}>· Cambiar</Text>
+            </IconLabel>
           </Pressable>
         </View>
       </View>
 
       {source === 'default' && !detecting && BRANCHES.filter((b) => !b.comingSoon).length > 1 ? (
         <Pressable onPress={() => router.push('/branch')} accessibilityRole="button" style={styles.pickBanner}>
-          <Text style={styles.pickBannerText}>{notice ?? '📍 Elige tu sucursal.'} Toca para elegir.</Text>
+          <Text style={styles.pickBannerText}>{notice ?? 'Elige tu sucursal.'} Toca para elegir.</Text>
         </Pressable>
       ) : null}
 
@@ -80,10 +82,10 @@ export default function MenuScreen() {
 
       {activeReward ? (
         <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
-          <Text style={styles.rewardBannerText}>
-            🎁 Tu {activeReward.reward.name}
+          <IconLabel icon="gift" textStyle={styles.rewardBannerText}>
+            Tu {activeReward.reward.name}
             {activeReward.choice ? ` (${activeReward.choice})` : ''} va gratis en tu siguiente pedido
-          </Text>
+          </IconLabel>
         </Pressable>
       ) : null}
 
@@ -117,15 +119,7 @@ export default function MenuScreen() {
         renderItem={({ item }) => (item ? <ProductCard item={item} onOpen={open} /> : <View style={{ flex: 1 }} />)}
       />
 
-      {count > 0 ? (
-        <Pressable onPress={() => router.push('/cart')} style={styles.cartBar} accessibilityRole="button">
-          <View style={styles.cartCount}>
-            <Text style={styles.cartCountText}>{count}</Text>
-          </View>
-          <Text style={styles.cartLabel}>Ver mi pedido</Text>
-          <Text style={styles.cartTotal}>{formatMXN(subtotal)}</Text>
-        </Pressable>
-      ) : null}
+      <CartBar />
     </View>
   );
 }

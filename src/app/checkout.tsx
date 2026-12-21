@@ -33,6 +33,7 @@ import { useSession } from '@/state/session';
 import { supabase } from '@/state/supabase';
 import { Button, Notice, TextField } from '@/ui/components';
 import { LocationPicker } from '@/ui/LocationPicker';
+import { IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Punto que el cliente marcó a mano en el mapa. */
@@ -239,7 +240,7 @@ export default function CheckoutScreen() {
           selected={mode === 'delivery'}
           onPress={() => (deliveryPaused ? undefined : setMode('delivery'))}
         />
-        {deliveryPaused ? <Notice>🛵 {DELIVERY_PAUSED_MESSAGE}</Notice> : null}
+        {deliveryPaused ? <Notice>{DELIVERY_PAUSED_MESSAGE}</Notice> : null}
         {mode === 'delivery' && shortfall > 0 ? (
           <View style={[styles.result, styles.resultBad, { marginTop: space.sm }]}>
             <Text style={[styles.resultText, { color: colors.danger }]}>{minOrderMessage(branch.delivery.minOrder, shortfall)}</Text>
@@ -383,10 +384,10 @@ export default function CheckoutScreen() {
             <Text style={[styles.section, { marginTop: space.xl }]}>Tu recompensa</Text>
             <View style={[styles.result, styles.resultOk, { flexDirection: 'row', alignItems: 'center', marginTop: 0 }]}>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.resultText, { color: colors.success }]}>
-                  🎁 {activeReward.reward.name}
+                <IconLabel icon="gift" textStyle={[styles.resultText, { color: colors.success }]}>
+                  {activeReward.reward.name}
                   {activeReward.choice ? ` · ${activeReward.choice}` : ''}
-                </Text>
+                </IconLabel>
                 <Text style={styles.modeSub}>
                   Va gratis en este pedido. Se descuentan {formatPoints(activeReward.reward.points)} puntos cuando se aprueba tu pago.
                 </Text>
@@ -509,7 +510,7 @@ export default function CheckoutScreen() {
           <Text style={styles.sumLabel}>Total</Text>
           <Text style={styles.sumValue}>{formatMXN(total)}</Text>
         </View>
-        {pointsEarned > 0 ? <Text style={styles.points}>⭐ Ganarás {formatPoints(pointsEarned)} puntos</Text> : null}
+        {pointsEarned > 0 ? <IconLabel icon="star" textStyle={styles.points}>Ganarás {formatPoints(pointsEarned)} puntos</IconLabel> : null}
         {goneNames.length > 0 ? <Text style={styles.footerError}>Se agotó {goneNames[0]}. Regresa al pedido para quitarlo.</Text> : null}
         {submitMsg ? <Text style={styles.footerError}>{submitMsg}</Text> : null}
         {scheduleMissing ? <Text style={styles.footerError}>Elige la hora de tu pedido programado.</Text> : null}

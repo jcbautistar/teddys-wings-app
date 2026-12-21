@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
+import { splitLeadingEmoji } from './emoji-icons';
+import { Icon } from './Icon';
 import { colors, font, radius, space, TOUCH } from './theme';
 
 export function Logo({ size = 72 }: { size?: number }) {
@@ -21,6 +23,9 @@ type ButtonProps = {
 };
 
 export function Button({ label, onPress, variant = 'primary', disabled }: ButtonProps) {
+  // Un emoji al inicio del texto se dibuja como icono vectorial.
+  const { icon, rest } = splitLeadingEmoji(label);
+  const textColor = disabled ? colors.textSoft : variant === 'primary' || variant === 'danger' ? colors.white : colors.brown;
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,6 +41,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
         pressed && !disabled && { opacity: 0.85 },
       ]}
     >
+      {icon ? <Icon name={icon} size={20} color={textColor} /> : null}
       <Text
         style={[
           styles.buttonText,
@@ -46,7 +52,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
           disabled && { color: colors.textSoft },
         ]}
       >
-        {label}
+        {rest}
       </Text>
     </Pressable>
   );
@@ -163,6 +169,8 @@ const styles = StyleSheet.create({
     minHeight: TOUCH,
     borderRadius: radius.md,
     paddingHorizontal: space.xl,
+    flexDirection: 'row',
+    gap: 8,
     alignItems: 'center',
     justifyContent: 'center',
   },

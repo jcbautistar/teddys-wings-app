@@ -7,6 +7,7 @@ import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
 import { useFlyToBag } from '@/ui/FlyToBag';
 import { productImage } from '@/ui/product-images';
+import { Icon } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Tarjeta de producto (foto, nombre y precio). La usan el Menú y el Inicio. */
@@ -29,7 +30,7 @@ export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Produ
         {photo ? (
           <Image source={photo} style={[styles.photo, out && { opacity: 0.35 }]} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
-          <Text style={{ fontSize: 48 }}>🍗</Text>
+          <Icon name="chicken" size={48} color={colors.tan} strokeWidth={1.5} />
         )}
         {out ? (
           <View style={styles.soldBadge}>

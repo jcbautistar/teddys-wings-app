@@ -15,6 +15,7 @@ import { useCheckout } from '@/state/checkout';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Button, Notice, Stepper } from '@/ui/components';
+import { Icon, IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 export default function CartScreen() {
@@ -30,13 +31,13 @@ export default function CartScreen() {
   if (lines.length === 0) {
     return (
       <View style={styles.empty}>
-        <Text style={{ fontSize: 56 }}>🍗</Text>
+        <Icon name="bag" size={56} color={colors.tan} strokeWidth={1.5} />
         <Text style={styles.emptyTitle}>Tu pedido está vacío</Text>
         <Text style={styles.emptySub}>Elige algo rico del menú para empezar.</Text>
         {activeReward ? (
           <View style={{ marginTop: space.lg }}>
             <Notice>
-              🎁 Tienes tu {activeReward.reward.name}
+              Tienes tu {activeReward.reward.name}
               {activeReward.choice ? ` (${activeReward.choice})` : ''} listo para tu siguiente pedido. Agrega algo del menú para usarlo.
             </Notice>
           </View>
@@ -105,7 +106,7 @@ export default function CartScreen() {
         {activeReward ? (
           <View style={[styles.line, styles.rewardLine]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={styles.lineName}>🎁 {activeReward.reward.name}</Text>
+              <IconLabel icon="gift" textStyle={styles.lineName}>{activeReward.reward.name}</IconLabel>
               <Text style={[styles.lineTotal, { color: colors.success }]}>Gratis</Text>
             </View>
             {activeReward.choice ? <Text style={styles.detail}>{activeReward.choice}</Text> : null}
@@ -129,12 +130,12 @@ export default function CartScreen() {
           <Text style={styles.sumLabel}>Subtotal</Text>
           <Text style={styles.sumValue}>{formatMXN(subtotal)}</Text>
         </View>
-        {points > 0 ? <Text style={styles.points}>⭐ Con este pedido ganarás {formatPoints(points)} puntos</Text> : null}
+        {points > 0 ? <IconLabel icon="star" textStyle={styles.points}>Con este pedido ganarás {formatPoints(points)} puntos</IconLabel> : null}
         {addition ? null : (
         <Text style={styles.points}>
           {shortfall > 0
-            ? `🛵 Te faltan ${formatMXN(shortfall)} para envío gratis a domicilio (desde ${formatMXN(branch.delivery.minOrder)}). También puedes recoger.`
-            : '🛵 ¡Ya alcanzas envío gratis a domicilio!'}
+            ? `Te faltan ${formatMXN(shortfall)} para envío gratis a domicilio (desde ${formatMXN(branch.delivery.minOrder)}). También puedes recoger.`
+            : '¡Ya alcanzas envío gratis a domicilio!'}
         </Text>
         )}
         <View style={{ height: space.md }} />

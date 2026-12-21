@@ -19,6 +19,7 @@ import { useRewards } from '@/state/rewards';
 import { Button, Card, Notice } from '@/ui/components';
 import { CashFields } from '@/ui/CashFields';
 import { openCheckout } from '@/ui/open-checkout';
+import { Icon, IconLabel, type IconName } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Identificador de este intento de pedido: si se reintenta por mala señal, el servidor no lo duplica. */
@@ -165,16 +166,16 @@ export default function PaymentScreen() {
             <Text style={[styles.small, { marginTop: space.sm }]}>➕ Se agrega a tu pedido anterior. Sin costo de envío.</Text>
           ) : null}
           {activeReward && !draft.addToOrderId ? (
-            <Text style={[styles.small, { marginTop: space.sm }]}>
-              🎁 {activeReward.reward.name}
+            <IconLabel icon="gift" textStyle={[styles.small, { marginTop: space.sm }]}>
+              {activeReward.reward.name}
               {activeReward.choice ? ` (${activeReward.choice})` : ''} gratis · −{formatPoints(activeReward.reward.points)} puntos
-            </Text>
+            </IconLabel>
           ) : null}
           {pointsEarned > 0 ? (
-            <Text style={[styles.small, { marginTop: space.sm }]}>
-              ⭐ Ganarás {formatPoints(pointsEarned)} puntos
+            <IconLabel icon="star" textStyle={[styles.small, { marginTop: space.sm }]}>
+              Ganarás {formatPoints(pointsEarned)} puntos
               {method === 'cash' ? ' cuando recibas tu pedido' : provider === 'mercadopago' ? ' cuando se confirme tu pago' : ''}
-            </Text>
+            </IconLabel>
           ) : null}
         </Card>
 
@@ -182,14 +183,14 @@ export default function PaymentScreen() {
           <>
             <Text style={styles.section}>¿Cómo vas a pagar?</Text>
             <PayOption
-              emoji="💳"
+              icon="card"
               title="Tarjeta"
               subtitle="Pago seguro con Mercado Pago"
               selected={method === 'card'}
               onPress={() => setMethod('card')}
             />
             <PayOption
-              emoji="💵"
+              icon="cash"
               title="Efectivo"
               subtitle={draft.mode === 'delivery' ? 'Pagas al repartidor cuando llegue' : 'Pagas en sucursal cuando recojas'}
               selected={method === 'cash'}
@@ -284,13 +285,13 @@ export default function PaymentScreen() {
 }
 
 function PayOption({
-  emoji,
+  icon,
   title,
   subtitle,
   selected,
   onPress,
 }: {
-  emoji: string;
+  icon: IconName;
   title: string;
   subtitle: string;
   selected: boolean;
@@ -304,7 +305,7 @@ function PayOption({
       accessibilityLabel={`${title}. ${subtitle}`}
       style={[styles.pay, selected && styles.payOn]}
     >
-      <Text style={styles.payEmoji}>{emoji}</Text>
+      <Icon name={icon} size={30} color={colors.brown} />
       <View style={{ flex: 1 }}>
         <Text style={styles.payTitle}>{title}</Text>
         <Text style={styles.paySub}>{subtitle}</Text>

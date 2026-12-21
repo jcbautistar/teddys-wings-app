@@ -3,6 +3,7 @@ import { Linking, StyleSheet, Text, View } from 'react-native';
 import { formatCoords, mapsDirectionsUrl, wazeUrl } from '@/core/maps';
 import type { Order } from '@/core/orders';
 import { Button } from '@/ui/components';
+import { IconLabel } from '@/ui/Icon';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /**
@@ -13,7 +14,7 @@ export function NavigateButtons({ delivery }: { delivery: NonNullable<Order['del
   const go = (url: string) => void Linking.openURL(url);
   return (
     <View style={styles.box} testID="navigate-box">
-      <Text style={styles.title}>📍 Ubicación de entrega</Text>
+      <IconLabel icon="pin" textStyle={styles.title}>Ubicación de entrega</IconLabel>
       <Text style={styles.line}>
         {delivery.pinned
           ? 'El cliente marcó su puerta en el mapa.'
