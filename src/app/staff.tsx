@@ -20,6 +20,8 @@ import { useSession } from '@/state/session';
 import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
 import { CancelOrder } from '@/ui/CancelOrder';
+import { useDrivers } from '@/state/drivers';
+import { DriverPicker } from '@/ui/DriverPicker';
 import { KitchenBoard } from '@/ui/KitchenBoard';
 import { MemberPoints } from '@/ui/MemberPoints';
 import { NavigateButtons } from '@/ui/NavigateButtons';
@@ -114,7 +116,8 @@ function SoldOutTab() {
   );
 }
 
-const ADVANCE_TEXT: Record<'invalid' | 'denied', string> = {
+const ADVANCE_TEXT: Record<'invalid' | 'denied' | 'no_driver', string> = {
+  no_driver: 'Primero asigna un repartidor para poder mandarlo en camino.',
   invalid: 'Ese pedido ya cambió de paso. Se actualizó la lista.',
   denied: 'No tienes permiso para avanzar pedidos de esta sucursal.',
 };
@@ -135,6 +138,8 @@ function DeliveryRow({ order }: { order: Order }) {
   const canCollect = !server || canCollectCash(staff?.role);
   const canAdvance = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'kitchen';
   const nextStep = server ? nextKitchenStatus(order) : null;
+  // El repartidor asignado puede marcar su pedido «en camino» (el servidor lo vuelve a comprobar).
+  const driverCanGo = server && staff?.role === 'driver' && !!order.driver && nextStep === 'on_the_way';
   const change = changeDue(order.total, order.cashChangeFor);
 
   // Siempre se pide primero el código. Si el pedido es en efectivo y todavía no se cobra, con el código bueno pasa al cobro.
@@ -182,6 +187,7 @@ function DeliveryRow({ order }: { order: Order }) {
         </Text>
       ) : null}
       {order.delivery ? <NavigateButtons delivery={order.delivery} /> : null}
+      {canAdvance ? <DriverPicker order={order} /> : null}
 
       <View style={styles.ticket}>
         <Text style={styles.ticketTitle}>Comanda</Text>
@@ -265,7 +271,7 @@ function DeliveryRow({ order }: { order: Order }) {
         )
       ) : null}
 
-      {server && nextStep && canAdvance ? (
+      {server && nextStep && (canAdvance || driverCanGo) ? (
         <View style={{ marginTop: space.md }}>
           <Button label={`Pasar a "${statusLabel(nextStep, order.mode)}"`} onPress={step} disabled={busy} />
         </View>
@@ -308,7 +314,11 @@ function AlertSoundRow() {
 
 function DeliveriesTab() {
   const { staffOrders, server } = useOrders();
-  const active = staffOrders.filter(isKitchenOrder);
+  const { staff, user } = useSession();
+  const { drivers } = useDrivers(staff?.role === 'driver' ? (staff.branchId ?? undefined) : undefined, true);
+  // El repartidor solo ve los pedidos que le asignaron (se reconoce por el correo con el que se dio de alta).
+  const mine = staff?.role === 'driver' ? drivers?.find((d) => d.email && d.email === user?.email?.toLowerCase())?.id : undefined;
+  const active = staffOrders.filter(isKitchenOrder).filter((o) => staff?.role !== 'driver' || (mine && o.driver?.id === mine));
   return (
     <View>
       <AlertSoundRow />

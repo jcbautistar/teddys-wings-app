@@ -74,6 +74,12 @@ export type Order = {
   paymentState?: PaymentState;
   /** Página de pago de Mercado Pago de un pedido que espera pago. */
   checkoutUrl?: string;
+  /** Repartidor asignado (a domicilio). */
+  driver?: import('./drivers').DriverCard;
+  /** Hora en que cada paso empezó (ISO). */
+  preparingAt?: string;
+  onTheWayAt?: string;
+  deliveredAt?: string;
 };
 
 export type PaymentState = 'pending' | 'paid' | 'failed' | 'expired' | 'on_delivery';

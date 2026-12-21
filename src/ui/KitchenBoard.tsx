@@ -13,6 +13,7 @@ import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { useNow } from '@/state/use-now';
 import { CancelOrder } from '@/ui/CancelOrder';
+import { DriverPicker } from '@/ui/DriverPicker';
 import { ReportMissing } from '@/ui/ReportMissing';
 import { Button, Chip } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -44,6 +45,7 @@ const AGE_STYLE: Record<AgeLevel, { bg: string; fg: string }> = {
 const ADVANCE_TEXT = {
   invalid: 'Ese pedido ya cambió de paso. Se actualizó la pantalla.',
   denied: 'No tienes permiso para avanzar pedidos de esta sucursal.',
+  no_driver: 'Primero asigna un repartidor para poder mandarlo en camino.',
 } as const;
 
 function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; canAdvance: boolean }) {
@@ -133,6 +135,8 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
             </View>
           ))}
         </View>
+
+        {canAdvance ? <DriverPicker order={order} /> : null}
 
         {action ? (
           <View style={{ marginTop: space.lg }}>

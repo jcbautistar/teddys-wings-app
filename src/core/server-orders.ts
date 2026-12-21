@@ -5,6 +5,7 @@
  */
 import type { AccessInfo } from './access';
 import type { HandoffResult, Order, OrderLine, OrderMode, OrderStatus, PaymentState } from './orders';
+import { parseDriverCard } from './drivers';
 import type { PaymentMethod } from './payment';
 import type { PlaceRequest } from './place-order';
 import type { CartLine, LatLng, LedgerEntry, LedgerReason } from './types';
@@ -49,6 +50,10 @@ export type OrderRow = {
   cash_received_at: string | null;
   payment_state?: PaymentState;
   checkout_url?: string | null;
+  driver?: unknown;
+  preparing_at?: string | null;
+  on_the_way_at?: string | null;
+  delivered_at?: string | null;
 };
 
 /** `handoffCode` solo lo conoce el cliente dueño del pedido; el equipo nunca lo recibe (queda vacío). */
@@ -92,6 +97,10 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
     cashReceivedAt: row.cash_received_at ?? undefined,
     paymentState: row.payment_state,
     checkoutUrl: row.payment_state === 'pending' ? (row.checkout_url ?? undefined) : undefined,
+    driver: parseDriverCard(row.driver),
+    preparingAt: row.preparing_at ?? undefined,
+    onTheWayAt: row.on_the_way_at ?? undefined,
+    deliveredAt: row.delivered_at ?? undefined,
   };
 }
 
@@ -177,8 +186,8 @@ export function handoffFromRpc(value: unknown): HandoffResult {
 }
 
 /** Respuestas de `advance_order`: 'ok' | 'invalid' (ese paso no toca) | 'denied'. */
-export type AdvanceResult = 'ok' | 'invalid' | 'denied';
-export const advanceFromRpc = (value: unknown): AdvanceResult => (value === 'ok' || value === 'invalid' ? value : 'denied');
+export type AdvanceResult = 'ok' | 'invalid' | 'denied' | 'no_driver';
+export const advanceFromRpc = (value: unknown): AdvanceResult => (value === 'ok' || value === 'invalid' || value === 'no_driver' ? value : 'denied');
 
 /** El siguiente estado que el equipo puede darle a un pedido (el último paso, "entregado", solo sale del código). */
 export function nextKitchenStatus(order: Pick<Order, 'mode' | 'status'>): OrderStatus | null {

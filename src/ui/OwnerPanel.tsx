@@ -36,6 +36,7 @@ import { useOrders } from '@/state/orders';
 import { useRewards } from '@/state/rewards';
 import { useNow } from '@/state/use-now';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
+import { DriversSection } from '@/ui/DriversSection';
 import { MenuEditor } from '@/ui/MenuEditor';
 import { rewardImage } from '@/ui/reward-images';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -45,7 +46,7 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu'>('menu');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu' | 'drivers'>('menu');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
@@ -58,9 +59,10 @@ export function OwnerPanel() {
         <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
         <Chip label="Reembolsos" selected={section === 'refunds'} onPress={() => setSection('refunds')} />
         <Chip label="Opiniones" selected={section === 'feedback'} onPress={() => setSection('feedback')} />
+        <Chip label="Repartidores" selected={section === 'drivers'} onPress={() => setSection('drivers')} />
         <Chip label="Equipo" selected={section === 'team'} onPress={() => setSection('team')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : <CancelSection />}
+      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
     </View>
   );
 }
