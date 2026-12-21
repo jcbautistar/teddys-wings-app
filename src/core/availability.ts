@@ -51,13 +51,18 @@ const OPTION_SECTIONS: { id: string; title: string; groupId: string }[] = [
   { id: 'opt-combo', title: 'Combo (papas + bebida)', groupId: 'combo' },
 ];
 
-/** Lista completa para la pantalla del equipo: productos por categoría y luego opciones. */
-export function stockSections(): StockSection[] {
+/** Cómo cambia el menú de una sucursal (solo lo que importa para agotados): qué productos no se venden allá y cómo se llaman. */
+export type BranchStockView = { hidden: ReadonlySet<string>; names: ReadonlyMap<string, string> };
+
+/** Lista completa para la pantalla del equipo: productos por categoría y luego opciones. Con `view`, la del menú de esa sucursal. */
+export function stockSections(view?: BranchStockView): StockSection[] {
   const sections: StockSection[] = CATEGORIES.map((c) => ({
     id: c.id,
     title: c.name,
-    items: productsByCategory(c.id).map((p) => ({ key: p.id, name: p.name.replace(/ /g, ' ') })),
-  }));
+    items: productsByCategory(c.id)
+      .filter((p) => !view?.hidden.has(p.id))
+      .map((p) => ({ key: p.id, name: (view?.names.get(p.id) ?? p.name).replace(/ /g, ' ') })),
+  })).filter((s) => s.items.length > 0);
   for (const opt of OPTION_SECTIONS) {
     const seen = new Map<string, StockItem>();
     for (const p of PRODUCTS) {

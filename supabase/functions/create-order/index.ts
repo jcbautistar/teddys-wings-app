@@ -168,6 +168,7 @@ Deno.serve(async (req: Request) => {
       return json(500, { ok: false, code: 'server', message: 'No pudimos revisar tu pedido. Inténtalo de nuevo en un momento.' });
     }
     setMenu(menu.categories, menu.products);
+    const branchRow = await admin.from('branches').select('delivery_paused').eq('id', request.branchId).maybeSingle();
     const built = buildOrder(request, {
       now: new Date(),
       testMode,
@@ -179,6 +180,7 @@ Deno.serve(async (req: Request) => {
       rewards: (rewardRows.data ?? []).map((r: unknown) => rewardFromRow(r)),
       pointsPer10: typeof per10 === 'number' && per10 >= 1 ? per10 : 10,
       addition,
+      deliveryPaused: branchRow.data?.delivery_paused === true,
       testPaymentRef: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     });
     if (!built.ok) return json(422, built);

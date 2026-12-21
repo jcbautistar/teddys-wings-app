@@ -4,7 +4,7 @@
  */
 import type { Order } from './orders';
 
-export const ADD_WINDOW_MINUTES = 10;
+export const ADD_WINDOW_MINUTES = 3;
 
 /** ¿Este pedido todavía admite agregar productos? (solo el pedido original, aún sin salir de cocina y ya pagado o en efectivo). */
 export function canAddToOrder(

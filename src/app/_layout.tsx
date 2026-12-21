@@ -1,22 +1,23 @@
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import { TEST_MODE } from '@/core/config';
-import { AvailabilityProvider } from '@/state/availability';
-import { BranchProvider } from '@/state/branch';
-import { WorkBranchProvider } from '@/state/work-branch';
-import { CartProvider } from '@/state/cart';
-import { CheckoutProvider } from '@/state/checkout';
-import { MenuProvider } from '@/state/menu';
-import { OrderAlertsProvider } from '@/state/order-alerts';
-import { OrdersProvider } from '@/state/orders';
-import { PushRegistration } from '@/state/push';
-import { RewardsProvider } from '@/state/rewards';
-import { SessionProvider, useSession } from '@/state/session';
-import { Logo } from '@/ui/components';
-import { colors } from '@/ui/theme';
+import { TEST_MODE } from "@/core/config";
+import { AvailabilityProvider } from "@/state/availability";
+import { BranchProvider } from "@/state/branch";
+import { WorkBranchProvider } from "@/state/work-branch";
+import { FlyToBagProvider } from "@/ui/FlyToBag";
+import { CartProvider } from "@/state/cart";
+import { CheckoutProvider } from "@/state/checkout";
+import { MenuProvider } from "@/state/menu";
+import { OrderAlertsProvider } from "@/state/order-alerts";
+import { OrdersProvider } from "@/state/orders";
+import { PushRegistration } from "@/state/push";
+import { RewardsProvider } from "@/state/rewards";
+import { SessionProvider, useSession } from "@/state/session";
+import { Logo } from "@/ui/components";
+import { colors } from "@/ui/theme";
 
 function Navigation() {
   const { user, ready, needsProfile, staff, isDemo } = useSession();
@@ -25,7 +26,14 @@ function Navigation() {
 
   if (!ready) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.cream, alignItems: 'center', justifyContent: 'center' }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.cream,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <Logo size={140} />
       </View>
     );
@@ -36,29 +44,55 @@ function Navigation() {
     headerStyle: { backgroundColor: colors.paper },
     headerShadowVisible: false,
     headerTintColor: colors.brown,
-    headerBackTitle: 'Atrás',
+    headerBackTitle: "Atrás",
   } as const;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.paper } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: colors.paper },
+      }}
+    >
       {/* Ver el menú, armar el pedido y leer el aviso de privacidad no requiere cuenta (App Store 5.1.1v). */}
       <Stack.Protected guard={!needsProfile}>
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="product/[id]" options={{ ...header, title: '' }} />
-        <Stack.Screen name="cart" options={{ ...header, title: 'Tu pedido' }} />
-        <Stack.Screen name="branch" options={{ ...header, title: 'Elige tu sucursal' }} />
-        <Stack.Screen name="aviso-privacidad" options={{ ...header, title: 'Aviso de privacidad' }} />
+        <Stack.Screen name="product/[id]" options={{ ...header, title: "" }} />
+        <Stack.Screen name="cart" options={{ ...header, title: "Tu pedido" }} />
+        <Stack.Screen
+          name="branch"
+          options={{ ...header, title: "Elige tu sucursal" }}
+        />
+        <Stack.Screen
+          name="aviso-privacidad"
+          options={{ ...header, title: "Aviso de privacidad" }}
+        />
       </Stack.Protected>
       {/* Hacer el pedido y todo lo de la cuenta sí necesita sesión. */}
       <Stack.Protected guard={!!user && !needsProfile}>
-        <Stack.Screen name="checkout" options={{ ...header, title: 'Finalizar pedido' }} />
-        <Stack.Screen name="payment" options={{ ...header, title: 'Pago' }} />
-        <Stack.Screen name="order/[id]" options={{ ...header, title: 'Estado del pedido' }} />
-        <Stack.Screen name="tarjeta" options={{ ...header, title: 'Mi tarjeta' }} />
+        <Stack.Screen
+          name="checkout"
+          options={{ ...header, title: "Finalizar pedido" }}
+        />
+        <Stack.Screen name="payment" options={{ ...header, title: "Pago" }} />
+        <Stack.Screen
+          name="order/[id]"
+          options={{ ...header, title: "Estado del pedido" }}
+        />
+        <Stack.Screen
+          name="tarjeta"
+          options={{ ...header, title: "Mi tarjeta" }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>
-        <Stack.Screen name="staff" options={{ ...header, title: 'Modo equipo' }} />
-        <Stack.Screen name="escanear" options={{ ...header, title: 'Venta en mesa' }} />
+        <Stack.Screen
+          name="staff"
+          options={{ ...header, title: "Modo equipo" }}
+        />
+        <Stack.Screen
+          name="escanear"
+          options={{ ...header, title: "Venta en mesa" }}
+        />
       </Stack.Protected>
       {/* Primera vez: falta su nombre y celular. */}
       <Stack.Protected guard={!!user && needsProfile}>
@@ -75,28 +109,30 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SessionProvider>
-        <WorkBranchProvider>
-<BranchProvider>
-          <MenuProvider>
-            <AvailabilityProvider>
-              <CartProvider>
-                <RewardsProvider>
-                  <OrdersProvider>
-                    <OrderAlertsProvider>
-                      <CheckoutProvider>
-                        <PushRegistration />
-                        <Navigation />
-                      </CheckoutProvider>
-                    </OrderAlertsProvider>
-                  </OrdersProvider>
-                </RewardsProvider>
-              </CartProvider>
-            </AvailabilityProvider>
-          </MenuProvider>
-        </BranchProvider>
-</WorkBranchProvider>
-      </SessionProvider>
+      <FlyToBagProvider>
+        <SessionProvider>
+          <WorkBranchProvider>
+            <BranchProvider>
+              <MenuProvider>
+                <AvailabilityProvider>
+                  <CartProvider>
+                    <RewardsProvider>
+                      <OrdersProvider>
+                        <OrderAlertsProvider>
+                          <CheckoutProvider>
+                            <PushRegistration />
+                            <Navigation />
+                          </CheckoutProvider>
+                        </OrderAlertsProvider>
+                      </OrdersProvider>
+                    </RewardsProvider>
+                  </CartProvider>
+                </AvailabilityProvider>
+              </MenuProvider>
+            </BranchProvider>
+          </WorkBranchProvider>
+        </SessionProvider>
+      </FlyToBagProvider>
     </SafeAreaProvider>
   );
 }

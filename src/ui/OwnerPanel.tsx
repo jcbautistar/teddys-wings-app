@@ -10,7 +10,8 @@ import { isCash } from '@/core/payment';
 import { couponSummary, couponToForm, newRewardId, pointsExample, rewardToForm, validateCouponForm, validatePointsPer10, validateRewardForm, type CouponErrors, type CouponForm, type RewardErrors, type RewardForm } from '@/core/owner-admin';
 import { average } from '@/core/rating';
 import { ADD_STAFF_TEXT, ASSIGNABLE_ROLES, ROLE_HELP, parseTeam, roleLabel, validateTeamEmail, type AssignableRole, type TeamInvite, type TeamMember } from '@/core/team';
-import { BRANCHES } from '@/core/config';
+import { BRANCHES, getBranch } from '@/core/config';
+import { useWorkBranch } from '@/state/work-branch';
 import { formatPoints } from '@/core/rewards';
 import {
   createCancelCode,
@@ -66,6 +67,20 @@ export function OwnerPanel() {
 
 /** Alta demanda: aviso a los clientes de que hoy tardamos más (automático, siempre o apagado). */
 function DemandSection() {
+  const { branchId: workBranch } = useWorkBranch();
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    void supabase.from('branches').select('delivery_paused').eq('id', workBranch).maybeSingle().then(({ data }) => setPaused(data?.delivery_paused === true));
+  }, [workBranch]);
+  const togglePause = async () => {
+    setBusy(true);
+    const next = !paused;
+    const { data, error } = await supabase.rpc('owner_set_delivery_paused', { p_branch: workBranch, p_paused: next });
+    setBusy(false);
+    if (error || data !== 'ok') return setMsg({ ok: false, text: 'No se pudo guardar. Inténtalo de nuevo.' });
+    setPaused(next);
+    setMsg({ ok: true, text: next ? 'Domicilio pausado: los clientes solo pueden recoger.' : 'Domicilio activado de nuevo.' });
+  };
   const [mode, setMode] = useState<DemandMode>('auto');
   const [extra, setExtra] = useState(String(DEFAULT_EXTRA_MINUTES));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -107,6 +122,11 @@ function DemandSection() {
       </View>
       <Text style={styles.msg}>{DEMAND_MODES.find((m) => m.id === mode)?.help}</Text>
       <TextField label="Minutos extra que se avisan" value={extra} onChangeText={setExtra} keyboardType="number-pad" />
+      <Text style={[styles.msg, { fontWeight: '800', marginTop: space.md }]}>Entregas a domicilio · {getBranch(workBranch).name}</Text>
+      <Text style={styles.msg}>
+        {paused ? 'Están PAUSADAS: los clientes de esta sucursal solo pueden recoger en sucursal.' : 'Activas. Si hay demasiado trabajo, páusalas y los clientes solo podrán recoger.'}
+      </Text>
+      <Button label={paused ? 'Activar entregas a domicilio' : 'Pausar entregas a domicilio'} variant={paused ? 'honey' : 'ghost'} onPress={() => void togglePause()} disabled={busy} />
       <Msg msg={msg} />
     </View>
   );

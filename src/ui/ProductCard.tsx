@@ -5,12 +5,14 @@ import { startingPrice } from '@/core/options';
 import type { Product } from '@/core/types';
 import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
+import { useFlyToBag } from '@/ui/FlyToBag';
 import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Tarjeta de producto (foto, nombre y precio). La usan el Menú y el Inicio. */
 export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Product) => void }) {
   const { add } = useCart();
+  const fly = useFlyToBag();
   const { isSoldOut } = useAvailability();
   const simple = item.optionGroups.length === 0;
   const photo = productImage(item.id, item.imageUrl);
@@ -48,7 +50,10 @@ export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Produ
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`Agregar ${item.name}`}
-              onPress={() => add(item, {}, 1)}
+              onPress={(e) => {
+                add(item, {}, 1);
+                fly({ x: e.nativeEvent.pageX, y: e.nativeEvent.pageY }, productImage(item.id, item.imageUrl));
+              }}
               style={styles.addBtn}
               hitSlop={8}
             >

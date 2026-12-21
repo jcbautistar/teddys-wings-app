@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { stockSections } from '@/core/availability';
+import { stockSections, type BranchStockView } from '@/core/availability';
+import { loadOverrides } from '@/state/menu-admin';
 import { TEST_MODE } from '@/core/config';
 import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel, type HandoffResult, type Order } from '@/core/orders';
@@ -44,9 +45,27 @@ const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok' | 'cash_pending'>, string>
 function SoldOutTab() {
   useMenu(); // vuelve a dibujar si el dueño cambia el menú
   const { soldOut, isSoldOut, toggle, clearAll, error } = useAvailability();
+  const { branchId: workBranch } = useWorkBranch();
+  const [view, setView] = useState<BranchStockView | undefined>(undefined);
+  // Cada sucursal tiene su menú: la lista de agotados muestra solo lo que esa sucursal vende, con sus nombres.
+  useEffect(() => {
+    let alive = true;
+    setView(undefined);
+    if (workBranch === BRANCHES[0].id) return;
+    void loadOverrides(workBranch).then((r) => {
+      if (!alive || !r.ok) return;
+      setView({
+        hidden: new Set(r.rows.filter((o) => o.active === false).map((o) => o.product_id)),
+        names: new Map(r.rows.filter((o) => o.name).map((o) => [o.product_id, o.name as string])),
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [workBranch]);
   const [query, setQuery] = useState('');
   const q = norm(query.trim());
-  const sections = stockSections()
+  const sections = stockSections(view)
     .map((s) => ({ ...s, items: s.items.filter((i) => !q || norm(i.name).includes(q)) }))
     .filter((s) => s.items.length > 0);
 

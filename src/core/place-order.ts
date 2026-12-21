@@ -78,6 +78,8 @@ export type PlaceContext = {
   cardProvider?: 'simulated' | 'mercadopago';
   /** Es una adición a un pedido ya hecho: no se revisa horario ni mínimo de envío, no hay envío, propina, cupón ni recompensa. */
   addition?: { parentId: string; parentNumber: string };
+  /** El dueño pausó el domicilio de esta sucursal (alta demanda): solo se puede recoger. */
+  deliveryPaused?: boolean;
 };
 
 export type PlaceErrorCode =
@@ -91,6 +93,7 @@ export type PlaceErrorCode =
   | 'points'
   | 'zone'
   | 'delivery_min'
+  | 'delivery_paused'
   | 'cash'
   | 'card_unavailable';
 
@@ -360,6 +363,7 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
   // Entrega a domicilio: solo dentro de la zona de la sucursal.
   let delivery: OrderRecord['delivery'] = null;
   if (req.mode === 'delivery') {
+    if (ctx.deliveryPaused && !ctx.addition) return fail('delivery_paused', 'Por ahora no hacemos entregas a domicilio en esta sucursal. Puedes recoger tu pedido en la sucursal.');
     const d = req.delivery!;
     const check = checkDelivery(d.point, branch.delivery.center, branch.delivery.radiusKm);
     if (check.mode !== 'free_delivery') {

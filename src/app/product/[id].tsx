@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Dimensions, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isChoiceSoldOut, isProductSoldOut, soldOutInSelection } from '@/core/availability';
@@ -20,6 +20,7 @@ import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
 import { useMenu } from '@/state/menu';
 import { Button, Stepper } from '@/ui/components';
+import { useFlyToBag } from '@/ui/FlyToBag';
 import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -40,6 +41,7 @@ export default function ProductScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { add } = useCart();
+  const fly = useFlyToBag();
   const { soldOut } = useAvailability();
   const [selection, setSelection] = useState<Selection>({});
   const [quantity, setQuantity] = useState(1);
@@ -86,6 +88,8 @@ export default function ProductScreen() {
   const submit = () => {
     if (errors.length > 0) return;
     add(product, selection, quantity, note);
+    const { width, height } = Dimensions.get('window');
+    fly({ x: width / 2, y: height - 110 }, productImage(product.id, product.imageUrl));
     router.back();
   };
 

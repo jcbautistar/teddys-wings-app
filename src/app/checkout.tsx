@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,7 @@ import { formatMXN } from '@/core/money';
 import { getProduct } from '@/core/menu-data';
 import { computeTotals, type OrderMode } from '@/core/orders';
 import { formatPoints } from '@/core/rewards';
-import { demandMessage } from '@/core/demand';
+import { DELIVERY_PAUSED_MESSAGE, demandMessage } from '@/core/demand';
 import { useDemand } from '@/state/demand';
 import { cleanPlate, etaSlots, validateCurbside, CAR_MAX } from '@/core/curbside';
 import { scheduleSlots } from '@/core/scheduled';
@@ -88,6 +88,11 @@ export default function CheckoutScreen() {
   const [couponError, setCouponError] = useState<string | null>(null);
   const [checkingCoupon, setCheckingCoupon] = useState(false);
   const demand = useDemand(branch.id);
+  const deliveryPaused = demand.deliveryPaused === true;
+  // Alta demanda: si el dueño pausó el domicilio, solo se puede recoger.
+  useEffect(() => {
+    if (deliveryPaused) setMode('pickup');
+  }, [deliveryPaused]);
   const [curbOn, setCurbOn] = useState(false);
   const [car, setCar] = useState('');
   const [plate, setPlate] = useState('');
@@ -232,8 +237,9 @@ export default function CheckoutScreen() {
           title="A domicilio"
           subtitle={`Envío gratis a ${branch.delivery.radiusKm} km a la redonda · pedido mínimo ${formatMXN(branch.delivery.minOrder)}`}
           selected={mode === 'delivery'}
-          onPress={() => setMode('delivery')}
+          onPress={() => (deliveryPaused ? undefined : setMode('delivery'))}
         />
+        {deliveryPaused ? <Notice>🛵 {DELIVERY_PAUSED_MESSAGE}</Notice> : null}
         {mode === 'delivery' && shortfall > 0 ? (
           <View style={[styles.result, styles.resultBad, { marginTop: space.sm }]}>
             <Text style={[styles.resultText, { color: colors.danger }]}>{minOrderMessage(branch.delivery.minOrder, shortfall)}</Text>

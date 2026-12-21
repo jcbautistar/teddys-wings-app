@@ -1,6 +1,6 @@
 /** Alta demanda (como en Uber): avisa a los clientes que hoy tardamos un poco más. */
 export type DemandMode = 'auto' | 'high' | 'normal';
-export type Demand = { level: 'normal' | 'high'; extraMinutes: number };
+export type Demand = { level: 'normal' | 'high'; extraMinutes: number; deliveryPaused?: boolean };
 
 export const NORMAL_DEMAND: Demand = { level: 'normal', extraMinutes: 0 };
 export const DEFAULT_EXTRA_MINUTES = 15;
@@ -15,8 +15,10 @@ export const DEMAND_MODES: { id: DemandMode; label: string; help: string }[] = [
 export function parseDemand(raw: unknown): Demand {
   if (typeof raw !== 'object' || raw === null) return NORMAL_DEMAND;
   const o = raw as Record<string, unknown>;
+  const paused = o.deliveryPaused === true;
   const extra = typeof o.extraMinutes === 'number' && Number.isFinite(o.extraMinutes) ? Math.round(o.extraMinutes) : DEFAULT_EXTRA_MINUTES;
-  return o.level === 'high' ? { level: 'high', extraMinutes: Math.min(Math.max(extra, 5), 120) } : NORMAL_DEMAND;
+  const base: Demand = o.level === 'high' ? { level: 'high', extraMinutes: Math.min(Math.max(extra, 5), 120) } : NORMAL_DEMAND;
+  return paused ? { ...base, deliveryPaused: true } : base;
 }
 
 /** "Hoy tardamos unos 15 min más de lo normal." */
@@ -26,3 +28,5 @@ export const demandMessage = (d: Demand) =>
 export function parseDemandMode(v: unknown): DemandMode {
   return v === 'high' || v === 'normal' ? v : 'auto';
 }
+
+export const DELIVERY_PAUSED_MESSAGE = 'Por ahora no hacemos entregas a domicilio en esta sucursal. Puedes recoger tu pedido en la sucursal.';

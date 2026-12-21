@@ -47,9 +47,9 @@ export const BRANCHES: Branch[] = [
     location: { lat: 19.1793996, lng: -99.600025 },
     delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2.2, minOrder: 99 },
     // Hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes.
-    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
+    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60, closedWeekdays: [1] },
     phone: '5659281030',
-    hours: 'Martes a domingo, de 3:00 pm a 10:30 pm',
+    hours: 'Martes a domingo, de 3:00 pm a 10:00 pm',
     // Place ID de la ficha de Google de Teddy's Wings Calimaya (mismo domicilio y teléfono).
     googlePlaceId: 'ChIJuSTMSACNzYURvx-N2kXH5kI',
     googleReviewUrl: undefined,
@@ -60,11 +60,11 @@ export const BRANCHES: Branch[] = [
     location: { lat: 21.0287, lng: -101.8579 },
     // Zona de reparto: 3 km a la redonda del local.
     delivery: { center: { lat: 21.0287, lng: -101.8579 }, radiusKm: 3, minOrder: 99 },
-    // PENDIENTE: horario real (se supone el mismo que Calimaya hasta que el dueño lo confirme).
-    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60 + 30, closedWeekdays: [1] },
+    // Mismo horario y días que Calimaya (confirmado por el dueño): de 3:00 pm a 10:00 pm, descansan los lunes.
+    schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60, closedWeekdays: [1] },
     address: 'Blvrd Aquiles Serdán Centro 1226, El Paraíso, 36310 San Francisco del Rincón, Gto.',
     phone: '4761183797',
-    hours: null,
+    hours: 'Martes a domingo, de 3:00 pm a 10:00 pm',
     // PENDIENTE: abrir (quitar esta línea) cuando estén los accesos de Mercado Pago de esta sucursal y el horario.
     comingSoon: true,
   },
