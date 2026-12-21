@@ -21,6 +21,7 @@ import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
 import { IssueForCustomer } from '@/ui/IssueForCustomer';
 import { RateOrder } from '@/ui/RateOrder';
+import { TrackingCard } from '@/ui/TrackingCard';
 import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
 import { IconLabel } from '@/ui/Icon';
@@ -271,7 +272,9 @@ export default function OrderScreen() {
         </View>
       ) : null}
 
-      {!cancelled && !pending ? (
+      {!cancelled && !pending && order.mode === 'delivery' && order.delivery ? <TrackingCard order={order} /> : null}
+
+      {!cancelled && !pending && !(order.mode === 'delivery' && order.delivery) ? (
         <View style={styles.timeline}>
           {flow.map((step, i) => {
             const done = i <= current;

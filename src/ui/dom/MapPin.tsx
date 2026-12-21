@@ -26,7 +26,22 @@ type Props = {
   dom?: import('expo/dom').DOMProps;
 };
 
-const BROWN = '#4A2C1A';
+const BROWN = '#483725';
+
+/** Mapa con tonos cálidos (se filtran los mosaicos de OpenStreetMap), controles redondos y marcador pulsante de la sucursal. */
+const CSS = `
+.tw-map .leaflet-tile-pane{filter:sepia(.32) saturate(.78) brightness(1.04) contrast(.94)}
+.tw-map{font-family:system-ui,sans-serif}
+.tw-zoom{width:44px;height:44px;border-radius:22px;border:1px solid #CAC7B8;background:rgba(248,247,242,.96);color:#483725;font:700 24px/1 system-ui,sans-serif;box-shadow:0 2px 8px rgba(72,55,37,.25);cursor:pointer;padding:0}
+.tw-zoom:active{transform:scale(.92)}
+.tw-branch{position:relative;width:34px;height:34px}
+.tw-dot{position:absolute;inset:3px;border-radius:50%;background:#483725;border:2px solid #fff;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(72,55,37,.4)}
+.tw-pulse{position:absolute;inset:0;border-radius:50%;background:rgba(236,192,119,.55);animation:twpulse 2s ease-out infinite}
+@keyframes twpulse{0%{transform:scale(.6);opacity:.9}100%{transform:scale(1.9);opacity:0}}
+.tw-drop{animation:twdrop 420ms cubic-bezier(.3,1.6,.5,1)}
+@keyframes twdrop{0%{transform:translateY(-14px) scale(1.06)}55%{transform:translateY(2px) scale(.97,1.04)}100%{transform:none}}
+@media (prefers-reduced-motion: reduce){.tw-pulse,.tw-drop{animation:none}}
+`;
 
 export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, tileUrl, attribution, zone, onMove }: Props) {
   const host = useRef<HTMLDivElement | null>(null);
@@ -34,6 +49,7 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
   const moveCb = useRef(onMove);
   const userMoving = useRef(false);
   const [lifted, setLifted] = useState(false);
+  const [dropKey, setDropKey] = useState(0);
   const [tileProblem, setTileProblem] = useState(false);
   moveCb.current = onMove;
 
@@ -56,7 +72,7 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
     void import('leaflet').then((mod) => {
       if (cancelled) return;
       const L = mod.default ?? mod;
-      const m = L.map(el, { center: [center.lat, center.lng], zoom, minZoom, maxZoom, zoomControl: true, attributionControl: true });
+      const m = L.map(el, { center: [center.lat, center.lng], zoom, minZoom, maxZoom, zoomControl: false, attributionControl: true });
       map.current = m;
       let errors = 0;
       const tiles = L.tileLayer(tileUrl, { attribution, maxZoom, minZoom });
@@ -83,7 +99,12 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
         L.marker([zone.lat, zone.lng], {
           interactive: false,
           keyboard: false,
-          icon: L.divIcon({ className: '', html: '<div style="font-size:26px;line-height:26px;text-shadow:0 1px 3px rgba(0,0,0,.35)">🍗</div>', iconSize: [26, 26], iconAnchor: [13, 13] }),
+          icon: L.divIcon({
+            className: '',
+            html: '<div class="tw-branch"><span class="tw-pulse"></span><span class="tw-dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 1-3-1.2l-6.4 6.4a2 2 0 1 1-2.8-2.8l6.4-6.4A4.5 4.5 0 0 1 15.5 3.5z"/></svg></span></div>',
+            iconSize: [34, 34],
+            iconAnchor: [17, 17],
+          }),
         }).addTo(m);
       }
 
@@ -96,6 +117,7 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
       m.on('movestart', () => setLifted(true));
       m.on('moveend', () => {
         setLifted(false);
+        setDropKey((k) => k + 1);
         const c = m.getCenter();
         const byUser = userMoving.current;
         userMoving.current = false;
@@ -127,9 +149,15 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recenterKey]);
 
+  const zoomBy = (d: number) => map.current?.setZoom((map.current?.getZoom() ?? zoom) + d);
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 240, background: '#EDE6D6' }}>
-      <div ref={host} style={{ position: 'absolute', inset: 0 }} />
+      <style>{CSS}</style>
+      <div ref={host} className="tw-map" style={{ position: 'absolute', inset: 0 }} />
+      <div style={{ position: 'absolute', right: 12, bottom: 28, zIndex: 1000, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <button type="button" className="tw-zoom" aria-label="Acercar" onClick={() => zoomBy(1)}>+</button>
+        <button type="button" className="tw-zoom" aria-label="Alejar" onClick={() => zoomBy(-1)}>−</button>
+      </div>
       {/* Pin fijo al centro: la punta queda exactamente en el centro del mapa. */}
       <div
         aria-hidden
@@ -144,13 +172,18 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
         }}
       >
         <svg
-          width="44"
-          height="56"
-          viewBox="0 0 44 56"
-          style={{ position: 'absolute', left: -22, top: -56, transform: lifted ? 'translateY(-10px)' : 'none', transition: 'transform 120ms ease-out', filter: 'drop-shadow(0 3px 3px rgba(0,0,0,.35))' }}
+          key={dropKey}
+          className={lifted ? '' : dropKey > 0 ? 'tw-drop' : ''}
+          width="46"
+          height="58"
+          viewBox="0 0 46 58"
+          style={{ position: 'absolute', left: -23, top: -58, transform: lifted ? 'translateY(-14px) scale(1.06)' : 'none', transformOrigin: '50% 100%', transition: 'transform 140ms ease-out', filter: 'drop-shadow(0 4px 4px rgba(72,55,37,.4))' }}
         >
-          <path d="M22 54C22 54 4 33 4 20a18 18 0 0 1 36 0c0 13-18 34-18 34z" fill="#C8372D" stroke="#fff" strokeWidth="3" />
-          <circle cx="22" cy="20" r="7" fill="#fff" />
+          <path d="M23 56C23 56 4 34 4 21a19 19 0 0 1 38 0c0 13-19 35-19 35z" fill="#483725" stroke="#fff" strokeWidth="3" />
+          <circle cx="23" cy="21" r="11" fill="#ECC077" />
+          <g transform="translate(14.5 12.5) scale(0.7)" fill="none" stroke="#483725" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15.5 3.5a4.5 4.5 0 0 1 0 9 4.5 4.5 0 0 1-3-1.2l-6.4 6.4a2 2 0 1 1-2.8-2.8l6.4-6.4A4.5 4.5 0 0 1 15.5 3.5z" />
+          </g>
         </svg>
         <div
           style={{
@@ -161,8 +194,9 @@ export default function MapPin({ center, recenterKey, zoom, minZoom, maxZoom, ti
             height: 4,
             borderRadius: '50%',
             background: 'rgba(0,0,0,.35)',
-            transform: lifted ? 'scale(1.6)' : 'none',
-            transition: 'transform 120ms ease-out',
+            transform: lifted ? 'scale(1.7)' : 'none',
+            opacity: lifted ? 0.6 : 1,
+            transition: 'transform 140ms ease-out, opacity 140ms',
           }}
         />
       </div>
