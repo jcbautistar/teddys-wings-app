@@ -1,0 +1,173 @@
+@import "tailwindcss";
+
+/* Tokens: ver DESIGN.md */
+@theme {
+  --color-espresso: #140d08;
+  --color-espresso-2: #191009;
+  --color-cocoa: #261910;
+  --color-cocoa-2: #3b281a;
+  --color-paper: #f7f5f0;
+  --color-cream: #e8dbc8;
+  --color-taupe: #ccc5b7;
+  --color-honey: #f2ba63;
+  --color-caramel: #c18f53;
+  --color-line: rgba(232, 219, 200, 0.11);
+
+  --font-display: var(--font-anton), "Impact", "Arial Narrow", sans-serif;
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+:root {
+  color-scheme: dark;
+  --gutter: 1.25rem;
+}
+@media (min-width: 768px) {
+  :root { --gutter: 2.5rem; }
+}
+@media (min-width: 1280px) {
+  :root { --gutter: 3.5rem; }
+}
+
+html {
+  background: var(--color-espresso);
+  -webkit-text-size-adjust: 100%;
+}
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-smooth { scroll-behavior: auto !important; }
+.lenis.lenis-stopped { overflow: hidden; }
+
+body {
+  background: var(--color-espresso);
+  color: var(--color-cream);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection { background: var(--color-honey); color: var(--color-espresso); }
+
+:focus-visible {
+  outline: 2px solid var(--color-honey);
+  outline-offset: 3px;
+  border-radius: 999px;
+}
+
+@utility wrap {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+@utility display {
+  font-family: var(--font-display);
+  text-transform: uppercase;
+  line-height: 0.86;
+  letter-spacing: -0.005em;
+  font-weight: 400;
+}
+
+@utility eyebrow {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+@utility text-stroke {
+  -webkit-text-stroke: 1.5px var(--color-cream);
+  color: transparent;
+}
+
+/* Grano cálido muy sutil para dar "película" a los fondos planos */
+.grain::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Botones: press táctil (Emil) */
+.btn {
+  transition: transform 160ms var(--ease-out), background-color 220ms ease, color 220ms ease, border-color 220ms ease;
+}
+.btn:active { transform: scale(0.97); }
+
+/* Relleno animado en hover para botones de tienda */
+.fill-btn { position: relative; overflow: hidden; isolation: isolate; }
+.fill-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--color-honey);
+  transform: translateY(101%);
+  border-radius: inherit;
+  transition: transform 420ms var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .fill-btn:hover::before { transform: translateY(0); }
+  .fill-btn:hover { color: var(--color-espresso); border-color: var(--color-honey); }
+}
+
+/* Ken Burns */
+@keyframes kenburns {
+  from { transform: scale(1) translate3d(0, 0, 0); }
+  to { transform: scale(1.08) translate3d(-1.5%, -1%, 0); }
+}
+.kenburns { animation: kenburns 18s var(--ease-in-out) infinite alternate; }
+
+@keyframes drift {
+  from { transform: translate3d(0, 0, 0) scale(1.02); }
+  to { transform: translate3d(0, -3%, 0) scale(1.07); }
+}
+.drift { animation: drift 7s ease-in-out infinite alternate; }
+
+/* Marquesina */
+@keyframes marquee-left { to { transform: translate3d(-50%, 0, 0); } }
+@keyframes marquee-right { from { transform: translate3d(-50%, 0, 0); } to { transform: translate3d(0, 0, 0); } }
+.marquee-track { animation: marquee-left var(--dur, 60s) linear infinite; }
+.marquee-track.reverse { animation-name: marquee-right; }
+.marquee:hover .marquee-track { animation-play-state: paused; }
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+
+/* Cartas del menú */
+.card-3d { perspective: 1200px; }
+.flipper { transform-style: preserve-3d; }
+.face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.face-back { transform: rotateY(180deg); }
+
+.lift {
+  transition: transform 420ms var(--ease-out), box-shadow 420ms var(--ease-out);
+  will-change: transform;
+}
+.lift-glow { transition: opacity 420ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .slot:hover .lift,
+  .slot:focus-within .lift {
+    transform: translateY(-3.25rem) rotate(var(--unrotate, 0deg)) scale(1.08);
+  }
+  .slot:hover .lift-glow, .slot:focus-within .lift-glow { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kenburns, .drift, .marquee-track { animation: none !important; }
+  .lift { transition: none; }
+}
+
+/* Cursor personalizado solo en la zona del menú (puntero fino) */
+@media (hover: hover) and (pointer: fine) {
+  .cursor-zone, .cursor-zone * { cursor: none; }
+}
