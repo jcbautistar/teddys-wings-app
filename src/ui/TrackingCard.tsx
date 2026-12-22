@@ -6,6 +6,7 @@ import { driverTitle, VEHICLE_LABEL } from '@/core/drivers';
 import { mapTiles } from '@/core/maps';
 import { formatMXN } from '@/core/money';
 import { ORDER_FLOW, statusLabel, type Order } from '@/core/orders';
+import { distanceKm } from '@/core/delivery';
 import { clockLabel, estimateDelivery, routeCurve, stepTimes } from '@/core/tracking';
 import { useDemand } from '@/state/demand';
 import { useNow } from '@/state/use-now';
@@ -24,7 +25,11 @@ export function TrackingCard({ order }: { order: Order }) {
   const now = useNow(10_000);
   const branch = getBranch(order.branchId);
   const demand = useDemand(order.branchId, order.status !== 'delivered');
-  const est = estimateDelivery(order, now, demand.level === 'high' ? demand.extraMinutes : 0);
+  // La distancia del camino se mide desde el local real (el servidor guardó la de antes, medida desde el centro de la zona).
+  const routed = order.delivery
+    ? { ...order, delivery: { ...order.delivery, distanceKm: distanceKm(branch.location, order.delivery.point) } }
+    : order;
+  const est = estimateDelivery(routed, now, demand.level === 'high' ? demand.extraMinutes : 0);
   const curve = useMemo(
     () => (order.delivery ? routeCurve(branch.location, order.delivery.point) : []),
     [branch.location, order.delivery],
