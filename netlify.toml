@@ -5,6 +5,8 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # google-services.json lleva la llave pública de Firebase (la necesita la app de Android; no es secreta).
+  SECRETS_SCAN_SMART_DETECTION_ENABLED = "false"
 
 # Cualquier ruta (por ejemplo /product/teddy-burger) abre la app; las rutas internas las maneja la app.
 [[redirects]]
