@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BUSINESS } from '@/core/config';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
+import { startingPrice } from '@/core/options';
 import { formatPoints } from '@/core/rewards';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
@@ -22,7 +23,7 @@ import { Odometer } from '@/ui/Odometer';
 import { AnimatedFill, Bounce, MapLines, SpringIn } from '@/ui/motion';
 import { CartBar } from '@/ui/CartBar';
 import { ProductCard } from '@/ui/ProductCard';
-import { productImage } from '@/ui/product-images';
+import { productImage, SMASH_DOBLE_HERO } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Icono de QR dibujado con cuadritos (sin imágenes ni librerías). */
@@ -75,6 +76,9 @@ export default function HomeScreen() {
   // Miniatura de cada categoría: la foto del primer producto que la tenga.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const thumbFor = (catId: string) => productsByCategory(catId).map((p) => productImage(p.id, p.imageUrl)).find(Boolean);
+  // La más vendida de la sucursal (Smash Doble, solo donde se vende).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const bestSeller = useMemo(() => productsByCategory('burgers').find((p) => p.id === 'smash-doble'), [menuVersion]);
   const open = (p: Product) => router.push({ pathname: '/product/[id]', params: { id: p.id } });
   const goMenu = (cat?: string) => router.navigate(cat ? { pathname: '/menu', params: { cat } } : '/menu');
 
@@ -171,7 +175,38 @@ export default function HomeScreen() {
           </IconLabel>
         </Pressable>
 
-        {/* 2) Tarjetas destacadas deslizables */}
+        {/* 2) La más vendida: portada grande con la foto */}
+        {bestSeller ? (
+          <SpringIn style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
+            <Bounce
+              haptic
+              onPress={() => open(bestSeller)}
+              accessibilityRole="button"
+              accessibilityLabel={`La más vendida: ${bestSeller.name}, ${formatMXN(startingPrice(bestSeller))}. Pedir`}
+              style={styles.hero}
+            >
+              <View style={styles.heroBadge}>
+                <Icon name="star" size={13} color={colors.brown} filled />
+                <Text style={styles.heroBadgeText}>LA MÁS VENDIDA</Text>
+              </View>
+              <SpringIn delay={150} style={styles.heroPhotoBox}>
+                <Image source={SMASH_DOBLE_HERO} style={styles.heroPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
+              </SpringIn>
+              <View style={styles.heroFoot}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.heroTitle}>{bestSeller.name}</Text>
+                  <Text style={styles.heroSub}>Doble carne, doble queso y mermelada de tocino</Text>
+                </View>
+                <View style={styles.heroCta}>
+                  <Text style={styles.heroPrice}>{formatMXN(startingPrice(bestSeller))}</Text>
+                  <Text style={styles.heroCtaText}>Pedir</Text>
+                </View>
+              </View>
+            </Bounce>
+          </SpringIn>
+        ) : null}
+
+        {/* 2b) Tarjetas destacadas deslizables */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -289,6 +324,20 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
+  hero: { backgroundColor: colors.brown, borderRadius: radius.lg, overflow: 'hidden' },
+  heroBadge: {
+    position: 'absolute', zIndex: 2, top: space.md, left: space.md, flexDirection: 'row', alignItems: 'center',
+    backgroundColor: colors.honey, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6, gap: 5,
+  },
+  heroBadgeText: { fontSize: 11, fontWeight: '900', color: colors.brown, letterSpacing: 0.8 },
+  heroPhotoBox: { width: '100%', aspectRatio: 1.15, backgroundColor: colors.white },
+  heroPhoto: { width: '100%', height: '100%' },
+  heroFoot: { flexDirection: 'row', alignItems: 'center', padding: space.lg },
+  heroTitle: { fontSize: font.h2, fontWeight: '900', color: colors.white },
+  heroSub: { fontSize: font.small + 1, color: colors.cream, marginTop: 2, lineHeight: 18 },
+  heroCta: { alignItems: 'center', backgroundColor: colors.honey, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, marginLeft: space.md },
+  heroPrice: { fontSize: font.h3, fontWeight: '900', color: colors.brown },
+  heroCtaText: { fontSize: font.small, fontWeight: '800', color: colors.brown },
   header: {
     backgroundColor: colors.brown,
     overflow: 'hidden',

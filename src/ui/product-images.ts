@@ -6,6 +6,7 @@ import type { ImageSourcePropType } from 'react-native';
  */
 const IMAGES: Record<string, ImageSourcePropType> = {
   'alitas-boneless': require('../../assets/products/alitas-boneless.jpg'),
+  'smash-doble': require('../../assets/products/smash-doble.jpg'),
   'aloha-burger': require('../../assets/products/aloha-burger.jpg'),
   'aros-cebolla': require('../../assets/products/aros-cebolla.jpg'),
   'chicken-teddy': require('../../assets/products/chicken-teddy.jpg'),
@@ -48,13 +49,15 @@ const IMAGES: Record<string, ImageSourcePropType> = {
   'tiramisu': require('../../assets/products/tiramisu.jpg'),
 };
 
-const CORTE = require('../../assets/products/corte-premium.jpg') as ImageSourcePropType;
+/** Foto de portada de la más vendida (las dos manos). */
+export const SMASH_DOBLE_HERO = require('../../assets/products/smash-doble-2.jpg') as ImageSourcePropType;
+
+const WAGYU = require('../../assets/products/wagyu-cross.jpg') as ImageSourcePropType;
 
 /** Foto del producto, o undefined si todavía no tiene. Si el dueño subió una (`imageUrl`), esa es la que vale. */
 export function productImage(productId: string, imageUrl?: string): ImageSourcePropType | undefined {
   if (imageUrl) return { uri: imageUrl };
   if (IMAGES[productId]) return IMAGES[productId];
-  // Wagyu Cross aún no tiene foto propia: usa la genérica de corte premium.
-  if (productId.startsWith('wagyu-cross')) return CORTE;
+  if (productId.startsWith('wagyu-cross')) return WAGYU;
   return undefined;
 }

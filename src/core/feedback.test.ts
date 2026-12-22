@@ -173,10 +173,10 @@ describe('canje de recompensas', () => {
 describe('fotos del menú', () => {
   const imagesModule = readFileSync('src/ui/product-images.ts', 'utf8');
 
-  it('todos los productos tienen foto (Wagyu Cross usa la genérica de corte premium)', () => {
+  it('todos los productos tienen foto (Wagyu Cross tiene la suya)', () => {
     for (const p of PRODUCTS) {
       const shared = p.id.startsWith('wagyu-cross');
-      const file = shared ? 'corte-premium' : p.id;
+      const file = shared ? 'wagyu-cross' : p.id;
       expect(existsSync(`assets/products/${file}.jpg`), `falta la foto de ${p.id}`).toBe(true);
       if (!shared) expect(imagesModule, `product-images.ts no incluye ${p.id}`).toContain(`'${p.id}': require(`);
     }
@@ -185,7 +185,7 @@ describe('fotos del menú', () => {
   it('no hay fotos sin usar en product-images.ts', () => {
     const keys = [...imagesModule.matchAll(/'([a-z0-9-]+)': require/g)].map((m) => m[1]);
     // Productos que solo viven en la base de datos (no en el menú de respaldo del código).
-    const soloEnBaseDeDatos = ['malteada-snickers'];
+    const soloEnBaseDeDatos = ['malteada-snickers', 'smash-doble'];
     for (const k of keys) if (!soloEnBaseDeDatos.includes(k)) expect(PRODUCTS_BY_ID[k], `${k} no existe en el menú`).toBeDefined();
   });
 });
