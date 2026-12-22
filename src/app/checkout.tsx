@@ -18,7 +18,6 @@ import { formatPoints } from '@/core/rewards';
 import { DELIVERY_PAUSED_MESSAGE, demandMessage } from '@/core/demand';
 import { useDemand } from '@/state/demand';
 import { cleanPlate, etaSlots, validateCurbside, CAR_MAX } from '@/core/curbside';
-import { scheduleSlots } from '@/core/scheduled';
 import { parseTipInput, TIP_NOTE, TIP_OPTIONS } from '@/core/tip';
 import { AccessForm } from '@/ui/AccessForm';
 import type { LatLng } from '@/core/types';
@@ -98,7 +97,6 @@ export default function CheckoutScreen() {
   const [car, setCar] = useState('');
   const [plate, setPlate] = useState('');
   const [eta, setEta] = useState<string | null>(null);
-  const [scheduled, setScheduled] = useState<string | null>(null);
   const [tipChoice, setTipChoice] = useState<number | 'other'>(0);
   const [tipOther, setTipOther] = useState('');
   // Los avisos en rojo aparecen después del primer intento y se quitan solos al corregir.
@@ -136,14 +134,11 @@ export default function CheckoutScreen() {
   const realOpen = isOpenAt(nowDate, branch.schedule);
   const open = isReviewer || realOpen;
   // Con la tienda cerrada se puede programar el pedido para cuando abramos.
-  const slots = realOpen ? [] : scheduleSlots(nowDate, branch.schedule);
-  const needsSchedule = !open && !TEST_MODE;
-  const etaOptions = scheduled ? [] : etaSlots(nowDate, branch.schedule, TEST_MODE || isReviewer);
+  const etaOptions = etaSlots(nowDate, branch.schedule, TEST_MODE || isReviewer);
   const curbActive = mode === 'pickup' && curbOn;
-  const curbErrors = curbActive ? validateCurbside({ car, plate, etaAt: scheduled ?? eta }) : {};
-  const scheduleMissing = needsSchedule && !scheduled;
+  const curbErrors = curbActive ? validateCurbside({ car, plate, etaAt: eta }) : {};
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
-  const canPay = (open || TEST_MODE || !!scheduled) && goneNames.length === 0;
+  const canPay = (open || TEST_MODE) && goneNames.length === 0;
 
   const applyCode = async () => {
     let list: Coupon[] = TEST_MODE ? SAMPLE_COUPONS : [];
@@ -191,8 +186,7 @@ export default function CheckoutScreen() {
       couponCode: coupon?.code,
       discount,
       tip: tipValue > 0 ? tipValue : undefined,
-      scheduledFor: !realOpen && scheduled ? scheduled : undefined,
-      curbside: curbActive ? { car: car.trim(), plate: plate ? cleanPlate(plate) : undefined, etaAt: (scheduled ?? eta)! } : undefined,
+      curbside: curbActive ? { car: car.trim(), plate: plate ? cleanPlate(plate) : undefined, etaAt: eta! } : undefined,
     });
     router.push('/payment');
   };
@@ -212,24 +206,6 @@ export default function CheckoutScreen() {
         {realOpen && demand.level === 'high' ? (
           <View style={{ marginBottom: space.lg }}>
             <Notice>🔥 Alta demanda. {demandMessage(demand)}</Notice>
-          </View>
-        ) : null}
-
-        {!realOpen ? (
-          <View style={{ marginBottom: space.lg }}>
-            <Text style={styles.section}>Programa tu pedido</Text>
-            <Text style={styles.modeSub}>Elige a qué hora lo quieres y lo tendremos listo cuando abramos.</Text>
-            <View style={[styles.tipRow, { marginTop: space.md }]}>
-              {slots.map((s) => {
-                const on = scheduled === s.iso;
-                return (
-                  <Pressable key={s.iso} onPress={() => setScheduled(on ? null : s.iso)} accessibilityRole="radio" accessibilityState={{ checked: on }} style={[styles.tipChip, on && styles.tipChipOn]}>
-                    <Text style={[styles.tipText, on && styles.tipTextOn]}>{s.label}</Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {scheduleMissing && showErrors ? <Text style={styles.bad}>Elige la hora de tu pedido.</Text> : null}
           </View>
         ) : null}
 
@@ -356,9 +332,7 @@ export default function CheckoutScreen() {
               <View style={{ marginTop: space.md }}>
                 <TextField label="Tu auto (marca, modelo y color)" value={car} onChangeText={setCar} maxLength={CAR_MAX} error={showErrors ? curbErrors.car : undefined} />
                 <TextField label="Placas (opcional)" value={plate} onChangeText={(t) => setPlate(cleanPlate(t))} autoCapitalize="characters" />
-                {scheduled ? (
-                  <Text style={styles.modeSub}>Llegas a la hora de tu pedido programado.</Text>
-                ) : (
+                {(
                   <View>
                     <Text style={styles.modeTitle}>¿A qué hora llegas?</Text>
                     <View style={[styles.tipRow, { marginTop: space.sm }]}>
@@ -513,9 +487,8 @@ export default function CheckoutScreen() {
         {pointsEarned > 0 ? <IconLabel icon="star" textStyle={styles.points}>Ganarás {formatPoints(pointsEarned)} puntos</IconLabel> : null}
         {goneNames.length > 0 ? <Text style={styles.footerError}>Se agotó {goneNames[0]}. Regresa al pedido para quitarlo.</Text> : null}
         {submitMsg ? <Text style={styles.footerError}>{submitMsg}</Text> : null}
-        {scheduleMissing ? <Text style={styles.footerError}>Elige la hora de tu pedido programado.</Text> : null}
         <View style={{ height: space.sm }} />
-        <Button label={`Continuar al pago · ${formatMXN(total)}`} onPress={submit} disabled={!canPay || scheduleMissing} />
+        <Button label={`Continuar al pago · ${formatMXN(total)}`} onPress={submit} disabled={!canPay} />
       </View>
     </KeyboardAvoidingView>
   );

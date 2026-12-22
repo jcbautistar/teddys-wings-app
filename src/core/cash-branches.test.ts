@@ -29,6 +29,9 @@ describe('pago en efectivo', () => {
   it('"con cuánto pagas" es opcional, pero no puede ser menos que el total', () => {
     expect(validateCashChangeFor(350, '')).toBeNull();
     expect(validateCashChangeFor(350, '350')).toBeNull();
+    expect(validateCashChangeFor(350, '1000')).toBeNull();
+    expect(validateCashChangeFor(350, '2000')).toMatch(/No tenemos cambio/);
+    expect(validateCashChangeFor(1200, '1200')).toBeNull();
     expect(validateCashChangeFor(350, '500')).toBeNull();
     expect(validateCashChangeFor(350, '300')).toMatch(/al menos el total/);
     expect(validateCashChangeFor(350, 'xx')).toMatch(/solo números/);
@@ -42,7 +45,8 @@ describe('pago en efectivo', () => {
 
   it('sugiere billetes que alcancen, máximo 3', () => {
     expect(cashSuggestions(90)).toEqual([100, 200, 500]);
-    expect(cashSuggestions(350)).toEqual([500, 1000, 2000]);
+    expect(cashSuggestions(350)).toEqual([500, 1000]);
+    expect(cashSuggestions(950)).toEqual([1000]);
     expect(cashSuggestions(2500)).toEqual([]);
   });
 

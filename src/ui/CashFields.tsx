@@ -20,7 +20,7 @@ export function CashFields({
   onChange: (value: string) => void;
   error?: string | null;
 }) {
-  const set = (v: string) => onChange(v.replace(/[^\d]/g, '').slice(0, 6));
+  const set = (v: string) => onChange(v.replace(/[^\d]/g, '').slice(0, 4));
   const suggestions = cashSuggestions(total);
   const amount = parseCashAmount(value);
   return (

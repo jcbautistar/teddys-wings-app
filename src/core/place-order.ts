@@ -10,7 +10,7 @@
 import { soldOutInSelection } from './availability';
 import { applyCoupon, type Coupon } from './coupons';
 import { BRANCHES, CASH_PAYMENTS_ENABLED, type Branch } from './config';
-import { checkDelivery, deliveryShortfall, minOrderMessage } from './delivery';
+import { checkDelivery, deliveryShortfall, distanceKm, minOrderMessage } from './delivery';
 import { closedMessage, isOpenAt } from './hours';
 import { PRODUCTS_BY_ID } from './menu-data';
 import { normalizeSelection, validateSelection } from './options';
@@ -377,7 +377,8 @@ export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess |
       colonia: d.colonia,
       references: d.references,
       point: d.point,
-      distanceKm: Math.round(check.distanceKm * 100) / 100,
+      // El radio se mide desde el centro de la zona; el camino del repartidor, desde el local.
+      distanceKm: Math.round(distanceKm(d.point, branch.location) * 100) / 100,
       pinned: d.pinned,
       access: d.access,
     };

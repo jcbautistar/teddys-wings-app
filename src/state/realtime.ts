@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 
 import { supabase } from './supabase';
 
@@ -17,6 +17,9 @@ export function useLiveRefresh(opts: {
   pollMs?: number;
 }) {
   const { channel, table, filter, enabled, pollMs = 30_000 } = opts;
+  // Dos pantallas pueden pedir el mismo canal a la vez (p. ej. agotados en la app y en modo equipo). Con el mismo nombre,
+  // Supabase devuelve el canal ya suscrito y falla al agregarle el aviso: la pantalla se quedaba en blanco.
+  const instance = useId();
   const latest = useRef(opts.onChange);
   useEffect(() => {
     latest.current = opts.onChange;
@@ -26,7 +29,7 @@ export function useLiveRefresh(opts: {
     if (!enabled) return;
     latest.current();
     const live = supabase
-      .channel(channel)
+      .channel(`${channel}:${instance}`)
       .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, () => latest.current())
       .subscribe();
     const timer = setInterval(() => latest.current(), pollMs);
@@ -34,5 +37,5 @@ export function useLiveRefresh(opts: {
       clearInterval(timer);
       void supabase.removeChannel(live);
     };
-  }, [channel, table, filter, enabled, pollMs]);
+  }, [channel, instance, table, filter, enabled, pollMs]);
 }

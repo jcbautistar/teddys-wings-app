@@ -43,8 +43,9 @@ export const BRANCHES: Branch[] = [
     id: 'calimaya',
     name: 'Calimaya',
     address: 'Av. Calimaya 20-2, Las Torres, 52220 San Andrés Ocotlán, Méx.',
-    // Se usa el centro de la zona de reparto como ubicación del local (basta para elegir la sucursal más cercana).
-    location: { lat: 19.1793996, lng: -99.600025 },
+    // Ubicación real del local: de aquí salen los repartidores (ruta y tiempo de entrega). La zona de reparto
+    // (`delivery.center`) tiene su propio centro, que no se cambia.
+    location: { lat: 19.1855365, lng: -99.5823436 },
     delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2.2, minOrder: 99 },
     // Hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes.
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60, closedWeekdays: [1] },

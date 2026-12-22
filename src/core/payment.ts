@@ -23,12 +23,16 @@ export function parseCashAmount(raw: string): number | null {
   return n > 0 ? n : null;
 }
 
+/** Billete más grande con el que se acepta pagar en efectivo (no hay cambio para más). */
+export const CASH_MAX_BILL = 1000;
+
 /** "¿Con cuánto pagas?" es opcional (vacío = pago justo), pero no puede ser menos que el total. */
 export function validateCashChangeFor(total: number, raw: string): string | null {
   if (raw.trim() === '') return null;
   const amount = parseCashAmount(raw);
   if (amount === null) return 'Escribe solo números, por ejemplo 500.';
   if (amount < total) return `Debe ser al menos el total (${formatMXN(total)}).`;
+  if (amount > Math.max(CASH_MAX_BILL, total)) return `No tenemos cambio para más de ${formatMXN(CASH_MAX_BILL)}. Paga con un billete de ${formatMXN(CASH_MAX_BILL)} o menos.`;
   return null;
 }
 
@@ -38,7 +42,7 @@ export const changeDue = (total: number, cashChangeFor?: number) =>
 
 /** Billetes comunes que alcanzan para pagar el total (hasta 3), para tocar en vez de escribir. */
 export function cashSuggestions(total: number): number[] {
-  return [100, 200, 500, 1000, 2000].filter((b) => b >= total).slice(0, 3);
+  return [100, 200, 500, 1000].filter((b) => b >= total).slice(0, 3);
 }
 
 /** Quién puede recibir el efectivo: dueño, encargado o repartidor (la cocina no cobra). */

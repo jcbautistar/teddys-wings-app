@@ -26,8 +26,8 @@ export function TrackingCard({ order }: { order: Order }) {
   const demand = useDemand(order.branchId, order.status !== 'delivered');
   const est = estimateDelivery(order, now, demand.level === 'high' ? demand.extraMinutes : 0);
   const curve = useMemo(
-    () => (order.delivery ? routeCurve(branch.delivery.center, order.delivery.point) : []),
-    [branch.delivery.center, order.delivery],
+    () => (order.delivery ? routeCurve(branch.location, order.delivery.point) : []),
+    [branch.location, order.delivery],
   );
   const [open, setOpen] = useState(false);
   const flow = ORDER_FLOW.delivery;
