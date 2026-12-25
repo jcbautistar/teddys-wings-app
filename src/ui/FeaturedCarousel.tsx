@@ -6,6 +6,7 @@ import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { startingPrice } from '@/core/options';
 import type { Product } from '@/core/types';
+import { useMenu } from '@/state/menu';
 import { useAvailability } from '@/state/availability';
 import { Icon } from '@/ui/Icon';
 import { Bounce, SpringIn } from '@/ui/motion';
@@ -15,13 +16,15 @@ import { colors, font, radius, space } from '@/ui/theme';
 /** Portada del Inicio: tarjetas grandes que se deslizan, cada una con su frase. Solo sale lo que la sucursal vende y no está agotado. */
 export function FeaturedCarousel({ width, onOpen }: { width: number; onOpen: (p: Product, tipo?: string) => void }) {
   const { isSoldOut } = useAvailability();
+  const { loaded } = useMenu();
   const [page, setPage] = useState(0);
   const cards = FEATURED.flatMap((f) => {
     const product = getProduct(f.productId);
     if (!product || isSoldOut(product.id) || (f.tipo && isSoldOut(`tipo:${f.tipo}`))) return [];
     return [{ ...f, product, photo: FEATURED_PHOTOS[f.id] ?? productImage(product.id, product.imageUrl) }];
   });
-  if (cards.length === 0) return null;
+  // Hasta tener el menú de esta sucursal no se enseña nada: así no aparece y desaparece un producto que aquí no se vende.
+  if (!loaded || cards.length === 0) return null;
   // Se asoma la siguiente tarjeta para que se note que hay más.
   const cardW = Math.min(cards.length > 1 ? width - space.lg * 2 - space.xl : width - space.lg * 2, 420);
   const step = cardW + space.md;
