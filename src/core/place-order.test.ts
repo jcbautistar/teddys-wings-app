@@ -135,13 +135,13 @@ describe('buildOrder: el servidor calcula todo', () => {
 
   it('la cuenta de revisión de la App Store puede pedir fuera de horario, pero el pago con tarjeta simulada sigue cerrado', () => {
     expect(buildOrder(base(), ctx({ now: MONDAY, hoursOverride: true })).ok).toBe(true);
-    expect(buildOrder(base({ branchId: 'sfr' }), ctx({ now: MONDAY, hoursOverride: true }))).toMatchObject({ ok: false, code: 'branch' });
+    expect(buildOrder(base({ branchId: 'sfr' }), ctx({ now: MONDAY, hoursOverride: true, branchActive: false }))).toMatchObject({ ok: false, code: 'branch' });
     const card = buildOrder(base({ payment: { method: 'card' } }), ctx({ now: MONDAY, hoursOverride: true, cardProvider: 'simulated' }));
     expect(card).toMatchObject({ ok: false, code: 'card_unavailable' });
   });
 
   it('una sucursal que aún no abre o que no existe se rechaza', () => {
-    expect(buildOrder(base({ branchId: 'sfr' }), ctx())).toMatchObject({ ok: false, code: 'branch' });
+    expect(buildOrder(base({ branchId: 'sfr' }), ctx({ branchActive: false }))).toMatchObject({ ok: false, code: 'branch' });
     expect(buildOrder(base({ branchId: 'nadie' }), ctx())).toMatchObject({ ok: false, code: 'branch' });
     expect(findOrderableBranch('calimaya')?.id).toBe('calimaya');
   });
@@ -203,7 +203,6 @@ describe('buildOrder: el servidor calcula todo', () => {
 
     it('la base decide si una sucursal ya abrió: San Francisco activa acepta pedidos; apagada, no', () => {
       const req = base({ branchId: 'sfr', mode: 'pickup' });
-      expect(buildOrder(req, ctx())).toMatchObject({ ok: false, code: 'branch' });
       expect(buildOrder(req, ctx({ branchActive: false }))).toMatchObject({ ok: false, code: 'branch' });
       ok(buildOrder(req, ctx({ branchActive: true })));
     });

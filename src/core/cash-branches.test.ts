@@ -143,14 +143,14 @@ describe('elegir sucursal por ubicación', () => {
   });
 
   it('cerca de una sucursal que aún no abre, avisa que viene pronto y no la elige', () => {
-    const r = detectBranch(SFR, BRANCHES, AUTO_BRANCH_KM);
+    const soon = BRANCHES.map((b) => (b.id === 'sfr' ? { ...b, comingSoon: true } : b));
+    const r = detectBranch(SFR, soon, AUTO_BRANCH_KM);
     expect(r.kind).toBe('soon');
     if (r.kind === 'soon') expect(r.branch.id).toBe('sfr');
   });
 
-  it('cuando esa sucursal abra, se elige sola', () => {
-    const opened = BRANCHES.map((b) => (b.id === 'sfr' ? { ...b, comingSoon: false } : b));
-    const r = detectBranch(SFR, opened, AUTO_BRANCH_KM);
+  it('San Francisco ya abierta: se elige sola', () => {
+    const r = detectBranch(SFR, BRANCHES, AUTO_BRANCH_KM);
     expect(r.kind).toBe('near');
     if (r.kind === 'near') expect(r.branch.id).toBe('sfr');
   });

@@ -66,8 +66,7 @@ export const BRANCHES: Branch[] = [
     address: 'Blvrd Aquiles Serdán Centro 1226, El Paraíso, 36310 San Francisco del Rincón, Gto.',
     phone: '4761183797',
     hours: 'Martes a domingo, de 3:00 pm a 10:00 pm',
-    // PENDIENTE: abrir (quitar esta línea) cuando estén los accesos de Mercado Pago de esta sucursal y el horario.
-    comingSoon: true,
+    // Abierta en la app el 24 dic 2026. Los pedidos los permite `branches.active` en la base; el día a día, Modo equipo → Dueño → Abrir / cerrar.
   },
 ];
 
