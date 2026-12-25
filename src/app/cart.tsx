@@ -8,6 +8,7 @@ import { getProduct } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import { describeSelection, unitPrice } from '@/core/options';
 import { formatPoints, pointsForSubtotal } from '@/core/rewards';
+import { cartShortage } from '@/core/piece-stock';
 import { useAvailability } from '@/state/availability';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
@@ -24,7 +25,7 @@ export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const { lines, subtotal, setQty, clear } = useCart();
   const { activeReward, clearReward, pointsPer10 } = useRewards();
-  const { soldOut } = useAvailability();
+  const { soldOut, stock } = useAvailability();
   const { branch } = useBranch();
   const { addition, setAddition, setDraft } = useCheckout();
 
@@ -53,6 +54,7 @@ export default function CartScreen() {
   // Si algo se agotó después de agregarlo, hay que quitarlo antes de continuar.
   const gone = new Map(lines.map((l) => [l.id, soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut)]));
   const anyGone = [...gone.values()].some((g) => g.length > 0);
+  const shortage = cartShortage(lines, getProduct, stock);
 
   const goPay = () => {
     if (!addition) return router.push(user ? '/checkout' : '/register');
@@ -138,8 +140,9 @@ export default function CartScreen() {
             : '¡Ya alcanzas envío gratis a domicilio!'}
         </Text>
         )}
+        {shortage ? <Text style={styles.goneText}>{shortage}</Text> : null}
         <View style={{ height: space.md }} />
-        <Button label={user ? 'Continuar' : 'Crea tu cuenta para pedir'} onPress={goPay} disabled={anyGone} />
+        <Button label={user ? 'Continuar' : 'Crea tu cuenta para pedir'} onPress={goPay} disabled={anyGone || !!shortage} />
       </View>
     </View>
   );

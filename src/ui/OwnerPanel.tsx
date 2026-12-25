@@ -3,6 +3,8 @@ import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { CANCEL_CODE_MINUTES, codeMinutesLeft, type CancelCode } from '@/core/cancel';
 import { DEMAND_MODES, DEFAULT_EXTRA_MINUTES, parseDemandMode, type DemandMode } from '@/core/demand';
+import { CLOSE_OPTIONS, closureMessage } from '@/core/closure';
+import { setClosed, useClosure } from '@/state/closure';
 import { supabase } from '@/state/supabase';
 import { formatMXN } from '@/core/money';
 import { isKitchenOrder, statusLabel } from '@/core/orders';
@@ -46,11 +48,12 @@ import { colors, font, radius, space } from '@/ui/theme';
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu' | 'drivers'>('menu');
+  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu' | 'drivers' | 'store'>('store');
   return (
     <View>
       <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, marginBottom: space.md }}>
+        <Chip label="Abrir / cerrar" selected={section === 'store'} onPress={() => setSection('store')} />
         <Chip label="Menú" selected={section === 'menu'} onPress={() => setSection('menu')} />
         <Chip label="Recompensas" selected={section === 'rewards'} onPress={() => setSection('rewards')} />
         <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
@@ -62,7 +65,49 @@ export function OwnerPanel() {
         <Chip label="Repartidores" selected={section === 'drivers'} onPress={() => setSection('drivers')} />
         <Chip label="Equipo" selected={section === 'team'} onPress={() => setSection('team')} />
       </View>
-      {section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
+      {section === 'store' ? <StoreSection /> : section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
+    </View>
+  );
+}
+
+/** Cerrar la tienda en un día que normalmente abre (festivo, imprevisto) y volver a abrirla. */
+function StoreSection() {
+  const { branchId } = useWorkBranch();
+  const branch = getBranch(branchId);
+  const { closure, reload } = useClosure(branchId);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const change = async (closed: boolean, days: number | null) => {
+    if (busy) return;
+    setBusy(true);
+    const ok = await setClosed(branchId, closed, days);
+    await reload();
+    setBusy(false);
+    setMsg(ok ? { ok: true, text: closed ? 'Tienda cerrada. Ya nadie puede hacer pedidos.' : 'Tienda abierta de nuevo.' } : { ok: false, text: 'No se pudo guardar. Inténtalo de nuevo.' });
+  };
+  return (
+    <View>
+      <Card>
+        <Text style={{ fontSize: font.h3, fontWeight: '900', color: closure ? colors.danger : colors.success }}>
+          {branch.name}: {closure ? 'CERRADA' : 'abierta en su horario normal'}
+        </Text>
+        <Text style={styles.msg}>
+          {closure
+            ? `Los clientes ven: “${closureMessage(closure, Date.now(), branch.schedule)}”${closure.until === null ? '' : ' Se vuelve a abrir sola.'}`
+            : 'Si hoy no vas a abrir, ciérrala aquí. No entran pedidos y los clientes ven el aviso. Los pedidos que ya entraron siguen su curso.'}
+        </Text>
+      </Card>
+      <View style={{ height: space.md }} />
+      {closure ? (
+        <Button label={busy ? 'Guardando…' : 'Abrir la tienda'} variant="honey" onPress={() => void change(false, null)} disabled={busy} />
+      ) : (
+        CLOSE_OPTIONS.map((o) => (
+          <View key={o.label} style={{ marginBottom: space.sm }}>
+            <Button label={`Cerrar: ${o.label.toLowerCase()}`} variant={o.days === 1 ? 'danger' : 'ghost'} onPress={() => void change(true, o.days)} disabled={busy} />
+          </View>
+        ))
+      )}
+      <Msg msg={msg} />
     </View>
   );
 }

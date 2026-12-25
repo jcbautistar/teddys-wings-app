@@ -6,6 +6,10 @@ import { cancelFromRpc, type CancelResult } from '@/core/cancel';
 import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending } from '@/core/payment';
 import type { PlaceRequest } from '@/core/place-order';
+import { closureMessage, parseClosure } from '@/core/closure';
+import { getBranch } from '@/core/config';
+import { getProduct } from '@/core/menu-data';
+import { cartShortage, parsePieceStock } from '@/core/piece-stock';
 import {
   advanceFromRpc,
   handoffFromRpc,
@@ -89,6 +93,22 @@ const ACTIVE = ['received', 'preparing', 'ready', 'on_the_way'];
 /** Lee el mensaje en español que manda la función `create-order` cuando rechaza un pedido. */
 async function placeErrorMessage(error: unknown): Promise<string> {
   return (await functionError(error)).message;
+}
+
+/** El servidor no guardó el pedido: ¿acaban de cerrar la tienda o de venderse las últimas piezas? null = otra cosa. */
+async function whyRejected(request: PlaceRequest): Promise<string | null> {
+  try {
+    const [b, s] = await Promise.all([
+      supabase.from('branches').select('closed, closed_until').eq('id', request.branchId).maybeSingle(),
+      supabase.from('piece_stock').select('kind, pieces').eq('branch_id', request.branchId),
+    ]);
+    const closure = parseClosure(b.data, Date.now());
+    if (closure) return closureMessage(closure, Date.now(), getBranch(request.branchId).schedule);
+    const lines = request.lines.map((l, i) => ({ id: String(i), productId: l.productId, selection: l.selection, quantity: l.quantity }));
+    return cartShortage(lines, getProduct, parsePieceStock(s.data ?? []));
+  } catch {
+    return null;
+  }
 }
 
 /** Lo que respondió una función del servidor con error: su mensaje en español, su código y si fue por falta de conexión. */
@@ -208,7 +228,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
         const { data, error } = await supabase.functions.invoke('create-order', { body: { ...request, returnOrigin } });
         if (error) {
           const e = await functionError(error);
-          return { ok: false, message: e.message, network: e.network };
+          const why = e.code === 'server' ? await whyRejected(request) : null;
+          return { ok: false, message: why ?? e.message, network: e.network };
         }
         if (!data?.ok || !data.order) return { ok: false, message: typeof data?.message === 'string' ? data.message : GENERIC_ERROR };
         const order = orderFromRow(data.order as OrderRow, String(data.code ?? ''));

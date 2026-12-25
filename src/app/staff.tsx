@@ -23,6 +23,7 @@ import { CancelOrder } from '@/ui/CancelOrder';
 import { useDrivers } from '@/state/drivers';
 import { DriverPicker } from '@/ui/DriverPicker';
 import { TablesBoard } from '@/ui/TablesBoard';
+import { PieceStockBox } from '@/ui/PieceStockBox';
 import { KitchenBoard } from '@/ui/KitchenBoard';
 import { MemberPoints } from '@/ui/MemberPoints';
 import { NavigateButtons } from '@/ui/NavigateButtons';
@@ -47,7 +48,8 @@ const RESULT_TEXT: Record<Exclude<HandoffResult, 'ok' | 'cash_pending'>, string>
 
 function SoldOutTab() {
   useMenu(); // vuelve a dibujar si el dueño cambia el menú
-  const { soldOut, isSoldOut, toggle, clearAll, error } = useAvailability();
+  const { manual: soldOut, isSoldOut, toggle, clearAll, error } = useAvailability();
+  const { server } = useOrders();
   const { branchId: workBranch } = useWorkBranch();
   const [view, setView] = useState<BranchStockView | undefined>(undefined);
   // Cada sucursal tiene su menú: la lista de agotados muestra solo lo que esa sucursal vende, con sus nombres.
@@ -74,6 +76,7 @@ function SoldOutTab() {
 
   return (
     <View>
+      {server ? <PieceStockBox /> : null}
       <Text style={styles.help}>
         Toca un producto para marcarlo como <Text style={{ fontWeight: '800' }}>agotado</Text>. Los clientes ya no podrán pedirlo.
         Vuelve a tocarlo para reactivarlo.
@@ -95,17 +98,18 @@ function SoldOutTab() {
           <View style={styles.box}>
             {s.items.map((item, i) => {
               const out = isSoldOut(item.key);
+              const byStock = out && !soldOut.includes(item.key); // se acabó por piezas: se reactiva subiendo la cantidad
               return (
                 <Pressable
                   key={item.key}
-                  onPress={() => toggle(item.key)}
+                  onPress={byStock ? undefined : () => toggle(item.key)}
                   accessibilityRole="switch"
                   accessibilityState={{ checked: out }}
                   accessibilityLabel={`${item.name}: ${out ? 'agotado' : 'disponible'}`}
                   style={[styles.row, i > 0 && styles.rowBorder]}
                 >
                   <Text style={[styles.rowName, out && { color: colors.textSoft, textDecorationLine: 'line-through' }]}>{item.name}</Text>
-                  <Text style={[styles.pill, out ? styles.pillOut : styles.pillOk]}>{out ? 'Agotado' : 'Disponible'}</Text>
+                  <Text style={[styles.pill, out ? styles.pillOut : styles.pillOk]}>{byStock ? 'Sin piezas' : out ? 'Agotado' : 'Disponible'}</Text>
                 </Pressable>
               );
             })}
@@ -355,8 +359,9 @@ export default function StaffScreen() {
   // Sumar puntos por compras en la sucursal: dueño y encargado con cuenta real.
   const canPoints = server && (staff?.role === 'owner' || staff?.role === 'manager');
   const work = useWorkBranch();
-  const tab: StaffTab =
-    (saved === 'owner' && !isOwner) || (saved === 'kitchen' && !seesKitchen) || (saved === 'tables' && !seesKitchen) || (saved === 'points' && !canPoints) ? 'soldout' : saved;
+  // Los agotados los llevan dueño, encargado y cocina; el repartidor solo ve sus pedidos.
+  const allowed: Record<StaffTab, boolean> = { owner: isOwner, kitchen: seesKitchen, soldout: seesKitchen, tables: seesKitchen, points: canPoints, deliveries: true };
+  const tab: StaffTab = allowed[saved] ? saved : allowed.soldout ? 'soldout' : 'deliveries';
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
@@ -374,7 +379,7 @@ export default function StaffScreen() {
         ) : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.lg }}>
           {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
-          <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} />
+          {seesKitchen ? <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} /> : null}
           <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
           {server && seesKitchen ? <Chip label="Reservas" selected={tab === 'tables'} onPress={() => setTab('tables')} /> : null}
           {canPoints ? <Chip label="Mesa" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}

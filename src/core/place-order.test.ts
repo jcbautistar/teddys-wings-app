@@ -179,16 +179,16 @@ describe('buildOrder: el servidor calcula todo', () => {
       expect(ok(buildOrder(loose.request, ctx())).record.delivery?.pinned).toBeUndefined();
     });
 
-    it('pedido mínimo de $99 de comida para domicilio: una sola Coca se rechaza, a recoger sí', () => {
+    it('pedido mínimo de $100 de comida para domicilio: una sola Coca se rechaza, a recoger sí', () => {
       const near = delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng });
       const coca = [{ productId: 'soda-coca-cola', selection: {}, quantity: 1 }]; // $38
       const r = buildOrder(base({ mode: 'delivery', lines: coca, delivery: near }), ctx());
       expect(r).toMatchObject({ ok: false, code: 'delivery_min' });
-      if (!r.ok) expect(r.message).toContain('$61'); // le faltan $61 para llegar a $99
+      if (!r.ok) expect(r.message).toContain('$62'); // le faltan $62 para llegar a $100
       ok(buildOrder(base({ mode: 'pickup', lines: coca }), ctx())); // recoger no tiene mínimo
     });
 
-    it('el mínimo se cuenta con lo que paga: $99 pasa, y un cupón que lo baje no', () => {
+    it('el mínimo se cuenta con lo que paga: $107 pasa; $99 y un cupón que lo baje no', () => {
       const near = delivery({ lat: CENTER.lat + 0.01, lng: CENTER.lng });
       const sobra = [
         { productId: 'soda-coca-cola', selection: {}, quantity: 1 }, // 38
@@ -196,9 +196,9 @@ describe('buildOrder: el servidor calcula todo', () => {
       ];
       ok(buildOrder(base({ mode: 'delivery', lines: sobra, delivery: near }), ctx()));
       const burger99 = [{ productId: 'aloha-burger', selection: {}, quantity: 1 }]; // $99
-      ok(buildOrder(base({ mode: 'delivery', lines: burger99, delivery: near }), ctx()));
-      const conCupon = buildOrder(base({ mode: 'delivery', lines: burger99, delivery: near, couponCode: 'PRUEBA10' }), ctx({ coupons: SAMPLE_COUPONS }));
-      expect(conCupon).toMatchObject({ ok: false, code: 'delivery_min' }); // 99 − 9 = 90
+      expect(buildOrder(base({ mode: 'delivery', lines: burger99, delivery: near }), ctx())).toMatchObject({ ok: false, code: 'delivery_min' });
+      const conCupon = buildOrder(base({ mode: 'delivery', lines: sobra, delivery: near, couponCode: 'PRUEBA10' }), ctx({ coupons: SAMPLE_COUPONS }));
+      expect(conCupon).toMatchObject({ ok: false, code: 'delivery_min' }); // 107 − 10 = 97
     });
 
     it('fuera de la zona se rechaza aunque la app diga que sí', () => {

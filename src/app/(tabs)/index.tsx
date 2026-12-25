@@ -5,11 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BUSINESS } from '@/core/config';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
-import { formatMXN } from '@/core/money';
-import { startingPrice } from '@/core/options';
+import { closureMessage } from '@/core/closure';
 import { formatPoints } from '@/core/rewards';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
+import { useClosure } from '@/state/closure';
 import { useCart } from '@/state/cart';
 import { useMenu } from '@/state/menu';
 import { useRewards } from '@/state/rewards';
@@ -22,8 +22,9 @@ import { Icon, IconLabel } from '@/ui/Icon';
 import { Odometer } from '@/ui/Odometer';
 import { AnimatedFill, Bounce, MapLines, SpringIn } from '@/ui/motion';
 import { CartBar } from '@/ui/CartBar';
+import { FeaturedCarousel } from '@/ui/FeaturedCarousel';
 import { ProductCard } from '@/ui/ProductCard';
-import { productImage, SMASH_DOBLE_HERO } from '@/ui/product-images';
+import { productImage } from '@/ui/product-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
 /** Icono de QR dibujado con cuadritos (sin imágenes ni librerías). */
@@ -62,6 +63,7 @@ export default function HomeScreen() {
   const { orders } = useOrders();
   const activeOrder = trackedOrders(orders)[0];
   const { branch, source, detecting, notice, autoDetect } = useBranch();
+  const { closure } = useClosure(branch.id);
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
 
   // Al abrir la app, elige sola la sucursal más cercana (una vez por sesión).
@@ -76,10 +78,7 @@ export default function HomeScreen() {
   // Miniatura de cada categoría: la foto del primer producto que la tenga.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const thumbFor = (catId: string) => productsByCategory(catId).map((p) => productImage(p.id, p.imageUrl)).find(Boolean);
-  // La más vendida de la sucursal (Smash Doble, solo donde se vende).
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const bestSeller = useMemo(() => productsByCategory('burgers').find((p) => p.id === 'smash-doble'), [menuVersion]);
-  const open = (p: Product) => router.push({ pathname: '/product/[id]', params: { id: p.id } });
+  const open = (p: Product, tipo?: string) => router.push({ pathname: '/product/[id]', params: tipo ? { id: p.id, tipo } : { id: p.id } });
   const goMenu = (cat?: string) => router.navigate(cat ? { pathname: '/menu', params: { cat } } : '/menu');
 
   // Próxima recompensa: la más cercana que todavía no alcanza; si ya alcanza todas, la más cara.
@@ -137,6 +136,14 @@ export default function HomeScreen() {
           </Pressable>
         ) : null}
 
+        {closure ? (
+          <View style={styles.closedBanner}>
+            <IconLabel icon="clock" size={18} color={colors.white} textStyle={styles.closedText}>
+              {closureMessage(closure, Date.now(), branch.schedule)}
+            </IconLabel>
+          </View>
+        ) : null}
+
         {activeOrder ? (
           <SpringIn>
             <Bounce
@@ -175,36 +182,8 @@ export default function HomeScreen() {
           </IconLabel>
         </Pressable>
 
-        {/* 2) La más vendida: portada grande con la foto */}
-        {bestSeller ? (
-          <SpringIn style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-            <Bounce
-              haptic
-              onPress={() => open(bestSeller)}
-              accessibilityRole="button"
-              accessibilityLabel={`La más vendida: ${bestSeller.name}, ${formatMXN(startingPrice(bestSeller))}. Pedir`}
-              style={styles.hero}
-            >
-              <View style={styles.heroBadge}>
-                <Icon name="star" size={13} color={colors.brown} filled />
-                <Text style={styles.heroBadgeText}>LA MÁS VENDIDA</Text>
-              </View>
-              <SpringIn delay={150} style={styles.heroPhotoBox}>
-                <Image source={SMASH_DOBLE_HERO} style={styles.heroPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
-              </SpringIn>
-              <View style={styles.heroFoot}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.heroTitle}>{bestSeller.name}</Text>
-                  <Text style={styles.heroSub}>Doble carne, doble queso y mermelada de tocino</Text>
-                </View>
-                <View style={styles.heroCta}>
-                  <Text style={styles.heroPrice}>{formatMXN(startingPrice(bestSeller))}</Text>
-                  <Text style={styles.heroCtaText}>Pedir</Text>
-                </View>
-              </View>
-            </Bounce>
-          </SpringIn>
-        ) : null}
+        {/* 2) Portada: tarjetas grandes con foto y frase */}
+        <FeaturedCarousel width={width} onOpen={open} />
 
         {/* 2b) Tarjetas destacadas deslizables */}
         <ScrollView
@@ -324,20 +303,6 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  hero: { backgroundColor: colors.brown, borderRadius: radius.lg, overflow: 'hidden' },
-  heroBadge: {
-    position: 'absolute', zIndex: 2, top: space.md, left: space.md, flexDirection: 'row', alignItems: 'center',
-    backgroundColor: colors.honey, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6, gap: 5,
-  },
-  heroBadgeText: { fontSize: 11, fontWeight: '900', color: colors.brown, letterSpacing: 0.8 },
-  heroPhotoBox: { width: '100%', aspectRatio: 1.15, backgroundColor: colors.white },
-  heroPhoto: { width: '100%', height: '100%' },
-  heroFoot: { flexDirection: 'row', alignItems: 'center', padding: space.lg },
-  heroTitle: { fontSize: font.h2, fontWeight: '900', color: colors.white },
-  heroSub: { fontSize: font.small + 1, color: colors.cream, marginTop: 2, lineHeight: 18 },
-  heroCta: { alignItems: 'center', backgroundColor: colors.honey, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, marginLeft: space.md },
-  heroPrice: { fontSize: font.h3, fontWeight: '900', color: colors.brown },
-  heroCtaText: { fontSize: font.small, fontWeight: '800', color: colors.brown },
   header: {
     backgroundColor: colors.brown,
     overflow: 'hidden',
@@ -357,6 +322,8 @@ const styles = StyleSheet.create({
   activeKicker: { color: colors.brownMid, fontSize: font.small - 1, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
   activeTitle: { color: colors.brown, fontSize: font.h3, fontWeight: '900', marginTop: 1 },
   activeGo: { color: colors.brown, fontSize: font.small, fontWeight: '800' },
+  closedBanner: { backgroundColor: colors.danger, borderRadius: radius.md, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
+  closedText: { color: colors.white, fontSize: font.small + 1, fontWeight: '800', lineHeight: 20 },
   pickBanner: { backgroundColor: colors.cream, borderRadius: radius.md, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
   pickBannerText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   rewardBanner: {
@@ -377,8 +344,7 @@ const styles = StyleSheet.create({
   bannerSub: { fontSize: font.small, color: colors.brownMid, marginTop: space.xs },
   bannerCta: { alignSelf: 'flex-start', backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, marginTop: space.md },
   bannerCtaText: { color: colors.brown, fontSize: font.small, fontWeight: '800' },
-  // Sin recuadro blanco: la foto se integra al fondo de la tarjeta con una sombra suave.
-  bannerPhotoFrame: { width: 124, height: 140, marginLeft: space.sm, shadowColor: '#000', shadowOpacity: 0.28, shadowRadius: 10, shadowOffset: { width: 0, height: 6 } },
+  bannerPhotoFrame: { width: 124, height: 124, marginLeft: space.sm, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.white },
   bannerPhoto: { width: '100%', height: '100%' },
   pill: { backgroundColor: colors.cream, borderRadius: radius.pill, paddingLeft: 6, paddingRight: space.lg, paddingVertical: 6, marginRight: space.sm, minHeight: 48, flexDirection: 'row', alignItems: 'center' },
   pillThumb: { width: 36, height: 36, borderRadius: 18, marginRight: 8, backgroundColor: colors.white },

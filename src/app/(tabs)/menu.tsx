@@ -4,12 +4,14 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-n
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BRANCHES, BUSINESS } from '@/core/config';
+import { closureMessage } from '@/core/closure';
 import { demandMessage } from '@/core/demand';
 import { CATEGORIES, productsByCategory } from '@/core/menu-data';
 import { formatMXN } from '@/core/money';
 import type { Product } from '@/core/types';
 import { useBranch } from '@/state/branch';
 import { useCart } from '@/state/cart';
+import { useClosure } from '@/state/closure';
 import { useDemand } from '@/state/demand';
 import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
@@ -29,6 +31,7 @@ export default function MenuScreen() {
   const { activeReward } = useRewards();
   const { branch, source, detecting, notice, autoDetect } = useBranch();
   const demand = useDemand(branch.id);
+  const { closure } = useClosure(branch.id);
   const { cat } = useLocalSearchParams<{ cat?: string }>();
   const [categoryId, setCategoryId] = useState(CATEGORIES[0].id);
   // Si vienen desde el Inicio (tarjeta o categoría), abre directo esa categoría.
@@ -74,7 +77,13 @@ export default function MenuScreen() {
         </Pressable>
       ) : null}
 
-      {demand.level === 'high' ? (
+      {closure ? (
+        <View style={[styles.demandBanner, { backgroundColor: colors.danger }]}>
+          <Text style={[styles.demandText, { color: colors.white }]}>{closureMessage(closure, Date.now(), branch.schedule)}</Text>
+        </View>
+      ) : null}
+
+      {demand.level === 'high' && !closure ? (
         <View style={styles.demandBanner}>
           <Text style={styles.demandText}>🔥 Alta demanda. {demandMessage(demand)}</Text>
         </View>

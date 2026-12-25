@@ -1,16 +1,25 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { toggleKey } from '@/core/availability';
+import { PRODUCTS } from '@/core/menu-data';
+import { parsePieceStock, soldOutByStock, type PieceKind, type PieceStock } from '@/core/piece-stock';
 
 import { useBranch } from './branch';
+import { useMenu } from './menu';
 import { useLiveRefresh } from './realtime';
 import { useSession } from './session';
 import { usePersistedState } from './storage';
 import { supabase } from './supabase';
 
 type AvailabilityContext = {
-  /** Llaves agotadas en la sucursal elegida (ver core/availability.ts). */
+  /** Llaves agotadas en la sucursal elegida (ver core/availability.ts): lo que marcó el equipo + lo que se acabó por piezas. */
   soldOut: readonly string[];
+  /** Solo lo que marcó el equipo a mano. */
+  manual: readonly string[];
+  /** Piezas de alitas y boneless que quedan. Sin número = no se está contando. */
+  stock: PieceStock;
+  setStock: (kind: PieceKind, pieces: number | null) => Promise<boolean>;
+  adjustStock: (kind: PieceKind, delta: number) => Promise<boolean>;
   isSoldOut: (key: string) => boolean;
   toggle: (key: string) => void;
   clearAll: () => void;
@@ -35,11 +44,14 @@ export function AvailabilityProvider({ children, branchId: forcedBranch }: { chi
   const [local, setLocal] = usePersistedState<string[]>('tw:soldout', []);
   const [remote, setRemote] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [stock, setStockState] = useState<PieceStock>({});
+  const { version: menuVersion } = useMenu();
 
   const [seen, setSeen] = useState(branchId);
   if (seen !== branchId) {
     setSeen(branchId);
     setRemote([]);
+    setStockState({});
     setError(null);
   }
 
@@ -50,7 +62,31 @@ export function AvailabilityProvider({ children, branchId: forcedBranch }: { chi
   }, [server, branchId]);
   useLiveRefresh({ channel: `soldout-${branchId}`, table: 'sold_out', filter: `branch_id=eq.${branchId}`, enabled: server, onChange: refresh, pollMs: 20_000 });
 
-  const soldOut = server ? remote : local;
+  const refreshStock = useCallback(async () => {
+    if (!server) return;
+    const { data, error: err } = await supabase.from('piece_stock').select('kind, pieces').eq('branch_id', branchId);
+    if (!err && data) setStockState(parsePieceStock(data));
+  }, [server, branchId]);
+  useLiveRefresh({ channel: `stock-${branchId}`, table: 'piece_stock', filter: `branch_id=eq.${branchId}`, enabled: server, onChange: () => void refreshStock(), pollMs: 20_000 });
+
+  const callStock = useCallback(
+    async (fn: string, args: Record<string, unknown>) => {
+      try {
+        const { data, error: err } = await supabase.rpc(fn, { p_branch: branchId, ...args });
+        await refreshStock();
+        return !err && data === 'ok';
+      } catch {
+        return false;
+      }
+    },
+    [branchId, refreshStock],
+  );
+  const setStock = useCallback((kind: PieceKind, pieces: number | null) => callStock('staff_set_stock', { p_kind: kind, p_pieces: pieces }), [callStock]);
+  const adjustStock = useCallback((kind: PieceKind, delta: number) => callStock('staff_adjust_stock', { p_kind: kind, p_delta: delta }), [callStock]);
+
+  const manual = server ? remote : local;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const soldOut = useMemo(() => [...new Set([...manual, ...soldOutByStock(stock, PRODUCTS)])], [manual, stock, menuVersion]);
 
   const toggle = useCallback(
     (key: string) => {
@@ -91,7 +127,7 @@ export function AvailabilityProvider({ children, branchId: forcedBranch }: { chi
 
   const isSoldOut = useCallback((key: string) => soldOut.includes(key), [soldOut]);
 
-  const value = useMemo(() => ({ soldOut, isSoldOut, toggle, clearAll, error }), [soldOut, isSoldOut, toggle, clearAll, error]);
+  const value = useMemo(() => ({ soldOut, manual, stock, setStock, adjustStock, isSoldOut, toggle, clearAll, error }), [soldOut, manual, stock, setStock, adjustStock, isSoldOut, toggle, clearAll, error]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

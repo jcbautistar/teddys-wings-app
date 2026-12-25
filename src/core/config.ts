@@ -46,7 +46,7 @@ export const BRANCHES: Branch[] = [
     // Ubicación real del local: de aquí salen los repartidores (ruta y tiempo de entrega). La zona de reparto
     // (`delivery.center`) tiene su propio centro, que no se cambia.
     location: { lat: 19.1855365, lng: -99.5823436 },
-    delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2.2, minOrder: 99 },
+    delivery: { center: { lat: 19.1793996, lng: -99.600025 }, radiusKm: 2.2, minOrder: 100 },
     // Hora del centro de México (sin horario de verano, UTC-6). Descansan los lunes.
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60, closedWeekdays: [1] },
     phone: '5659281030',
@@ -60,7 +60,7 @@ export const BRANCHES: Branch[] = [
     name: 'San Francisco del Rincón',
     location: { lat: 21.0287, lng: -101.8579 },
     // Zona de reparto: 3 km a la redonda del local.
-    delivery: { center: { lat: 21.0287, lng: -101.8579 }, radiusKm: 3, minOrder: 99 },
+    delivery: { center: { lat: 21.0287, lng: -101.8579 }, radiusKm: 3, minOrder: 100 },
     // Mismo horario y días que Calimaya (confirmado por el dueño): de 3:00 pm a 10:00 pm, descansan los lunes.
     schedule: { utcOffsetHours: -6, openMinutes: 15 * 60, closeMinutes: 22 * 60, closedWeekdays: [1] },
     address: 'Blvrd Aquiles Serdán Centro 1226, El Paraíso, 36310 San Francisco del Rincón, Gto.',

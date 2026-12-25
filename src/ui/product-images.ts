@@ -49,8 +49,12 @@ const IMAGES: Record<string, ImageSourcePropType> = {
   'tiramisu': require('../../assets/products/tiramisu.jpg'),
 };
 
-/** Foto de portada de la más vendida (las dos manos). */
-export const SMASH_DOBLE_HERO = require('../../assets/products/smash-doble-2.jpg') as ImageSourcePropType;
+/** Fotos propias de las tarjetas grandes del Inicio (las demás usan la foto del producto). */
+export const FEATURED_PHOTOS: Record<string, ImageSourcePropType> = {
+  [`smash-doble`]: require('../../assets/products/smash-doble-2.jpg') as ImageSourcePropType,
+  alitas: require('../../assets/products/alitas.jpg') as ImageSourcePropType,
+  boneless: require('../../assets/products/boneless.jpg') as ImageSourcePropType,
+};
 
 const WAGYU = require('../../assets/products/wagyu-cross.jpg') as ImageSourcePropType;
 

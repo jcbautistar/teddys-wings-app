@@ -16,6 +16,7 @@ import {
   visibleGroups,
 } from '@/core/options';
 import type { OptionGroup, Selection } from '@/core/types';
+import { leftMessage, piecesInCart, piecesOf, type PieceKind } from '@/core/piece-stock';
 import { useAvailability } from '@/state/availability';
 import { useCart } from '@/state/cart';
 import { useMenu } from '@/state/menu';
@@ -35,15 +36,18 @@ function groupHint(group: OptionGroup, selection: Selection): string {
 }
 
 export default function ProductScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, tipo } = useLocalSearchParams<{ id: string; tipo?: string }>();
   useMenu(); // vuelve a dibujar si el dueño cambia el menú
   const product = getProduct(String(id));
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { add } = useCart();
+  const { add, lines } = useCart();
   const fly = useFlyToBag();
-  const { soldOut } = useAvailability();
-  const [selection, setSelection] = useState<Selection>({});
+  const { soldOut, stock } = useAvailability();
+  // Desde la portada (Alitas o Boneless) llega con el tipo ya elegido.
+  const [selection, setSelection] = useState<Selection>((): Selection =>
+    tipo && product?.optionGroups.some((g) => g.id === 'tipo' && g.choices.some((c) => c.id === tipo)) ? { tipo: [tipo] } : {},
+  );
   const [quantity, setQuantity] = useState(1);
   const [note, setNote] = useState('');
 
@@ -61,11 +65,18 @@ export default function ProductScreen() {
   const productOut = isProductSoldOut(soldOut, product.id);
   const goneNow = soldOutInSelection(product, selection, soldOut);
   const soldMsgs = productOut ? ['Este producto está agotado por hoy.'] : goneNow.length > 0 ? [`Se agotó ${goneNow[0]}. Elige otra opción.`] : [];
+  // Piezas que quedan para esta orden (descontando lo que ya va en el carrito).
+  const kind = selection.tipo?.[0] as PieceKind | undefined;
+  const left = kind && stock[kind] !== undefined ? stock[kind] - piecesInCart(lines, getProduct)[kind] : undefined;
+  const wanted = piecesOf(product, selection);
+  if (wanted && left !== undefined && wanted.pieces * quantity > left) soldMsgs.push(leftMessage(wanted.kind, Math.max(0, left)));
   const errors = [...soldMsgs, ...validateSelection(product, selection)];
   const total = unitPrice(product, selection) * quantity;
 
   const toggle = (group: OptionGroup, choiceId: string) => {
     if (isChoiceSoldOut(soldOut, group, choiceId)) return;
+    const size = group.choices.find((c) => c.id === choiceId)?.pieces;
+    if (size && left !== undefined && size > left && !(selection[group.id] ?? []).includes(choiceId)) return;
     const { max } = limitsFor(group, selection);
     const current = selection[group.id] ?? [];
     let next: string[];
@@ -129,7 +140,7 @@ export default function ProductScreen() {
                 <View style={styles.groupBox}>
                   {group.choices.map((choice, i) => {
                     const on = picked.includes(choice.id);
-                    const gone = isChoiceSoldOut(soldOut, group, choice.id);
+                    const gone = isChoiceSoldOut(soldOut, group, choice.id) || (left !== undefined && !!choice.pieces && choice.pieces > left);
                     const isNone = choice.id === group.noneChoiceId;
                     const noneOn = !!group.noneChoiceId && picked.includes(group.noneChoiceId);
                     const blocked = (!on && max > 1 && full && !noneOn && !isNone) || (gone && !on);

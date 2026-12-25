@@ -5,6 +5,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BRANCHES, getBranch } from '@/core/config';
 import { PARTY_MAX, STATUS_TEXT, dayOptions, timeOptions, validateTable, whenLabel } from '@/core/reservation';
+import { isClosedAt } from '@/core/closure';
+import { useClosure } from '@/state/closure';
 import { useBranch } from '@/state/branch';
 import { useSession } from '@/state/session';
 import { cancelTable, requestTable, useTableRequests } from '@/state/tables';
@@ -22,7 +24,10 @@ export default function ReservarScreen() {
   const [branchId, setBranchId] = useState(open.some((b) => b.id === current.id) ? current.id : open[0]?.id);
   const branch = getBranch(branchId);
   const now = Date.now();
-  const days = useMemo(() => dayOptions(now, branch.schedule), [branch.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { closure } = useClosure(branch.id);
+  // Los días que el dueño cerró no se ofrecen.
+  const allDays = useMemo(() => dayOptions(now, branch.schedule), [branch.schedule]); // eslint-disable-line react-hooks/exhaustive-deps
+  const days = allDays.filter((d) => timeOptions(d, now, branch.schedule).some((t) => !isClosedAt(closure, t.at)));
   const [dayKey, setDayKey] = useState<string | null>(null);
   const day = days.find((d) => d.key === dayKey) ?? days[0];
   const times = day ? timeOptions(day, now, branch.schedule) : [];

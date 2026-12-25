@@ -10,7 +10,10 @@ import { TEST_MODE, phoneDisplay } from '@/core/config';
 import { applyCoupon, parseCoupon, SAMPLE_COUPONS, type Coupon } from '@/core/coupons';
 import { checkDelivery, deliveryShortfall, minOrderMessage } from '@/core/delivery';
 import { formatCoords } from '@/core/maps';
+import { closureMessage } from '@/core/closure';
 import { closedMessage, isOpenAt } from '@/core/hours';
+import { cartShortage } from '@/core/piece-stock';
+import { useClosure } from '@/state/closure';
 import { formatMXN } from '@/core/money';
 import { getProduct } from '@/core/menu-data';
 import { computeTotals, type OrderMode } from '@/core/orders';
@@ -70,7 +73,8 @@ export default function CheckoutScreen() {
   const { lines, subtotal } = useCart();
   const { setDraft } = useCheckout();
   const { activeReward, clearReward, pointsPer10 } = useRewards();
-  const { soldOut } = useAvailability();
+  const { soldOut, stock } = useAvailability();
+  const { closure } = useClosure(branch.id);
   const { server } = useOrders();
 
   const [mode, setMode] = useState<OrderMode>('delivery');
@@ -132,13 +136,14 @@ export default function CheckoutScreen() {
   const { total, pointsEarned } = computeTotals(subtotal, discount, 0, pointsPer10, tipValue);
   const nowDate = new Date();
   const realOpen = isOpenAt(nowDate, branch.schedule);
-  const open = isReviewer || realOpen;
+  const open = isReviewer || (realOpen && !closure);
+  const shortage = cartShortage(lines, getProduct, stock);
   // Con la tienda cerrada se puede programar el pedido para cuando abramos.
   const etaOptions = etaSlots(nowDate, branch.schedule, TEST_MODE || isReviewer);
   const curbActive = mode === 'pickup' && curbOn;
   const curbErrors = curbActive ? validateCurbside({ car, plate, etaAt: eta }) : {};
   const goneNames = lines.flatMap((l) => soldOutInSelection(getProduct(l.productId)!, l.selection, soldOut));
-  const canPay = (open || TEST_MODE) && goneNames.length === 0;
+  const canPay = (open || TEST_MODE) && goneNames.length === 0 && !shortage;
 
   const applyCode = async () => {
     let list: Coupon[] = TEST_MODE ? SAMPLE_COUPONS : [];
@@ -197,13 +202,19 @@ export default function CheckoutScreen() {
         {!open ? (
           <View style={{ marginBottom: space.lg }}>
             <Notice>
-              {closedMessage(new Date(), branch.schedule)}
+              {closure ? closureMessage(closure, Date.now(), branch.schedule) : closedMessage(new Date(), branch.schedule)}
               {TEST_MODE ? ' (En modo de prueba puedes continuar de todas formas.)' : ''}
             </Notice>
           </View>
         ) : null}
 
-        {realOpen && demand.level === 'high' ? (
+        {shortage ? (
+          <View style={{ marginBottom: space.lg }}>
+            <Notice>{shortage}</Notice>
+          </View>
+        ) : null}
+
+        {open && demand.level === 'high' ? (
           <View style={{ marginBottom: space.lg }}>
             <Notice>🔥 Alta demanda. {demandMessage(demand)}</Notice>
           </View>
