@@ -80,6 +80,8 @@ export type PlaceContext = {
   addition?: { parentId: string; parentNumber: string };
   /** El dueño pausó el domicilio de esta sucursal (alta demanda): solo se puede recoger. */
   deliveryPaused?: boolean;
+  /** ¿La sucursal está activa en la base? Manda sobre `comingSoon` (así se abre una sucursal sin volver a publicar el servidor). */
+  branchActive?: boolean;
 };
 
 export type PlaceErrorCode =
@@ -310,7 +312,8 @@ export function findOrderableBranch(id: string, branches: Branch[] = BRANCHES): 
 }
 
 export function buildOrder(req: PlaceRequest, ctx: PlaceContext): PlaceSuccess | PlaceFailure {
-  const branch = findOrderableBranch(req.branchId);
+  const known = BRANCHES.find((b) => b.id === req.branchId) ?? null;
+  const branch = ctx.branchActive === undefined ? findOrderableBranch(req.branchId) : ctx.branchActive ? known : null;
   if (!branch) return fail('branch', 'Esa sucursal todavía no recibe pedidos.');
 
   // Horario: abierto = pedido normal. Cerrado = solo si programó una hora válida (la cuenta de revisión y el modo de prueba también pueden pedir ya).

@@ -9,17 +9,18 @@
  * nace "esperando pago" y la respuesta trae `checkoutUrl`, la página de pago a la que se manda al cliente.
  *
  * Usa las variables que Supabase ya pone en toda función (SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY).
- * El Access Token de Mercado Pago es el secreto `MP_ACCESS_TOKEN` (lo pega el dueño en el panel de Supabase).
+ * El Access Token de Mercado Pago de cada sucursal es un secreto (`MP_ACCESS_TOKEN`, `MP_ACCESS_TOKEN_SFR`; los pega el dueño en el panel de Supabase).
  */
 // @ts-nocheck — se ejecuta en Deno (Supabase), no en la app.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 import { parseCoupon, SAMPLE_COUPONS } from '../../../src/core/coupons';
 import { mpErrorSummary, buildMpOrderBody, parseMpOrder, sanitizeReturnOrigin } from '../../../src/core/mercadopago';
+import { BRANCHES } from '../../../src/core/config';
 import { ADD_WINDOW_MINUTES } from '../../../src/core/addition';
 import { setMenu } from '../../../src/core/menu-data';
 import { activeMenu, type CategoryRow, type OverrideRow, type ProductRow } from '../../../src/core/menu-db';
-import { buildOrder, findOrderableBranch, parsePlaceRequest } from '../../../src/core/place-order';
+import { buildOrder, parsePlaceRequest } from '../../../src/core/place-order';
 import { rewardFromRow } from '../../../src/core/rewards';
 import { hasMpToken, mpRequest } from '../_shared/mp';
 
@@ -38,12 +39,12 @@ const PAY_DOWN = 'No pudimos abrir el pago con tarjeta. Inténtalo de nuevo en u
 
 /** Crea la order en Mercado Pago y guarda su enlace de pago. Si falla, el pedido se marca como no pagado. */
 async function openCheckout(admin: any, order: any, email: string | null, returnOrigin: string | null) {
-  if (!hasMpToken()) {
-    console.error('create-order: falta el secreto MP_ACCESS_TOKEN');
+  if (!hasMpToken(order.branch_id)) {
+    console.error('create-order: falta la llave de Mercado Pago de', order.branch_id);
     await admin.rpc('apply_card_result', { p_order: order.id, p_result: 'failed', p_mp_order: null, p_paid: null });
     return null;
   }
-  const branch = findOrderableBranch(order.branch_id);
+  const branch = BRANCHES.find((b) => b.id === order.branch_id);
   const body = buildMpOrderBody({
     orderId: order.id,
     number: order.number,
@@ -52,11 +53,11 @@ async function openCheckout(admin: any, order: any, email: string | null, return
     payerEmail: email,
     returnOrigin,
   });
-  let r = await mpRequest('POST', '/v1/orders', body, order.id);
+  let r = await mpRequest(order.branch_id, 'POST', '/v1/orders', body, order.id);
   // Si Mercado Pago no acepta el plazo de pago, se reintenta sin él (otra llave de idempotencia porque cambia el cuerpo).
   if (r.status === 400 && JSON.stringify(r.json ?? '').includes('expiration')) {
     delete body.expiration_time;
-    r = await mpRequest('POST', '/v1/orders', body, `${order.id}-b`);
+    r = await mpRequest(order.branch_id, 'POST', '/v1/orders', body, `${order.id}-b`);
   }
   const mp = r.status === 200 || r.status === 201 ? parseMpOrder(r.json) : null;
   if (!mp || !mp.checkoutUrl) {
@@ -168,7 +169,7 @@ Deno.serve(async (req: Request) => {
       return json(500, { ok: false, code: 'server', message: 'No pudimos revisar tu pedido. Inténtalo de nuevo en un momento.' });
     }
     setMenu(menu.categories, menu.products);
-    const branchRow = await admin.from('branches').select('delivery_paused').eq('id', request.branchId).maybeSingle();
+    const branchRow = await admin.from('branches').select('delivery_paused, active').eq('id', request.branchId).maybeSingle();
     const built = buildOrder(request, {
       now: new Date(),
       testMode,
@@ -180,10 +181,14 @@ Deno.serve(async (req: Request) => {
       rewards: (rewardRows.data ?? []).map((r: unknown) => rewardFromRow(r)),
       pointsPer10: typeof per10 === 'number' && per10 >= 1 ? per10 : 10,
       addition,
+      branchActive: typeof branchRow.data?.active === 'boolean' ? branchRow.data.active : undefined,
       deliveryPaused: branchRow.data?.delivery_paused === true,
       testPaymentRef: `TEST-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
     });
     if (!built.ok) return json(422, built);
+    if (built.pendingPayment && !hasMpToken(request.branchId)) {
+      return json(422, { ok: false, code: 'card_unavailable', message: 'El pago con tarjeta todavía no está disponible en esta sucursal. Por ahora paga en efectivo.' });
+    }
 
     // 5) Guardar (pedido + canje + puntos en una sola transacción; con Mercado Pago, esperando pago y sin mover puntos).
     const { data, error } = await admin.rpc('place_order_internal', {
@@ -194,6 +199,10 @@ Deno.serve(async (req: Request) => {
       p_pending: built.pendingPayment,
     });
     if (error) {
+      // La base hace la última revisión: tienda abierta y piezas suficientes.
+      const why = String(error.message ?? '');
+      if (why.includes('TW_CLOSED')) return json(422, { ok: false, code: 'closed', message: 'La sucursal acaba de cerrar y ya no recibe pedidos por hoy.' });
+      if (why.includes('TW_STOCK')) return json(422, { ok: false, code: 'sold_out', message: 'Se acaban de agotar piezas de alitas o boneless. Baja la cantidad o cambia tu pedido.' });
       console.error('create-order: guardar', error);
       return json(500, { ok: false, code: 'server', message: 'No pudimos guardar tu pedido. Inténtalo de nuevo.' });
     }

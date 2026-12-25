@@ -46,8 +46,8 @@ Deno.serve(async (req: Request) => {
     if (!order) return json(404, { ok: false, message: 'No encontramos ese pedido.' });
 
     // Solo hay algo que preguntar si es tarjeta y aún no está pagada. (Un pago tardío de uno vencido también se revisa.)
-    if (order.payment_method === 'card' && order.payment_state !== 'paid' && order.mp_order_id && hasMpToken()) {
-      const got = await getMpOrder(order.mp_order_id);
+    if (order.payment_method === 'card' && order.payment_state !== 'paid' && order.mp_order_id && hasMpToken(order.branch_id)) {
+      const got = await getMpOrder(order.branch_id, order.mp_order_id);
       if (got.ok) {
         const result = await applyMpOrder(admin, order, got.order);
         // Pasó la ventana de pago y Mercado Pago sigue sin cobrarlo: se da por vencido.

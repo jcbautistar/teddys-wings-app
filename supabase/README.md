@@ -76,7 +76,9 @@ Secretos (Supabase → Edge Functions → Secrets; **los escribe el dueño direc
 
 | Nombre | De dónde sale |
 | --- | --- |
-| `MP_ACCESS_TOKEN` | Mercado Pago Developers → tu aplicación → Credenciales (Access Token). |
+| `MP_ACCESS_TOKEN` | Cuenta de **Calimaya**: Mercado Pago Developers → tu aplicación → Credenciales (Access Token). |
+| `MP_ACCESS_TOKEN_SFR` | Lo mismo, con la cuenta de **San Francisco**. Sin esta llave, allá no se cobra con tarjeta (nunca se usa la de Calimaya). |
+| `MP_WEBHOOK_SECRET_SFR` | "Clave secreta" del webhook de la cuenta de **San Francisco** (misma URL). |
 | `MP_WEBHOOK_SECRET` | Mercado Pago Developers → tu aplicación → Webhooks → "Clave secreta" (aparece al guardar el webhook). |
 
 Webhook: URL `https://qdgrxnxgwracccwwyydm.supabase.co/functions/v1/mp-webhook`, evento **Order** (modo de prueba y de producción por separado).

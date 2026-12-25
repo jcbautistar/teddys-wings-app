@@ -201,6 +201,13 @@ describe('buildOrder: el servidor calcula todo', () => {
       expect(conCupon).toMatchObject({ ok: false, code: 'delivery_min' }); // 107 − 10 = 97
     });
 
+    it('la base decide si una sucursal ya abrió: San Francisco activa acepta pedidos; apagada, no', () => {
+      const req = base({ branchId: 'sfr', mode: 'pickup' });
+      expect(buildOrder(req, ctx())).toMatchObject({ ok: false, code: 'branch' });
+      expect(buildOrder(req, ctx({ branchActive: false }))).toMatchObject({ ok: false, code: 'branch' });
+      ok(buildOrder(req, ctx({ branchActive: true })));
+    });
+
     it('fuera de la zona se rechaza aunque la app diga que sí', () => {
       const r = buildOrder(base({ mode: 'delivery', delivery: delivery({ lat: CENTER.lat + 0.1, lng: CENTER.lng }) }), ctx());
       expect(r).toMatchObject({ ok: false, code: 'zone' });

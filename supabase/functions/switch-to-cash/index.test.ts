@@ -218,3 +218,10 @@ describe('switch-to-cash', () => {
     expect(r.json.message).toMatch(/demasiado tiempo/);
   });
 });
+
+it('pedido de una sucursal sin llave de Mercado Pago: no se cambia ni se usa la cuenta de otra', async () => {
+  db.order.branch_id = 'sfr';
+  const r = await handler(new Request('http://x', { method: 'POST', headers: { Authorization: 'Bearer bueno' }, body: JSON.stringify({ orderId: db.order.id }) }));
+  expect(r.status).toBe(502);
+  expect(calls.some((c) => c.startsWith('GET') || c.startsWith('POST') || c === 'rpc:switch_order_to_cash')).toBe(false);
+});

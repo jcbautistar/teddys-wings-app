@@ -12,7 +12,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { closedMessage, isOpenAt } from '../../../src/core/hours';
 import { mpErrorSummary, mpVerdict } from '../../../src/core/mercadopago';
 import { validateCashChangeFor } from '../../../src/core/payment';
-import { findOrderableBranch } from '../../../src/core/place-order';
+import { BRANCHES } from '../../../src/core/config';
 import { applyMpOrder, getMpOrder, hasMpToken, mpRequest } from '../_shared/mp';
 
 const CORS = {
@@ -83,13 +83,14 @@ Deno.serve(async (req: Request) => {
     const setting = (key: string) => (settings ?? []).find((s: { key: string }) => s.key === key)?.value;
     const testMode = setting('test_mode') === true;
     const hoursOverride = setting('review_user_id') === userId; // cuenta de revisión de la App Store
-    const branch = findOrderableBranch(order.branch_id);
+    const branch = BRANCHES.find((b) => b.id === order.branch_id);
     if (!branch) return fail(409, 'branch', 'Esa sucursal todavía no recibe pedidos.');
     if (!testMode && !hoursOverride && !isOpenAt(new Date(), branch.schedule)) return fail(409, 'closed', closedMessage(new Date(), branch.schedule));
 
     // 4) Mercado Pago: que no quede un cobro vivo de este pedido.
-    if (order.mp_order_id && hasMpToken()) {
-      const got = await getMpOrder(order.mp_order_id);
+    if (order.mp_order_id) {
+      if (!hasMpToken(order.branch_id)) return fail(502, 'payment_unavailable', MP_BUSY); // sin llave no se puede asegurar que no se cobre doble
+      const got = await getMpOrder(order.branch_id, order.mp_order_id);
       if (!got.ok && !got.notFound) {
         console.error('switch-to-cash: consulta', got.why);
         return fail(502, 'payment_unavailable', MP_BUSY);
@@ -109,12 +110,12 @@ Deno.serve(async (req: Request) => {
         const verdict = mpVerdict(got.order);
         if (verdict === 'paid') return await paidNow();
         if (verdict === 'pending') {
-          const cancel = await mpRequest('POST', `/v1/orders/${encodeURIComponent(order.mp_order_id)}/cancel`, null, `${order.id}-cash`);
+          const cancel = await mpRequest(order.branch_id, 'POST', `/v1/orders/${encodeURIComponent(order.mp_order_id)}/cancel`, null, `${order.id}-cash`);
           const alreadyCanceled = cancel.status === 409 && JSON.stringify(cancel.json ?? '').includes('already_canceled');
           if (cancel.status !== 200 && !alreadyCanceled) {
             console.error('switch-to-cash: cancelar en Mercado Pago →', mpErrorSummary(cancel.status, cancel.json));
             // Quizá se pagó justo ahora (ya no se puede cancelar): se vuelve a consultar antes de rendirse.
-            const again = await getMpOrder(order.mp_order_id);
+            const again = await getMpOrder(order.branch_id, order.mp_order_id);
             if (again.ok && mpVerdict(again.order) === 'paid') {
               got.order = again.order;
               return await paidNow();
