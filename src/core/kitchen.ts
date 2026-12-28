@@ -48,9 +48,13 @@ export function kitchenBoard<T extends BoardOrder>(orders: T[]): KitchenBoard<T>
   return { fresh: pick('received'), cooking: pick('preparing'), out: pick('ready', 'on_the_way') };
 }
 
+/** A domicilio la cocina solo avisa que está listo; quien sale y lo marca «en camino» es el repartidor. */
+export const waitingDriver = (o: Pick<Order, 'mode' | 'status' | 'kitchenReadyAt'>) => o.mode === 'delivery' && o.status === 'preparing' && !!o.kitchenReadyAt;
+
 /** Texto del botón grande de cada tarjeta; null si a la cocina ya no le toca nada. */
-export function kitchenActionLabel(order: Pick<Order, 'mode' | 'status'>): string | null {
+export function kitchenActionLabel(order: Pick<Order, 'mode' | 'status' | 'kitchenReadyAt'>): string | null {
   if (!nextKitchenStatus(order)) return null;
   if (order.status === 'received') return 'Aceptar y empezar a preparar';
-  return order.mode === 'pickup' ? 'Listo para recoger' : 'Listo · sale a domicilio';
+  if (order.mode === 'pickup') return 'Listo para recoger';
+  return order.kitchenReadyAt ? null : 'Listo para el repartidor';
 }

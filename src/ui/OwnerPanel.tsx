@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { CANCEL_CODE_MINUTES, codeMinutesLeft, type CancelCode } from '@/core/cancel';
 import { DEMAND_MODES, DEFAULT_EXTRA_MINUTES, parseDemandMode, type DemandMode } from '@/core/demand';
@@ -39,7 +39,10 @@ import { useRewards } from '@/state/rewards';
 import { useNow } from '@/state/use-now';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
 import { DriversSection } from '@/ui/DriversSection';
+import { HistorySection } from '@/ui/HistorySection';
+import { Icon } from '@/ui/Icon';
 import { MenuEditor } from '@/ui/MenuEditor';
+import { TileNav, type Tile } from '@/ui/TileNav';
 import { rewardImage } from '@/ui/reward-images';
 import { colors, font, radius, space } from '@/ui/theme';
 
@@ -47,25 +50,42 @@ import { colors, font, radius, space } from '@/ui/theme';
  * PANEL DEL DUEÑO (Modo equipo → Dueño). Solo aparece con la cuenta de dueño, y aunque alguien lo abriera de alguna
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
+type OwnerSection = 'store' | 'history' | 'menu' | 'rewards' | 'points' | 'coupons' | 'demand' | 'cancel' | 'refunds' | 'feedback' | 'drivers' | 'team';
+const SECTIONS: Tile<OwnerSection>[] = [
+  { id: 'store', label: 'Abrir / cerrar', icon: 'store' },
+  { id: 'history', label: 'Historial de clientes', icon: 'history' },
+  { id: 'menu', label: 'Menú', icon: 'menu' },
+  { id: 'rewards', label: 'Recompensas', icon: 'gift' },
+  { id: 'points', label: 'Puntos', icon: 'coins' },
+  { id: 'coupons', label: 'Cupones', icon: 'coupon' },
+  { id: 'demand', label: 'Alta demanda', icon: 'flame' },
+  { id: 'cancel', label: 'Cancelar pedidos', icon: 'cancel' },
+  { id: 'refunds', label: 'Reembolsos', icon: 'refund' },
+  { id: 'feedback', label: 'Opiniones', icon: 'star' },
+  { id: 'drivers', label: 'Repartidores', icon: 'bike' },
+  { id: 'team', label: 'Equipo', icon: 'team' },
+];
+
 export function OwnerPanel() {
-  const [section, setSection] = useState<'rewards' | 'points' | 'coupons' | 'cancel' | 'demand' | 'feedback' | 'refunds' | 'team' | 'menu' | 'drivers' | 'store'>('store');
+  const [section, setSection] = useState<OwnerSection | null>(null);
+  if (!section) {
+    return (
+      <View>
+        <Text style={styles.panelTitle}>¿Qué quieres hacer?</Text>
+        <TileNav tiles={SECTIONS} onSelect={setSection} />
+        <View style={{ height: space.lg }} />
+        <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
+      </View>
+    );
+  }
   return (
     <View>
-      <Notice>Solo tu cuenta de dueño puede cambiar esto. Los cambios los ven los clientes al momento.</Notice>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.md, marginBottom: space.md }}>
-        <Chip label="Abrir / cerrar" selected={section === 'store'} onPress={() => setSection('store')} />
-        <Chip label="Menú" selected={section === 'menu'} onPress={() => setSection('menu')} />
-        <Chip label="Recompensas" selected={section === 'rewards'} onPress={() => setSection('rewards')} />
-        <Chip label="Puntos" selected={section === 'points'} onPress={() => setSection('points')} />
-        <Chip label="Cupones" selected={section === 'coupons'} onPress={() => setSection('coupons')} />
-        <Chip label="Cancelaciones" selected={section === 'cancel'} onPress={() => setSection('cancel')} />
-        <Chip label="Alta demanda" selected={section === 'demand'} onPress={() => setSection('demand')} />
-        <Chip label="Reembolsos" selected={section === 'refunds'} onPress={() => setSection('refunds')} />
-        <Chip label="Opiniones" selected={section === 'feedback'} onPress={() => setSection('feedback')} />
-        <Chip label="Repartidores" selected={section === 'drivers'} onPress={() => setSection('drivers')} />
-        <Chip label="Equipo" selected={section === 'team'} onPress={() => setSection('team')} />
-      </View>
-      {section === 'store' ? <StoreSection /> : section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
+      <Pressable onPress={() => setSection(null)} accessibilityRole="button" accessibilityLabel="Regresar a las opciones de dueño" style={styles.panelBack}>
+        <Icon name="back" size={22} color={colors.brown} />
+        <Text style={styles.panelBackText}>Opciones de dueño</Text>
+      </Pressable>
+      <Text style={styles.panelTitle}>{SECTIONS.find((x) => x.id === section)?.label}</Text>
+      {section === 'store' ? <StoreSection /> : section === 'history' ? <HistorySection /> : section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
     </View>
   );
 }
@@ -852,6 +872,9 @@ function CancelSection() {
 }
 
 const styles = StyleSheet.create({
+  panelTitle: { fontSize: font.h2, fontWeight: '900', color: colors.brown, marginBottom: space.md },
+  panelBack: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44, marginBottom: space.sm },
+  panelBackText: { fontSize: font.body, fontWeight: '800', color: colors.brown },
   row: { flexDirection: 'row', alignItems: 'center' },
   thumb: { width: 56, height: 56, borderRadius: radius.md, marginRight: space.md, backgroundColor: colors.cream },
   thumbEmpty: { alignItems: 'center', justifyContent: 'center' },

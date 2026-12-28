@@ -91,8 +91,8 @@ export function RewardsProvider({ children }: { children: ReactNode }) {
         .from('rewards')
         .select('id, name, points, value, choice_label, choices, image_path, active, sort')
         .eq('active', true)
-        .order('sort')
-        .order('points'),
+        .order('points') // siempre de la más barata a la más cara
+        .order('name'),
       supabase.from('app_settings').select('value').eq('key', 'points_per_10').maybeSingle(),
     ]);
     if (!rows.error && rows.data) setRemoteCatalog(rows.data.map((r) => rewardFromRow(r as RewardRow, SUPABASE.url)));

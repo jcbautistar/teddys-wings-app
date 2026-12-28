@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { splitLeadingEmoji } from './emoji-icons';
 import { Icon } from './Icon';
@@ -152,8 +152,8 @@ export function Stepper({
   );
 }
 
-export function Card({ children }: { children: ReactNode }) {
-  return <View style={styles.card}>{children}</View>;
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[styles.card, style]}>{children}</View>;
 }
 
 export function Notice({ children }: { children: ReactNode }) {
@@ -203,6 +203,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: space.sm,
+    marginBottom: space.sm, // al bajar de renglón, los botones no quedan encimados
   },
   chipSelected: { backgroundColor: colors.brown },
   chipText: { fontSize: font.body - 1, fontWeight: '700', color: colors.brown },

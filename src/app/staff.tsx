@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { stockSections, type BranchStockView } from '@/core/availability';
@@ -13,6 +14,8 @@ import { nextKitchenStatus } from '@/core/server-orders';
 import { AvailabilityProvider, useAvailability } from '@/state/availability';
 import { useWorkBranch } from '@/state/work-branch';
 import { BRANCHES, getBranch } from '@/core/config';
+import { DRIVER_STEP_LABEL, DRIVER_STEP_TEXT, driverNextStep, driverStatusText } from '@/core/drivers';
+import { awaitingAccept } from '@/core/new-orders';
 import { useMenu } from '@/state/menu';
 import { useOrderAlerts } from '@/state/order-alerts';
 import { useOrders } from '@/state/orders';
@@ -20,9 +23,10 @@ import { useSession } from '@/state/session';
 import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
 import { CancelOrder } from '@/ui/CancelOrder';
-import { useDrivers } from '@/state/drivers';
 import { DriverPicker } from '@/ui/DriverPicker';
-import { TablesBoard } from '@/ui/TablesBoard';
+import { PushHealth } from '@/ui/PushHealth';
+import { ShoppingTab } from '@/ui/ShoppingTab';
+import { TileNav, type Tile } from '@/ui/TileNav';
 import { PieceStockBox } from '@/ui/PieceStockBox';
 import { KitchenBoard } from '@/ui/KitchenBoard';
 import { MemberPoints } from '@/ui/MemberPoints';
@@ -128,7 +132,7 @@ const ADVANCE_TEXT: Record<'invalid' | 'denied' | 'no_driver', string> = {
 };
 
 function DeliveryRow({ order }: { order: Order }) {
-  const { confirmHandoff, advance, server } = useOrders();
+  const { confirmHandoff, advance, driverStep, server } = useOrders();
   const { staff } = useSession();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -143,8 +147,10 @@ function DeliveryRow({ order }: { order: Order }) {
   const canCollect = !server || canCollectCash(staff?.role);
   const canAdvance = !server || staff?.role === 'owner' || staff?.role === 'manager' || staff?.role === 'kitchen';
   const nextStep = server ? nextKitchenStatus(order) : null;
-  // El repartidor asignado puede marcar su pedido «en camino» (el servidor lo vuelve a comprobar).
-  const driverCanGo = server && staff?.role === 'driver' && !!order.driver && nextStep === 'on_the_way';
+  // El repartidor lleva su entrega solo: la toma, sale, avisa que llegó y entonces teclea el código (el servidor lo comprueba).
+  const isDriver = server && staff?.role === 'driver';
+  const mineNext = isDriver ? driverNextStep(order) : null;
+  const showCode = atCounter && (!isDriver || !!order.driverArrivedAt);
   const change = changeDue(order.total, order.cashChangeFor);
 
   // Siempre se pide primero el código. Si el pedido es en efectivo y todavía no se cobra, con el código bueno pasa al cobro.
@@ -176,14 +182,27 @@ function DeliveryRow({ order }: { order: Order }) {
     setStepMsg(r === 'ok' ? null : ADVANCE_TEXT[r]);
   };
 
+  const driverGo = async () => {
+    if (busy || !mineNext) return;
+    setBusy(true);
+    const r = await driverStep(order.id, mineNext);
+    setBusy(false);
+    setStepMsg(r === 'ok' ? null : DRIVER_STEP_TEXT[r]);
+  };
+
   return (
-    <View style={styles.order}>
+    <View style={[styles.order, isDriver && !!order.kitchenReadyAt && order.status === 'preparing' && styles.orderReady]}>
       <Text style={styles.orderTitle}>
         {order.number} · {order.mode === 'delivery' ? 'A domicilio' : 'Recoger en sucursal'}
       </Text>
       <Text style={styles.orderSub}>
-        {order.contact.name} · {statusLabel(order.status, order.mode)}
+        {order.contact.name} · {isDriver ? driverStatusText(order) : statusLabel(order.status, order.mode)}
       </Text>
+      {order.mode === 'delivery' && order.contact.phone ? (
+        <Pressable onPress={() => void Linking.openURL(`tel:+52${order.contact.phone}`)} accessibilityRole="link" hitSlop={8}>
+          <Text style={styles.call}>Llamar al cliente: {order.contact.phone}</Text>
+        </Pressable>
+      ) : null}
       {order.delivery ? (
         <Text style={styles.orderSub}>
           {order.delivery.street}, {order.delivery.colonia}
@@ -192,6 +211,12 @@ function DeliveryRow({ order }: { order: Order }) {
         </Text>
       ) : null}
       {order.delivery ? <NavigateButtons delivery={order.delivery} /> : null}
+      {mineNext ? (
+        <View style={{ marginTop: space.md }}>
+          <Button label={busy ? 'Guardando…' : DRIVER_STEP_LABEL[mineNext]} variant={mineNext === 'take' ? 'primary' : 'honey'} onPress={() => void driverGo()} disabled={busy} />
+        </View>
+      ) : null}
+      {isDriver && order.driver && order.status === 'received' ? <Text style={styles.cashHint}>Es tuyo. Te avisamos cuando la cocina lo tenga listo.</Text> : null}
       {canAdvance ? <DriverPicker order={order} /> : null}
 
       <View style={styles.ticket}>
@@ -234,7 +259,7 @@ function DeliveryRow({ order }: { order: Order }) {
         <Text style={styles.paidLine}>💳 Pagado con tarjeta · {formatMXN(order.total)}</Text>
       )}
 
-      {atCounter ? (
+      {showCode ? (
         codeOk && pending ? (
           <View style={styles.codeOkBox}>
             <Text style={styles.codeOkTitle}>✅ Código correcto</Text>
@@ -276,9 +301,10 @@ function DeliveryRow({ order }: { order: Order }) {
         )
       ) : null}
 
-      {server && nextStep && (canAdvance || driverCanGo) ? (
+      {server && nextStep && canAdvance ? (
         <View style={{ marginTop: space.md }}>
-          <Button label={`Pasar a "${statusLabel(nextStep, order.mode)}"`} onPress={step} disabled={busy} />
+          {nextStep === 'on_the_way' ? <Text style={styles.cashHint}>El repartidor lo marca desde su teléfono cuando sale. Úsalo solo si él no puede.</Text> : null}
+          <Button label={nextStep === 'on_the_way' ? 'Marcar que ya salió' : `Pasar a "${statusLabel(nextStep, order.mode)}"`} variant={nextStep === 'on_the_way' ? 'ghost' : 'primary'} onPress={step} disabled={busy} />
         </View>
       ) : null}
       {!server && TEST_MODE ? (
@@ -299,7 +325,7 @@ function AlertSoundRow() {
     <View style={styles.soundBox}>
       <Text style={styles.soundTitle}>🔔 Sonido de pedido nuevo</Text>
       <Text style={styles.soundText}>
-        Suena cuando entra un pedido pagado o en efectivo, mientras la app esté abierta. Con «Repetir» activado vuelve a sonar cada 20 segundos hasta que alguien lo acepte. En
+        Con la app abierta suena cada pedido pagado o en efectivo; con el equipo bloqueado o en otra app llega como notificación. Con «Repetir» activado vuelve a sonar cada 20 segundos hasta que alguien lo acepte. En
         tablet o navegador, toca «Probar sonido» una vez para que se permita el audio y deja la pantalla encendida (en la pestaña Cocina se queda encendida sola).
       </Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: space.sm }}>
@@ -319,20 +345,34 @@ function AlertSoundRow() {
 
 function DeliveriesTab() {
   const { staffOrders, server } = useOrders();
-  const { staff, user } = useSession();
-  const { drivers } = useDrivers(staff?.role === 'driver' ? (staff.branchId ?? undefined) : undefined, true);
-  // El repartidor solo ve los pedidos que le asignaron (se reconoce por el correo con el que se dio de alta).
-  const mine = staff?.role === 'driver' ? drivers?.find((d) => d.email && d.email === user?.email?.toLowerCase())?.id : undefined;
-  const active = staffOrders.filter(isKitchenOrder).filter((o) => staff?.role !== 'driver' || (mine && o.driver?.id === mine));
+  const { staff } = useSession();
+  const isDriver = server && staff?.role === 'driver';
+  const active = staffOrders.filter(isKitchenOrder);
+  if (isDriver) {
+    // El servidor solo le manda entregas a domicilio de su sucursal: las que nadie ha tomado y las suyas.
+    const deliveries = active.filter((o) => o.mode === 'delivery');
+    const mine = deliveries.filter((o) => o.driver);
+    const free = deliveries.filter((o) => !o.driver);
+    return (
+      <View>
+        <PushHealth />
+        <Text style={styles.live}>● En vivo: las entregas nuevas aparecen solas.</Text>
+        {deliveries.length === 0 ? <Text style={styles.empty}>No hay entregas por ahora. Te avisamos cuando entre una.</Text> : null}
+        {mine.length > 0 ? <Text style={styles.sectionTitle}>Tus entregas ({mine.length})</Text> : null}
+        {mine.map((o) => <DeliveryRow key={o.id} order={o} />)}
+        {free.length > 0 ? <Text style={styles.sectionTitle}>Por tomar ({free.length})</Text> : null}
+        {free.map((o) => <DeliveryRow key={o.id} order={o} />)}
+      </View>
+    );
+  }
   return (
     <View>
+      <PushHealth />
       <AlertSoundRow />
       <Text style={styles.help}>
-        Aquí están los pedidos en curso. Cocina los pasa de <Text style={{ fontWeight: '800' }}>recibido</Text> a{' '}
-        <Text style={{ fontWeight: '800' }}>preparando</Text> y a <Text style={{ fontWeight: '800' }}>listo</Text>. Al entregar, pídele al cliente su{' '}
-        <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> y tecléalo. Si el pedido es en{' '}
-        <Text style={{ fontWeight: '800' }}>efectivo</Text>, con el código correcto recibe el dinero y toca «Efectivo recibido»: así se entrega. Para
-        cancelar un pedido necesitas un <Text style={{ fontWeight: '800' }}>código del dueño</Text>.
+        Aquí están los pedidos en curso. En los pedidos a domicilio, el <Text style={{ fontWeight: '800' }}>repartidor</Text> marca desde su teléfono cuándo sale, cuándo llega y
+        entrega con el <Text style={{ fontWeight: '800' }}>código de 4 dígitos</Text> del cliente. Para recoger, pídele el código al cliente y tecléalo aquí. Para cancelar
+        necesitas un <Text style={{ fontWeight: '800' }}>código del dueño</Text>.
       </Text>
       {TEST_MODE ? (
         <Text style={[styles.help, { fontStyle: 'italic' }]}>Prueba: el código del cliente aparece en la pantalla de su pedido (pestaña Pedidos).</Text>
@@ -343,25 +383,46 @@ function DeliveriesTab() {
   );
 }
 
-type StaffTab = 'soldout' | 'deliveries' | 'kitchen' | 'owner' | 'points' | 'tables';
+type StaffTab = 'soldout' | 'deliveries' | 'kitchen' | 'owner' | 'points' | 'shopping';
 
 export default function StaffScreen() {
   const insets = useSafeAreaInsets();
   const { staff, isDemo } = useSession();
-  const { server } = useOrders();
+  const { server, staffOrders } = useOrders();
   // El panel del dueño solo aparece con cuenta real de dueño (la base de datos además lo exige en cada cambio).
   // En la versión de pruebas (TEST_MODE) también se ve en "Probar sin cuenta" para poder revisarlo.
   const isOwner = (server && staff?.role === 'owner') || (TEST_MODE && isDemo);
   // Cocina: dueño, encargado y cocina con cuenta real; el repartidor no. En "Probar sin cuenta" se ve para enseñarla.
   const seesKitchen = server ? !!staff && staffSeesKitchen(staff.role) : true;
   // Se acuerda de la última pestaña: la tablet de cocina vuelve a abrir en "Cocina".
-  const [saved, setTab] = usePersistedState<StaffTab>('tw:staff-tab', 'soldout');
+  const [stored, setStored] = usePersistedState<StaffTab>('tw:staff-tab', 'soldout');
+  const [picked, setPicked] = useState<StaffTab | null>(null); // lo que se eligió ahora manda sobre lo guardado
+  const saved = picked ?? stored;
+  const setTab = (t: StaffTab) => {
+    setPicked(t);
+    setStored(t);
+  };
   // Sumar puntos por compras en la sucursal: dueño y encargado con cuenta real.
   const canPoints = server && (staff?.role === 'owner' || staff?.role === 'manager');
   const work = useWorkBranch();
   // Los agotados los llevan dueño, encargado y cocina; el repartidor solo ve sus pedidos.
-  const allowed: Record<StaffTab, boolean> = { owner: isOwner, kitchen: seesKitchen, soldout: seesKitchen, tables: seesKitchen, points: canPoints, deliveries: true };
-  const tab: StaffTab = allowed[saved] ? saved : allowed.soldout ? 'soldout' : 'deliveries';
+  const allowed: Record<StaffTab, boolean> = { owner: isOwner, kitchen: seesKitchen, soldout: seesKitchen, shopping: server && seesKitchen, points: canPoints, deliveries: true };
+  // Al tocar una notificación se abre directo la pestaña que toca.
+  const { tab: asked, n: notice } = useLocalSearchParams<{ tab?: string; n?: string }>();
+  useEffect(() => {
+    if (asked === 'kitchen' || asked === 'deliveries' || asked === 'shopping') setPicked(asked);
+  }, [asked, notice]);
+  const tab: StaffTab = allowed[saved] ? saved : allowed.kitchen ? 'kitchen' : 'deliveries';
+  const orders = staffOrders.filter(isKitchenOrder);
+  const all: Tile<StaffTab>[] = [
+    { id: 'kitchen', label: 'Cocina', icon: 'chef', badge: server ? awaitingAccept(orders) : 0 },
+    { id: 'deliveries', label: 'Pedidos', icon: 'orders' },
+    { id: 'soldout', label: 'Agotados', icon: 'soldout' },
+    { id: 'shopping', label: 'Compras', icon: 'cart' },
+    { id: 'points', label: 'Mesa', icon: 'qr' },
+    { id: 'owner', label: 'Dueño', icon: 'owner' },
+  ];
+  const tiles = all.filter((t) => allowed[t.id]);
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }} keyboardShouldPersistTaps="handled">
@@ -377,16 +438,13 @@ export default function StaffScreen() {
             ) : null}
           </View>
         ) : null}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: space.lg }}>
-          {seesKitchen ? <Chip label="Cocina" selected={tab === 'kitchen'} onPress={() => setTab('kitchen')} /> : null}
-          {seesKitchen ? <Chip label="Agotados" selected={tab === 'soldout'} onPress={() => setTab('soldout')} /> : null}
-          <Chip label="Pedidos" selected={tab === 'deliveries'} onPress={() => setTab('deliveries')} />
-          {server && seesKitchen ? <Chip label="Reservas" selected={tab === 'tables'} onPress={() => setTab('tables')} /> : null}
-          {canPoints ? <Chip label="Mesa" selected={tab === 'points'} onPress={() => setTab('points')} /> : null}
-          {isOwner ? <Chip label="Dueño" selected={tab === 'owner'} onPress={() => setTab('owner')} /> : null}
-        </View>
+        {tiles.length > 1 ? (
+          <View style={{ marginBottom: space.xl }}>
+            <TileNav tiles={tiles} selected={tab} onSelect={setTab} />
+          </View>
+        ) : null}
         <AvailabilityProvider branchId={server && staff ? work.branchId : undefined}>
-          {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : tab === 'tables' ? <TablesBoard /> : <DeliveriesTab />}
+          {tab === 'kitchen' ? <KitchenBoard /> : tab === 'soldout' ? <SoldOutTab /> : tab === 'owner' ? <OwnerPanel /> : tab === 'points' ? <MemberPoints /> : tab === 'shopping' ? <ShoppingTab /> : <DeliveriesTab />}
         </AvailabilityProvider>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -427,6 +485,8 @@ const styles = StyleSheet.create({
   ticketLine: { fontSize: font.body, fontWeight: '800', color: colors.text },
   ticketDetail: { fontSize: font.small + 1, color: colors.textSoft, marginLeft: space.sm, lineHeight: 20 },
   ticketNote: { fontSize: font.small + 1, color: colors.brown, fontWeight: '700', marginLeft: space.sm, marginTop: 2 },
+  orderReady: { borderColor: colors.success, borderWidth: 2.5 },
+  call: { fontSize: font.body - 1, fontWeight: '800', color: colors.brown, textDecorationLine: 'underline', marginTop: space.sm },
   orderTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
   orderSub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
 });

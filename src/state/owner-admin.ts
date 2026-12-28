@@ -30,7 +30,7 @@ const fail = (error: unknown, fallback = 'No se pudo guardar. Revisa tu conexió
 const REWARD_COLS = 'id, name, points, value, choice_label, choices, image_path, active, sort';
 
 export async function listRewards(): Promise<{ ok: true; rewards: OwnerReward[] } | { ok: false; error: string }> {
-  const { data, error } = await supabase.from('rewards').select(REWARD_COLS).order('sort').order('points');
+  const { data, error } = await supabase.from('rewards').select(REWARD_COLS).order('points').order('name');
   if (error || !data) return { ok: false, error: 'No pudimos cargar las recompensas.' };
   return {
     ok: true,

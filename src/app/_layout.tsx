@@ -83,10 +83,6 @@ function Navigation() {
           name="tarjeta"
           options={{ ...header, title: "Mi tarjeta" }}
         />
-        <Stack.Screen
-          name="reservar"
-          options={{ ...header, title: "Comer en la sucursal" }}
-        />
       </Stack.Protected>
       <Stack.Protected guard={!!user && !needsProfile && canStaff}>
         <Stack.Screen

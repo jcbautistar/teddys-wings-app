@@ -6,9 +6,9 @@ export type AssignableRole = StaffRole;
 export const ASSIGNABLE_ROLES: AssignableRole[] = ['manager', 'kitchen', 'driver', 'owner'];
 
 export const ROLE_HELP: Record<AssignableRole, string> = {
-  manager: 'Cocina, agotados, pedidos, puntos y venta en mesa. Todo menos el modo dueño.',
-  kitchen: 'Cocina y agotados.',
-  driver: 'Pedidos (entregas).',
+  manager: 'Cocina, agotados, pedidos, lista de compras, puntos y venta en mesa. Todo menos el modo dueño.',
+  kitchen: 'Cocina, pedidos, agotados y mandar lo que falta comprar.',
+  driver: 'Solo las entregas a domicilio de su sucursal.',
   owner: 'Dueño: acceso total, incluido el modo dueño, el menú y el equipo. Solo el dueño principal puede dar o quitar este rol.',
 };
 

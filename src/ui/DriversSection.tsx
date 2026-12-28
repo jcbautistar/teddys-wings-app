@@ -13,7 +13,7 @@ import {
   type DriverErrors,
   type DriverForm,
 } from '@/core/drivers';
-import { pickAndUploadDriverPhoto, saveDriver, setDriverActive, useDrivers } from '@/state/drivers';
+import { giveDriverAccess, pickAndUploadDriverPhoto, saveDriver, setDriverActive, useDrivers } from '@/state/drivers';
 import { useWorkBranch } from '@/state/work-branch';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
 import { DriverAvatar } from '@/ui/DriverAvatar';
@@ -22,7 +22,7 @@ import { colors, font, space } from '@/ui/theme';
 /** Dueño → Repartidores: catálogo de los repartidores propios de la sucursal que estás viendo. */
 export function DriversSection() {
   const { branchId } = useWorkBranch();
-  const { drivers, reload } = useDrivers(branchId);
+  const { drivers, failed, reload } = useDrivers(branchId);
   const [editing, setEditing] = useState<{ id?: string; form: DriverForm } | null>(null);
   const [errors, setErrors] = useState<DriverErrors>({});
   const [msg, setMsg] = useState<string | null>(null);
@@ -35,9 +35,12 @@ export function DriversSection() {
     if (Object.keys(e).length) return;
     setBusy(true);
     const r = await saveDriver(branchId, editing.form, editing.id);
+    if (!r.ok) {
+      setBusy(false);
+      return setMsg(r.error);
+    }
+    setMsg(await giveDriverAccess(editing.form.email, branchId));
     setBusy(false);
-    if (!r.ok) return setMsg(r.error);
-    setMsg(null);
     setEditing(null);
     void reload();
   };
@@ -65,8 +68,8 @@ export function DriversSection() {
   return (
     <View>
       <Text style={styles.help}>
-        Repartidores de <Text style={styles.bold}>{getBranch(branchId).name}</Text>. Cada sucursal tiene los suyos. Aquí das de alta a quien lleva los pedidos; en cada pedido a
-        domicilio eliges quién lo lleva, y el cliente ve su foto, nombre y calificación.
+        Repartidores de <Text style={styles.bold}>{getBranch(branchId).name}</Text>. Cada sucursal tiene los suyos. Al guardar con su correo, esa persona ya puede entrar a
+        Modo equipo: ve las entregas a domicilio, las toma y las entrega desde su teléfono.
       </Text>
       {msg ? <Notice>{msg}</Notice> : null}
 
@@ -101,9 +104,9 @@ export function DriversSection() {
             autoCapitalize="none"
             error={errors.email}
           />
-          <Text style={styles.small}>Si le das de alta ese correo con el rol «Repartidor» en Equipo, verá solo sus entregas y podrá marcarlas «en camino».</Text>
+          <Text style={styles.small}>Es el correo de su cuenta en la app. Con él entra a Modo equipo y ve solo las entregas a domicilio.</Text>
           <View style={{ height: space.md }} />
-          <Button label="Guardar" onPress={save} disabled={busy} />
+          <Button label={busy ? 'Guardando…' : 'Guardar'} onPress={save} disabled={busy} />
           <View style={{ height: space.sm }} />
           <Button label="Cancelar" variant="ghost" onPress={() => { setEditing(null); setErrors({}); }} disabled={busy} />
         </Card>
@@ -112,7 +115,13 @@ export function DriversSection() {
       )}
 
       <View style={{ height: space.md }} />
-      {drivers === null ? <Text style={styles.small}>Cargando…</Text> : null}
+      {drivers === null && !failed ? <Text style={styles.small}>Cargando…</Text> : null}
+      {failed ? (
+        <View>
+          <Text style={styles.small}>No pudimos cargar la lista de repartidores. Revisa tu internet.</Text>
+          <Button label="Intentar de nuevo" variant="ghost" onPress={() => void reload()} />
+        </View>
+      ) : null}
       {drivers?.length === 0 ? <Text style={styles.small}>Todavía no hay repartidores en esta sucursal.</Text> : null}
       {drivers?.map((d) => (
         <Card key={d.id}>
@@ -147,7 +156,7 @@ export function DriversSection() {
 const styles = StyleSheet.create({
   help: { fontSize: font.small, color: colors.textSoft, marginBottom: space.md, lineHeight: 20 },
   bold: { fontWeight: '800', color: colors.brown },
-  cardTitle: { fontSize: font.body, fontWeight: '800', color: colors.brown },
+  cardTitle: { fontSize: font.body, fontWeight: '800', color: colors.brown, marginBottom: space.xs },
   label: { fontSize: font.small, fontWeight: '700', color: colors.brown, marginTop: space.md, marginBottom: space.xs },
   small: { fontSize: font.small, color: colors.textSoft, marginTop: 2 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

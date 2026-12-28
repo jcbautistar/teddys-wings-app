@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { VEHICLE_LABEL, activeLoad, driverNoun } from '@/core/drivers';
+import { VEHICLE_LABEL, activeLoad } from '@/core/drivers';
 import { isKitchenOrder, type Order } from '@/core/orders';
 import { assignDriver, useDrivers } from '@/state/drivers';
 import { useOrders } from '@/state/orders';
@@ -56,7 +56,7 @@ export function DriverPicker({ order }: { order: Order }) {
       <Text style={styles.hint}>
         {current
           ? `Asignado: ${drivers.find((d) => d.id === current)?.name ?? order.driver?.name ?? ''} (${VEHICLE_LABEL[drivers.find((d) => d.id === current)?.vehicle ?? 'moto']}). Toca otro para cambiarlo.`
-          : `Elige quién llevará este pedido. Sin ${driverNoun('male')} no se puede mandar en camino.`}
+          : 'El repartidor lo toma desde su teléfono con «Yo lo llevo». Si prefieres, asígnalo tú aquí.'}
       </Text>
       {msg ? <Text style={styles.error}>{msg}</Text> : null}
     </View>

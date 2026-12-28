@@ -73,7 +73,8 @@ describe('botón grande de la tarjeta', () => {
     expect(kitchenActionLabel({ status: 'received', mode: 'pickup' })).toBe('Aceptar y empezar a preparar');
     expect(kitchenActionLabel({ status: 'received', mode: 'delivery' })).toBe('Aceptar y empezar a preparar');
     expect(kitchenActionLabel({ status: 'preparing', mode: 'pickup' })).toBe('Listo para recoger');
-    expect(kitchenActionLabel({ status: 'preparing', mode: 'delivery' })).toBe('Listo · sale a domicilio');
+    expect(kitchenActionLabel({ status: 'preparing', mode: 'delivery' })).toBe('Listo para el repartidor');
+    expect(kitchenActionLabel({ status: 'preparing', mode: 'delivery', kitchenReadyAt: '2026-12-27T00:00:00Z' })).toBeNull();
   });
 
   it('cuando ya salió de la cocina no hay botón', () => {

@@ -53,6 +53,8 @@ export type OrderRow = {
   driver?: unknown;
   preparing_at?: string | null;
   on_the_way_at?: string | null;
+  kitchen_ready_at?: string | null;
+  driver_arrived_at?: string | null;
   delivered_at?: string | null;
 };
 
@@ -100,6 +102,8 @@ export function orderFromRow(row: OrderRow, handoffCode = ''): Order {
     driver: parseDriverCard(row.driver),
     preparingAt: row.preparing_at ?? undefined,
     onTheWayAt: row.on_the_way_at ?? undefined,
+    kitchenReadyAt: row.kitchen_ready_at ?? undefined,
+    driverArrivedAt: row.driver_arrived_at ?? undefined,
     deliveredAt: row.delivered_at ?? undefined,
   };
 }

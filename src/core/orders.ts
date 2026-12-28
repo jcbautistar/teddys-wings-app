@@ -78,7 +78,11 @@ export type Order = {
   driver?: import('./drivers').DriverCard;
   /** Hora en que cada paso empezó (ISO). */
   preparingAt?: string;
+  /** La cocina ya lo terminó y espera al repartidor (a domicilio). */
+  kitchenReadyAt?: string;
   onTheWayAt?: string;
+  /** El repartidor avisó que ya está con el cliente. */
+  driverArrivedAt?: string;
   deliveredAt?: string;
 };
 

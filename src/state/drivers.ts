@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { ASSIGN_TEXT, DRIVER_PHOTOS_BUCKET, assignFromRpc, driverFromRow, type Driver, type DriverForm, type DriverRow } from '@/core/drivers';
 import { base64ToBytes } from '@/core/owner-admin';
+import { parseTeam, roleLabel } from '@/core/team';
 
 import { supabase } from './supabase';
 
@@ -33,14 +34,16 @@ export async function loadDrivers(branchId?: string): Promise<Driver[] | null> {
 /** Lista de repartidores de una sucursal, con un `reload` para después de asignar o editar. */
 export function useDrivers(branchId?: string, activeOnly = false) {
   const [drivers, setDrivers] = useState<Driver[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
     const list = await loadDrivers(branchId);
+    setFailed(!list);
     if (list) setDrivers(activeOnly ? list.filter((d) => d.active) : list);
   }, [branchId, activeOnly]);
   useEffect(() => {
     void reload();
   }, [reload]);
-  return { drivers, reload };
+  return { drivers, failed, reload };
 }
 
 export async function saveDriver(branchId: string, form: DriverForm, id?: string): Promise<DriverResult> {
@@ -59,6 +62,31 @@ export async function saveDriver(branchId: string, form: DriverForm, id?: string
     return error ? fail(error) : { ok: true };
   } catch {
     return fail(null);
+  }
+}
+
+/**
+ * Con su correo, el repartidor queda dado de alta también en el equipo (antes había que hacerlo dos veces).
+ * Si esa persona ya está en el equipo, no se le cambia el rol. Regresa un aviso para el dueño, o null si no hay nada que decir.
+ */
+export async function giveDriverAccess(email: string, branchId: string): Promise<string | null> {
+  const mail = email.trim().toLowerCase();
+  if (!mail) return 'Guardado. Sin correo no podrá entrar al modo equipo; agrégalo cuando lo tengas.';
+  const bad = 'Se guardó, pero no pudimos darle acceso al modo equipo. Dáselo en Dueño → Equipo con el rol Repartidor.';
+  try {
+    const list = await supabase.rpc('owner_list_staff');
+    const team = list.error ? null : parseTeam(list.data);
+    if (!team) return bad;
+    const member = team.members.find((m) => m.email.toLowerCase() === mail);
+    if (member && member.role !== 'driver') return `Guardado. Ese correo ya está en el equipo como ${roleLabel(member.role)}, así que no le cambiamos el rol.`;
+    if (member && member.active && member.branchId === branchId) return null;
+    const { data, error } = await supabase.rpc('owner_add_staff', { p_email: mail, p_role: 'driver', p_branch: branchId });
+    if (error) return bad;
+    if (data === 'ok') return 'Listo: ya puede abrir Modo equipo en su teléfono y ver las entregas.';
+    if (data === 'invited') return 'Listo. En cuanto cree su cuenta en la app con ese correo, verá las entregas.';
+    return bad;
+  } catch {
+    return bad;
   }
 }
 

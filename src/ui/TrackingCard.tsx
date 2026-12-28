@@ -51,6 +51,11 @@ export function TrackingCard({ order }: { order: Order }) {
               <Text style={styles.etaSmall}>Entregado</Text>
               <Text style={styles.etaDone}>{order.deliveredAt ? `a las ${clockLabel(order.deliveredAt, offset)}` : '¡Buen provecho!'}</Text>
             </>
+          ) : order.driverArrivedAt ? (
+            <>
+              <Text style={styles.etaSmall}>Sal a recibirlo y dile tu código</Text>
+              <Text style={styles.etaDone}>¡Ya llegó tu pedido!</Text>
+            </>
           ) : (
             <>
               <Text style={styles.etaSmall}>{est.phase === 'on_the_way' ? 'Tu pedido llega en' : 'Llega aproximadamente en'}</Text>
@@ -77,7 +82,7 @@ export function TrackingCard({ order }: { order: Order }) {
           dom={{ style: { width: '100%', height: 230 }, scrollEnabled: false, bounces: false, overScrollMode: 'never' }}
         />
       </View>
-      {est.phase === 'on_the_way' ? <Text style={styles.note}>Posición aproximada del repartidor según el tiempo de camino.</Text> : null}
+      {est.phase === 'on_the_way' && !order.driverArrivedAt ? <Text style={styles.note}>Posición aproximada del repartidor según el tiempo de camino.</Text> : null}
 
       <View style={styles.timeline}>
         {times.map((s, i) => {

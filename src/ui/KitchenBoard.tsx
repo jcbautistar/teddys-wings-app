@@ -5,7 +5,7 @@ import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-nati
 import { describeCar, formatEta } from '@/core/curbside';
 import { getBranch } from '@/core/config';
 import { scheduledLabel } from '@/core/scheduled';
-import { ageLevel, ageMinutes, formatAge, kitchenActionLabel, kitchenBoard, type AgeLevel } from '@/core/kitchen';
+import { ageLevel, ageMinutes, formatAge, kitchenActionLabel, kitchenBoard, waitingDriver, type AgeLevel } from '@/core/kitchen';
 import { isKitchenOrder, statusLabel, type Order } from '@/core/orders';
 import { isCash } from '@/core/payment';
 import { useOrderAlerts } from '@/state/order-alerts';
@@ -14,6 +14,7 @@ import { useSession } from '@/state/session';
 import { useNow } from '@/state/use-now';
 import { CancelOrder } from '@/ui/CancelOrder';
 import { DriverPicker } from '@/ui/DriverPicker';
+import { PushHealth } from '@/ui/PushHealth';
 import { ReportMissing } from '@/ui/ReportMissing';
 import { Button, Chip } from '@/ui/components';
 import { colors, font, radius, space } from '@/ui/theme';
@@ -49,7 +50,7 @@ const ADVANCE_TEXT = {
 } as const;
 
 function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; canAdvance: boolean }) {
-  const { advance } = useOrders();
+  const { advance, kitchenReady } = useOrders();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const fresh = order.status === 'received';
@@ -57,9 +58,17 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
   const age = AGE_STYLE[ageLevel(minutes)];
   const action = canAdvance ? kitchenActionLabel(order) : null;
 
-  const step = async () => {
+  const waiting = waitingDriver(order);
+  const step = async (left = false) => {
     if (busy) return;
     setBusy(true);
+    // A domicilio la cocina solo avisa "listo"; quien lo marca en camino es el repartidor.
+    if (!left && order.mode === 'delivery' && order.status === 'preparing') {
+      const ok = await kitchenReady(order.id);
+      setBusy(false);
+      setMsg(ok ? null : 'No se pudo avisar. Revisa tu internet e inténtalo de nuevo.');
+      return;
+    }
     const r = await advance(order.id);
     setBusy(false);
     setMsg(r === 'ok' ? null : ADVANCE_TEXT[r]);
@@ -70,6 +79,11 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
       {fresh ? (
         <View style={styles.newBand}>
           <Text style={styles.newBandText}>🔔 PEDIDO NUEVO</Text>
+        </View>
+      ) : null}
+      {waiting ? (
+        <View style={styles.arrivedBand}>
+          <Text style={styles.arrivedText}>✅ LISTO · {order.driver ? `lo recoge ${order.driver.name}` : 'esperando repartidor'}</Text>
         </View>
       ) : null}
       {order.parentNumber ? (
@@ -140,7 +154,13 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
 
         {action ? (
           <View style={{ marginTop: space.lg }}>
-            <Button label={action} variant={fresh ? 'primary' : 'honey'} onPress={step} disabled={busy} />
+            <Button label={action} variant={fresh ? 'primary' : 'honey'} onPress={() => void step()} disabled={busy} />
+          </View>
+        ) : null}
+        {canAdvance && waiting ? (
+          <View style={{ marginTop: space.lg }}>
+            <Text style={styles.waitHint}>El repartidor lo marca desde su teléfono cuando sale. Úsalo solo si él no puede.</Text>
+            <Button label="Marcar que ya salió" variant="ghost" onPress={() => void step(true)} disabled={busy} />
           </View>
         ) : null}
         {msg ? <Text style={styles.error}>{msg}</Text> : null}
@@ -203,6 +223,7 @@ export function KitchenBoard() {
 
   return (
     <View>
+      <PushHealth />
       <SoundBar />
 
       <View style={styles.summary}>
@@ -219,11 +240,11 @@ export function KitchenBoard() {
       {empty ? (
         <View style={styles.empty}>
           <Text style={styles.emptyTitle}>Sin pedidos por preparar</Text>
-          <Text style={styles.emptyText}>Cuando entre uno nuevo aparece aquí solo y suena el aviso.</Text>
+          <Text style={styles.emptyText}>Cuando entre uno nuevo aparece aquí solo y suena el aviso. Si el equipo está bloqueado o en otra app, llega como notificación.</Text>
         </View>
       ) : (
         <View style={styles.grid}>
-          {[...board.fresh, ...board.cooking].map((o) => (
+          {[...board.fresh, ...board.cooking.filter((o) => !waitingDriver(o)), ...board.cooking.filter(waitingDriver)].map((o) => (
             <KitchenCard key={o.id} order={o} now={now} canAdvance={canAdvance} />
           ))}
         </View>
@@ -284,6 +305,7 @@ const styles = StyleSheet.create({
   itemDetail: { fontSize: font.body, color: colors.textSoft, marginLeft: space.sm, lineHeight: 24 },
   noteBox: { backgroundColor: '#FFF6E0', borderRadius: radius.sm, padding: space.sm, marginTop: space.xs },
   noteText: { fontSize: font.body, fontWeight: '700', color: colors.brown },
+  waitHint: { fontSize: font.small, color: colors.textSoft, marginBottom: space.sm, lineHeight: 19 },
   error: { color: colors.danger, fontSize: font.small + 1, fontWeight: '700', marginTop: space.sm },
   empty: { alignItems: 'center', paddingVertical: space.xxl * 2 },
   emptyTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },

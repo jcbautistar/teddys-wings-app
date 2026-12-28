@@ -5,6 +5,7 @@ import type { AccessInfo } from '@/core/access';
 import { cancelFromRpc, type CancelResult } from '@/core/cancel';
 import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending } from '@/core/payment';
+import { driverStepFromRpc, type DriverStep, type DriverStepResult } from '@/core/drivers';
 import type { PlaceRequest } from '@/core/place-order';
 import { closureMessage, parseClosure } from '@/core/closure';
 import { getBranch } from '@/core/config';
@@ -59,6 +60,10 @@ type OrdersContext = {
    * `confirmHandoff`. En "Probar sin cuenta" avanza cualquier paso, como si lo hiciera la cocina.
    */
   advance: (orderId: string) => Promise<AdvanceResult>;
+  /** Repartidor: toma el pedido, sale o avisa que llegó. */
+  driverStep: (orderId: string, step: DriverStep) => Promise<DriverStepResult>;
+  /** Cocina: el pedido a domicilio ya está listo; le llega aviso al repartidor. */
+  kitchenReady: (orderId: string) => Promise<boolean>;
   /** Agrega o cambia los datos de acceso al fraccionamiento (ej. el QR cuando el repartidor ya va en camino). */
   setAccess: (orderId: string, access: AccessInfo | undefined) => Promise<boolean>;
   /**
@@ -269,6 +274,32 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [server, setLocalOrders, remoteStaffOrders, remoteOrders, refreshAll],
   );
 
+  const driverStep = useCallback(
+    async (orderId: string, step: DriverStep): Promise<DriverStepResult> => {
+      try {
+        const { data, error } = await supabase.rpc('driver_step', { p_order: orderId, p_step: step });
+        await refreshStaff();
+        return error ? 'denied' : driverStepFromRpc(data);
+      } catch {
+        return 'denied';
+      }
+    },
+    [refreshStaff],
+  );
+
+  const kitchenReady = useCallback(
+    async (orderId: string): Promise<boolean> => {
+      try {
+        const { data, error } = await supabase.rpc('kitchen_ready', { p_order: orderId });
+        await refreshStaff();
+        return !error && data === 'ok';
+      } catch {
+        return false;
+      }
+    },
+    [refreshStaff],
+  );
+
   const setAccess = useCallback(
     async (orderId: string, access: AccessInfo | undefined): Promise<boolean> => {
       if (!server) {
@@ -406,8 +437,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded }),
-    [orders, server, staffOrders, place, advance, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded],
+    () => ({ orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded }),
+    [orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

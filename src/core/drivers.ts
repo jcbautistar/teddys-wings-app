@@ -141,3 +141,37 @@ export const ASSIGN_TEXT: Record<Exclude<AssignResult, 'ok'>, string> = {
   invalid: 'Ese pedido ya no admite cambiar de repartidor.',
   bad_driver: 'Ese repartidor ya no está disponible en esta sucursal.',
 };
+
+/** Lo que le toca al repartidor: tomar el pedido → salir → avisar que llegó → (código del cliente). null = no hay botón todavía. */
+export type DriverStep = 'take' | 'go' | 'arrived';
+export function driverNextStep(o: { status: string; driver?: { id: string }; driverArrivedAt?: string }): DriverStep | null {
+  if (o.status === 'delivered' || o.status === 'cancelled') return null;
+  if (!o.driver) return 'take';
+  if (o.status === 'preparing') return 'go';
+  if (o.status === 'on_the_way' && !o.driverArrivedAt) return 'arrived';
+  return null;
+}
+export const DRIVER_STEP_LABEL: Record<DriverStep, string> = {
+  take: 'Yo lo llevo',
+  go: 'Ya lo tengo, voy en camino',
+  arrived: 'Ya llegué con el cliente',
+};
+
+/** Cómo va la entrega, dicho para el repartidor. */
+export function driverStatusText(o: { status: string; kitchenReadyAt?: string; driverArrivedAt?: string }): string {
+  if (o.status === 'received') return 'La cocina todavía no lo empieza';
+  if (o.status === 'preparing') return o.kitchenReadyAt ? 'Listo: pasa por él a la cocina' : 'La cocina lo está preparando';
+  if (o.status === 'on_the_way') return o.driverArrivedAt ? 'Llegaste: pídele su código' : 'Vas en camino';
+  return 'Entregado';
+}
+
+export type DriverStepResult = 'ok' | 'denied' | 'closed' | 'taken' | 'not_ready' | 'no_profile';
+export const driverStepFromRpc = (v: unknown): DriverStepResult =>
+  v === 'ok' || v === 'closed' || v === 'taken' || v === 'not_ready' || v === 'no_profile' ? v : 'denied';
+export const DRIVER_STEP_TEXT: Record<Exclude<DriverStepResult, 'ok'>, string> = {
+  denied: 'No se pudo guardar. Revisa tu internet o que tu cuenta sea de repartidor.',
+  closed: 'Este pedido ya está cerrado.',
+  taken: 'Otro repartidor ya tomó este pedido.',
+  not_ready: 'Todavía no toca ese paso. Espera a que la cocina lo prepare.',
+  no_profile: 'Falta tu alta: pídele al dueño que te registre en Dueño → Repartidores con el correo de tu cuenta.',
+};
