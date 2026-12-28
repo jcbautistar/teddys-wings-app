@@ -1,6 +1,6 @@
 import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BRANCHES, BUSINESS } from '@/core/config';
@@ -20,7 +20,7 @@ import { CartBar } from '@/ui/CartBar';
 import { ProductCard } from '@/ui/ProductCard';
 import { productImage } from '@/ui/product-images';
 import { IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet, surface } from '@/ui/theme';
 
 export default function MenuScreen() {
   const router = useRouter();
@@ -78,8 +78,8 @@ export default function MenuScreen() {
       ) : null}
 
       {closure ? (
-        <View style={[styles.demandBanner, { backgroundColor: colors.danger }]}>
-          <Text style={[styles.demandText, { color: colors.white }]}>{closureMessage(closure, Date.now(), branch.schedule)}</Text>
+        <View style={[styles.demandBanner, { backgroundColor: surface.danger }]}>
+          <Text style={[styles.demandText, { color: ink.white }]}>{closureMessage(closure, Date.now(), branch.schedule)}</Text>
         </View>
       ) : null}
 
@@ -180,7 +180,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 6,
   },
-  cartCountText: { fontWeight: '800', color: colors.brown, fontSize: font.small },
+  cartCountText: { fontWeight: '800', color: colors.onHoney, fontSize: font.small },
   cartLabel: { flex: 1, color: colors.white, fontSize: font.body, fontWeight: '700', marginLeft: space.md },
   cartTotal: { color: colors.white, fontSize: font.body, fontWeight: '800' },
 });

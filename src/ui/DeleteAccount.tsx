@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { DELETE_WORD, isDeleteConfirmed } from '@/core/account';
 import { useSession } from '@/state/session';
 import { Button, TextField } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
  * "Eliminar mi cuenta" (lo exige la App Store). Pide escribir ELIMINAR antes de borrar; el servidor revisa que no haya un

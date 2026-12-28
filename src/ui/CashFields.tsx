@@ -1,9 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { formatMXN } from '@/core/money';
 import { cashSuggestions, changeDue, parseCashAmount, validateCashChangeFor } from '@/core/payment';
 import { Chip, TextField } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /**
  * "¿Con cuánto vas a pagar?" (opcional): campo, billetes sugeridos y cambio. Lo usan la pantalla de pago y el cambio de

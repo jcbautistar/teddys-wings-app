@@ -1,11 +1,11 @@
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { ACCESS_METHODS, type AccessInfo } from '@/core/access';
 
 import { Button, TextField } from './components';
-import { colors, font, radius, space } from './theme';
+import { colors, font, radius, space, StyleSheet } from './theme';
 
 type Props = {
   value: AccessInfo;

@@ -1,11 +1,11 @@
 import type { BottomTabBarProps } from 'expo-router/build/layouts/Tabs';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { Icon, type IconName } from '@/ui/Icon';
-import { colors } from '@/ui/theme';
+import { colors, ink, StyleSheet } from '@/ui/theme';
 
 const ICON_BY_ROUTE: Record<string, IconName> = { index: 'home', menu: 'menu', orders: 'orders', rewards: 'star', account: 'account' };
 const BAR_HEIGHT = 66;
@@ -30,8 +30,8 @@ function Item({ label, icon, focused, onPress, onLongPress }: { label: string; i
       style={styles.item}
     >
       <Animated.View style={[styles.itemInner, anim]}>
-        <Icon name={icon} size={24} color={focused ? colors.brown : colors.textSoft} strokeWidth={focused ? 2.4 : 1.9} filled={false} />
-        <Text style={[styles.label, { color: focused ? colors.brown : colors.textSoft, fontWeight: focused ? '800' : '600' }]}>{label}</Text>
+        <Icon name={icon} size={24} color={focused ? ink.brown : ink.textSoft} strokeWidth={focused ? 2.4 : 1.9} filled={false} />
+        <Text style={[styles.label, { color: focused ? ink.brown : ink.textSoft, fontWeight: focused ? '800' : '600' }]}>{label}</Text>
       </Animated.View>
     </Pressable>
   );

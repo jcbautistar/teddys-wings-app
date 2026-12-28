@@ -6,7 +6,7 @@ import { trackedOrders } from '@/core/progress';
 import { useOrders } from '@/state/orders';
 import { OrderTracker, TRACKER_HEIGHT } from '@/ui/OrderTracker';
 import { TAB_BAR_HEIGHT, TabBar } from '@/ui/TabBar';
-import { colors } from '@/ui/theme';
+import { surface } from '@/ui/theme';
 
 export default function TabsLayout() {
   const insets = useSafeAreaInsets();
@@ -23,7 +23,7 @@ export default function TabsLayout() {
         tabBar={(props) => <TabBar {...props} />}
         screenOptions={{
           headerShown: false,
-          sceneStyle: { backgroundColor: colors.paper, paddingBottom: showTracker ? TRACKER_HEIGHT : 0 },
+          sceneStyle: { backgroundColor: surface.paper, paddingBottom: showTracker ? TRACKER_HEIGHT : 0 },
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Inicio' }} />

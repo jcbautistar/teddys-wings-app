@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { CANCEL_CODE_MINUTES, codeMinutesLeft, type CancelCode } from '@/core/cancel';
 import { DEMAND_MODES, DEFAULT_EXTRA_MINUTES, parseDemandMode, type DemandMode } from '@/core/demand';
@@ -42,21 +42,23 @@ import { DriversSection } from '@/ui/DriversSection';
 import { HistorySection } from '@/ui/HistorySection';
 import { Icon } from '@/ui/Icon';
 import { MenuEditor } from '@/ui/MenuEditor';
+import { TableSalesSection } from '@/ui/TableSalesSection';
 import { TileNav, type Tile } from '@/ui/TileNav';
 import { rewardImage } from '@/ui/reward-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
  * PANEL DEL DUEÑO (Modo equipo → Dueño). Solo aparece con la cuenta de dueño, y aunque alguien lo abriera de alguna
  * forma, la base de datos rechaza cualquier cambio que no venga de esa cuenta.
  */
-type OwnerSection = 'store' | 'history' | 'menu' | 'rewards' | 'points' | 'coupons' | 'demand' | 'cancel' | 'refunds' | 'feedback' | 'drivers' | 'team';
+type OwnerSection = 'store' | 'history' | 'menu' | 'rewards' | 'points' | 'coupons' | 'demand' | 'cancel' | 'refunds' | 'feedback' | 'drivers' | 'team' | 'table';
 const SECTIONS: Tile<OwnerSection>[] = [
   { id: 'store', label: 'Abrir / cerrar', icon: 'store' },
   { id: 'history', label: 'Historial de clientes', icon: 'history' },
   { id: 'menu', label: 'Menú', icon: 'menu' },
   { id: 'rewards', label: 'Recompensas', icon: 'gift' },
   { id: 'points', label: 'Puntos', icon: 'coins' },
+  { id: 'table', label: 'Puntos en mesa', icon: 'qr' },
   { id: 'coupons', label: 'Cupones', icon: 'coupon' },
   { id: 'demand', label: 'Alta demanda', icon: 'flame' },
   { id: 'cancel', label: 'Cancelar pedidos', icon: 'cancel' },
@@ -81,11 +83,11 @@ export function OwnerPanel() {
   return (
     <View>
       <Pressable onPress={() => setSection(null)} accessibilityRole="button" accessibilityLabel="Regresar a las opciones de dueño" style={styles.panelBack}>
-        <Icon name="back" size={22} color={colors.brown} />
+        <Icon name="back" size={22} color={ink.brown} />
         <Text style={styles.panelBackText}>Opciones de dueño</Text>
       </Pressable>
       <Text style={styles.panelTitle}>{SECTIONS.find((x) => x.id === section)?.label}</Text>
-      {section === 'store' ? <StoreSection /> : section === 'history' ? <HistorySection /> : section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
+      {section === 'store' ? <StoreSection /> : section === 'table' ? <TableSalesSection /> : section === 'history' ? <HistorySection /> : section === 'rewards' ? <RewardsSection /> : section === 'points' ? <PointsSection /> : section === 'coupons' ? <CouponsSection /> : section === 'demand' ? <DemandSection /> : section === 'feedback' ? <FeedbackSection /> : section === 'refunds' ? <RefundsSection /> : section === 'team' ? <TeamSection /> : section === 'menu' ? <MenuEditor /> : section === 'drivers' ? <DriversSection /> : <CancelSection />}
     </View>
   );
 }
@@ -108,7 +110,7 @@ function StoreSection() {
   return (
     <View>
       <Card>
-        <Text style={{ fontSize: font.h3, fontWeight: '900', color: closure ? colors.danger : colors.success }}>
+        <Text style={{ fontSize: font.h3, fontWeight: '900', color: closure ? ink.danger : ink.success }}>
           {branch.name}: {closure ? 'CERRADA' : 'abierta en su horario normal'}
         </Text>
         <Text style={styles.msg}>
@@ -411,7 +413,7 @@ function TeamSection() {
       {!loaded ? <Text style={styles.msg}>Cargando…</Text> : null}
       {members.map((m) => (
         <Card key={m.userId}>
-          <Text style={{ fontSize: font.body, fontWeight: '800', color: colors.brown }}>{m.name || m.email}</Text>
+          <Text style={{ fontSize: font.body, fontWeight: '800', color: ink.brown }}>{m.name || m.email}</Text>
           <Text style={styles.msg}>
             {m.email} · {roleLabel(m.role)} · {branchName(m.branchId)}
           </Text>
@@ -421,7 +423,7 @@ function TeamSection() {
       {invites.length > 0 ? <Text style={[styles.msg, { fontWeight: '800' }]}>Invitaciones pendientes</Text> : null}
       {invites.map((i) => (
         <Card key={i.email}>
-          <Text style={{ fontSize: font.body, fontWeight: '800', color: colors.brown }}>{i.email}</Text>
+          <Text style={{ fontSize: font.body, fontWeight: '800', color: ink.brown }}>{i.email}</Text>
           <Text style={styles.msg}>
             {roleLabel(i.role)} · {branchName(i.branchId)} · espera a que cree su cuenta y confirme su correo
           </Text>
@@ -435,7 +437,7 @@ function TeamSection() {
 /** Mensaje de resultado (verde si salió bien, rojo si no). */
 function Msg({ msg }: { msg: { ok: boolean; text: string } | null }) {
   if (!msg) return null;
-  return <Text style={[styles.msg, { color: msg.ok ? colors.success : colors.danger }]}>{msg.text}</Text>;
+  return <Text style={[styles.msg, { color: msg.ok ? ink.success : ink.danger }]}>{msg.text}</Text>;
 }
 
 // ───────────────────────── Recompensas
@@ -856,7 +858,7 @@ function CancelSection() {
               ) : c ? (
                 <Text style={[styles.sub, { marginTop: space.sm }]}>El código ya venció. Genera otro si lo necesitas.</Text>
               ) : null}
-              {errors[o.id] ? <Text style={[styles.msg, { color: colors.danger, marginTop: space.sm }]}>{errors[o.id]}</Text> : null}
+              {errors[o.id] ? <Text style={[styles.msg, { color: ink.danger, marginTop: space.sm }]}>{errors[o.id]}</Text> : null}
               <View style={styles.actions}>
                 <Chip
                   label={busy === o.id ? 'Generando…' : c && left > 0 ? 'Generar otro código' : 'Generar código'}

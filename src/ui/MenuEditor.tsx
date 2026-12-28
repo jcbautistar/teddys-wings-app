@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 import { OPTION_TEMPLATES } from '@/core/menu-data';
 import { newCategoryId, newProductId, productToForm, validateCategoryName, validateProductForm, menuImageUrl, type ProductErrors, type ProductForm } from '@/core/menu-db';
@@ -26,7 +26,7 @@ import {
 import { BranchMenuEditor } from '@/ui/BranchMenuEditor';
 import { Button, Card, Chip, TextField } from '@/ui/components';
 import { productImage } from '@/ui/product-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 const EMPTY: ProductForm = { name: '', description: '', price: '', categoryId: '' };
 
@@ -326,7 +326,7 @@ function BaseMenuEditor() {
         <Button label="+ Agregar producto" onPress={() => startEdit('new')} disabled={busy || cats.length === 0} />
       )}
 
-      <Text style={[styles.msg, { color: msg?.ok ? colors.success : colors.danger, marginTop: space.md }]}>{msg?.text ?? ''}</Text>
+      <Text style={[styles.msg, { color: msg?.ok ? ink.success : ink.danger, marginTop: space.md }]}>{msg?.text ?? ''}</Text>
 
       <Card>
         <Text style={styles.formTitle}>Nueva categoría</Text>
@@ -364,7 +364,7 @@ function ProductFormView(props: {
           <Chip key={c.id} label={c.name} selected={form.categoryId === c.id} onPress={() => setForm({ ...form, categoryId: c.id })} />
         ))}
       </View>
-      {errors.categoryId ? <Text style={[styles.sub, { color: colors.danger }]}>{errors.categoryId}</Text> : null}
+      {errors.categoryId ? <Text style={[styles.sub, { color: ink.danger }]}>{errors.categoryId}</Text> : null}
       {props.photoArea}
       <View style={styles.actions}>
         <Button label={busy ? 'Guardando…' : (props.saveLabel ?? 'Guardar cambios')} onPress={props.onSave} disabled={busy} />

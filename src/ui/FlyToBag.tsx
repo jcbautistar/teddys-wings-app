@@ -1,5 +1,5 @@
 import { createContext, useCallback, useEffect, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Animated, Dimensions, Easing, Image, Platform, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
+import { StyleSheet, AccessibilityInfo, Animated, Dimensions, Easing, Image, Platform, Text, View, type ImageSourcePropType } from 'react-native';
 
 type Fly = (from: { x: number; y: number }, image?: ImageSourcePropType) => void;
 const Ctx = createContext<Fly>(() => {});

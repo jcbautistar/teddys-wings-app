@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { soldOutInSelection } from '@/core/availability';
@@ -17,7 +17,7 @@ import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { Button, Notice, Stepper } from '@/ui/components';
 import { Icon, IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 export default function CartScreen() {
   const router = useRouter();
@@ -32,7 +32,7 @@ export default function CartScreen() {
   if (lines.length === 0) {
     return (
       <View style={styles.empty}>
-        <Icon name="bag" size={56} color={colors.tan} strokeWidth={1.5} />
+        <Icon name="bag" size={56} color={ink.tan} strokeWidth={1.5} />
         <Text style={styles.emptyTitle}>Tu pedido está vacío</Text>
         <Text style={styles.emptySub}>Elige algo rico del menú para empezar.</Text>
         {activeReward ? (
@@ -109,12 +109,12 @@ export default function CartScreen() {
           <View style={[styles.line, styles.rewardLine]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <IconLabel icon="gift" textStyle={styles.lineName}>{activeReward.reward.name}</IconLabel>
-              <Text style={[styles.lineTotal, { color: colors.success }]}>Gratis</Text>
+              <Text style={[styles.lineTotal, { color: ink.success }]}>Gratis</Text>
             </View>
             {activeReward.choice ? <Text style={styles.detail}>{activeReward.choice}</Text> : null}
             <Text style={styles.detail}>Canje de {formatPoints(activeReward.reward.points)} puntos · se descuentan cuando se aprueba tu pago</Text>
             <View style={styles.lineActions}>
-              <Text style={[styles.detail, { color: colors.success, fontWeight: '700' }]}>Recompensa</Text>
+              <Text style={[styles.detail, { color: ink.success, fontWeight: '700' }]}>Recompensa</Text>
               <Pressable onPress={clearReward} hitSlop={10} accessibilityRole="button">
                 <Text style={styles.remove}>Quitar</Text>
               </Pressable>

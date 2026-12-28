@@ -1,6 +1,6 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, Pressable, Text, View } from 'react-native';
 
 import { describeCar, formatEta } from '@/core/curbside';
 import { getBranch } from '@/core/config';
@@ -17,7 +17,7 @@ import { DriverPicker } from '@/ui/DriverPicker';
 import { PushHealth } from '@/ui/PushHealth';
 import { ReportMissing } from '@/ui/ReportMissing';
 import { Button, Chip } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet, surface } from '@/ui/theme';
 
 const AWAKE_TAG = 'tw-kitchen';
 
@@ -37,11 +37,12 @@ function useScreenAwake(): boolean {
   return awake;
 }
 
-const AGE_STYLE: Record<AgeLevel, { bg: string; fg: string }> = {
-  ok: { bg: '#EEF6EE', fg: colors.success },
-  warn: { bg: '#FFF1CC', fg: '#8A5A00' },
-  late: { bg: '#FBEDEC', fg: colors.danger },
-};
+const ageStyle = (level: AgeLevel): { bg: string; fg: string } =>
+  level === 'ok'
+    ? { bg: surface.okSoft, fg: ink.success }
+    : level === 'warn'
+      ? { bg: surface.warnSoft, fg: ink.warn }
+      : { bg: surface.dangerSoft, fg: ink.danger };
 
 const ADVANCE_TEXT = {
   invalid: 'Ese pedido ya cambió de paso. Se actualizó la pantalla.',
@@ -55,7 +56,7 @@ function KitchenCard({ order, now, canAdvance }: { order: Order; now: number; ca
   const [msg, setMsg] = useState<string | null>(null);
   const fresh = order.status === 'received';
   const minutes = ageMinutes(order.createdAt, now);
-  const age = AGE_STYLE[ageLevel(minutes)];
+  const age = ageStyle(ageLevel(minutes));
   const action = canAdvance ? kitchenActionLabel(order) : null;
 
   const waiting = waitingDriver(order);
@@ -228,7 +229,7 @@ export function KitchenBoard() {
 
       <View style={styles.summary}>
         <Text style={styles.summaryText}>
-          Nuevos: <Text style={{ color: board.fresh.length > 0 ? colors.danger : colors.text }}>{board.fresh.length}</Text> · Preparando: {board.cooking.length}
+          Nuevos: <Text style={{ color: board.fresh.length > 0 ? ink.danger : ink.text }}>{board.fresh.length}</Text> · Preparando: {board.cooking.length}
         </Text>
         <Text style={styles.status}>
           {server ? '● En vivo' : ''}
@@ -274,7 +275,7 @@ const styles = StyleSheet.create({
   schedText: { color: '#8A5A00', fontSize: font.small + 1, fontWeight: '800' },
   soundBar: { marginBottom: space.md },
   arm: { backgroundColor: colors.honey, borderRadius: radius.md, padding: space.lg, marginBottom: space.md },
-  armText: { fontSize: font.body, fontWeight: '800', color: colors.brown, textAlign: 'center' },
+  armText: { fontSize: font.body, fontWeight: '800', color: colors.onHoney, textAlign: 'center' },
   summary: { marginBottom: space.md },
   summaryText: { fontSize: font.h2, fontWeight: '800', color: colors.text },
   status: { fontSize: font.small + 1, color: colors.success, fontWeight: '700', marginTop: 2 },
@@ -291,7 +292,7 @@ const styles = StyleSheet.create({
   },
   cardFresh: { borderColor: colors.honey, borderWidth: 3 },
   newBand: { backgroundColor: colors.honey, paddingVertical: space.sm, alignItems: 'center' },
-  newBandText: { fontSize: font.h3, fontWeight: '900', color: colors.brown, letterSpacing: 1 },
+  newBandText: { fontSize: font.h3, fontWeight: '900', color: colors.onHoney, letterSpacing: 1 },
   cardBody: { padding: space.lg },
   headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   number: { fontSize: 34, fontWeight: '900', color: colors.text },

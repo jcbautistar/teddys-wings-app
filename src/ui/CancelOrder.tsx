@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { CANCEL_CODE_LENGTH, CANCEL_REASONS, CANCEL_TEXT, cancelNeedsCode, cleanCancelCode } from '@/core/cancel';
 import { isActive, type Order } from '@/core/orders';
 import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { Button, Chip, TextField } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
  * Cancelar un pedido desde Modo equipo. El dueño cancela directo (eligiendo el motivo); el resto del equipo tiene que

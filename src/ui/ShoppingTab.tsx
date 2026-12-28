@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, Text, View } from 'react-native';
 
 import { getBranch } from '@/core/config';
 import { momentLabel } from '@/core/history';
@@ -9,7 +9,7 @@ import { sendShopping, setShoppingDone, useShopping } from '@/state/shopping';
 import { useWorkBranch } from '@/state/work-branch';
 import { Button, Card, Chip, TextField } from '@/ui/components';
 import { Icon } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 const EMPTY: ShoppingDraft = { name: '', qty: '', urgency: 'urgent' };
 
@@ -116,8 +116,8 @@ function ShoppingList({ branchId }: { branchId: string }) {
         <Text style={styles.sub}>{i.by ? `${i.by} · ` : ''}{momentLabel(i.createdAt, branch.schedule.utcOffsetHours)}</Text>
       </View>
       <Pressable onPress={() => void mark(i, !i.doneAt)} accessibilityRole="button" accessibilityLabel={i.doneAt ? `Regresar ${i.name} a la lista` : `Marcar ${i.name} como comprado`} style={[styles.check, i.doneAt && styles.checkUndo]}>
-        {i.doneAt ? null : <Icon name="check" size={18} color={colors.white} />}
-        <Text style={[styles.checkText, i.doneAt && { color: colors.brown }]}>{i.doneAt ? 'Regresar' : 'Comprado'}</Text>
+        {i.doneAt ? null : <Icon name="check" size={18} color={ink.white} />}
+        <Text style={[styles.checkText, i.doneAt && { color: ink.brown }]}>{i.doneAt ? 'Regresar' : 'Comprado'}</Text>
       </Pressable>
     </View>
   );

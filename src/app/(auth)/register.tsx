@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -17,7 +17,7 @@ import {
 import { useSession } from '@/state/session';
 import { Button, Logo, Notice, PasswordField, TextField } from '@/ui/components';
 import { useCountdown } from '@/ui/use-countdown';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /**
  * Crear cuenta en 2 pasos: (1) nombre, celular, correo y contraseña; (2) código de 6 dígitos que llega al correo,

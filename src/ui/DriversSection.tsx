@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { getBranch } from '@/core/config';
 import {
@@ -17,7 +17,7 @@ import { giveDriverAccess, pickAndUploadDriverPhoto, saveDriver, setDriverActive
 import { useWorkBranch } from '@/state/work-branch';
 import { Button, Card, Chip, Notice, TextField } from '@/ui/components';
 import { DriverAvatar } from '@/ui/DriverAvatar';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /** Dueño → Repartidores: catálogo de los repartidores propios de la sucursal que estás viendo. */
 export function DriversSection() {

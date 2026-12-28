@@ -2,11 +2,11 @@
   "expo": {
     "name": "Teddy's Wings",
     "slug": "teddys-wings",
-    "version": "1.4.0",
+    "version": "1.5.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "teddyswings",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F8F7F2",
     "ios": {
       "bundleIdentifier": "com.teddyswings.app",
@@ -45,11 +45,20 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "El equipo de la sucursal usa la cámara para escanear la tarjeta de puntos de los clientes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#E6DCC3",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 160
+          "imageWidth": 160,
+          "dark": { "backgroundColor": "#483725", "image": "./assets/images/splash-icon.png" }
         }
       ],
       [

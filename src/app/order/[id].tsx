@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { accessMethodLabel, cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
@@ -16,6 +16,7 @@ import { useCheckout } from '@/state/checkout';
 import { useOrders } from '@/state/orders';
 import { useNow } from '@/state/use-now';
 import { ADD_WINDOW_MINUTES, additionSecondsLeft, canAddToOrder, formatCountdown } from '@/core/addition';
+import { AddTip } from '@/ui/AddTip';
 import { AccessForm } from '@/ui/AccessForm';
 import { AnimatedEmoji } from '@/ui/AnimatedEmoji';
 import { Button, Card } from '@/ui/components';
@@ -25,10 +26,10 @@ import { TrackingCard } from '@/ui/TrackingCard';
 import { SwitchToCash } from '@/ui/SwitchToCash';
 import { openCheckout } from '@/ui/open-checkout';
 import { IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 export default function OrderScreen() {
-  const { id, pago } = useLocalSearchParams<{ id: string; pago?: string }>();
+  const { id, pago, propina } = useLocalSearchParams<{ id: string; pago?: string; propina?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { orders, server, advance, setAccess, checkPayment, markArrived } = useOrders();
@@ -267,6 +268,7 @@ export default function OrderScreen() {
       ) : null}
 
       {!cancelled && !pending && order.mode === 'delivery' && order.delivery ? <TrackingCard order={order} /> : null}
+      {!cancelled && !pending && order.mode === 'delivery' ? <AddTip order={order} tipId={propina} /> : null}
 
       {!cancelled && !pending && !(order.mode === 'delivery' && order.delivery) ? (
         <View style={styles.timeline}>
@@ -283,7 +285,7 @@ export default function OrderScreen() {
                     active={isCurrent && !delivered}
                   />
                 </View>
-                <Text style={[styles.stepLabel, done && { color: colors.brown, fontWeight: '800' }]}>{statusLabel(step, order.mode)}</Text>
+                <Text style={[styles.stepLabel, done && { color: ink.brown, fontWeight: '800' }]}>{statusLabel(step, order.mode)}</Text>
               </View>
             );
           })}
@@ -380,7 +382,7 @@ export default function OrderScreen() {
               ))}
               {l.note ? <Text style={[styles.detail, { fontStyle: 'italic' }]}>“{l.note}”</Text> : null}
             </View>
-            <Text style={[styles.itemPrice, l.isReward && { color: colors.success }]}>
+            <Text style={[styles.itemPrice, l.isReward && { color: ink.success }]}>
               {l.isReward ? 'Gratis' : formatMXN(l.unitPrice * l.quantity)}
             </Text>
           </View>
@@ -393,7 +395,7 @@ export default function OrderScreen() {
           {order.discount > 0 ? (
             <View style={styles.sumRow}>
               <Text style={styles.detail}>Cupón {order.couponCode}</Text>
-              <Text style={[styles.detail, { color: colors.success }]}>−{formatMXN(order.discount)}</Text>
+              <Text style={[styles.detail, { color: ink.success }]}>−{formatMXN(order.discount)}</Text>
             </View>
           ) : null}
           <View style={styles.sumRow}>
@@ -404,6 +406,12 @@ export default function OrderScreen() {
             <Text style={styles.detail}>Envío</Text>
             <Text style={styles.detail}>{order.mode === 'delivery' ? 'Gratis' : '—'}</Text>
           </View>
+          {order.tip ? (
+            <View style={styles.sumRow}>
+              <Text style={styles.detail}>Propina</Text>
+              <Text style={styles.detail}>{formatMXN(order.tip)}</Text>
+            </View>
+          ) : null}
           <View style={[styles.sumRow, { marginTop: space.xs }]}>
             <Text style={styles.itemName}>Total</Text>
             <Text style={styles.total}>{formatMXN(order.total)}</Text>

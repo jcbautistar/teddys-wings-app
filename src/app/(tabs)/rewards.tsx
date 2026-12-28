@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { canRedeem, formatPoints } from '@/core/rewards';
@@ -10,7 +10,7 @@ import { rewardImage } from '@/ui/reward-images';
 import { useSession } from '@/state/session';
 import { GuestGate } from '@/ui/GuestGate';
 import { Icon, IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet, surface } from '@/ui/theme';
 
 const REASONS: Record<string, string> = {
   purchase: 'Compra',
@@ -71,7 +71,7 @@ function RewardsScreenInner() {
                   <Image source={rewardImage(reward)} style={styles.rewardImg} accessibilityLabel={reward.name} />
                 ) : (
                   <View style={[styles.rewardImg, styles.rewardImgEmpty]}>
-                    <Icon name="gift" size={28} color={colors.brown} />
+                    <Icon name="gift" size={28} color={ink.brown} />
                   </View>
                 )}
                 <View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -80,9 +80,9 @@ function RewardsScreenInner() {
                 </View>
               </View>
               <View style={styles.track}>
-                <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: colors.success }]} />
+                <View style={[styles.fill, { width: `${Math.round(pct * 100)}%` }, ok && { backgroundColor: surface.success }]} />
               </View>
-              <Text style={[styles.rewardSub, ok && { color: colors.success, fontWeight: '700' }]}>
+              <Text style={[styles.rewardSub, ok && { color: ink.success, fontWeight: '700' }]}>
                 {selected ? 'Seleccionada para tu siguiente pedido' : ok ? '¡Ya te alcanza!' : `Te faltan ${formatPoints(reward.points - balance)} puntos`}
               </Text>
 
@@ -135,7 +135,7 @@ function RewardsScreenInner() {
               <Text style={styles.entryTitle}>{e.note ?? REASONS[e.reason]}</Text>
               <Text style={styles.entryDate}>{new Date(e.at).toLocaleDateString('es-MX')}</Text>
             </View>
-            <Text style={[styles.entryDelta, { color: e.delta >= 0 ? colors.success : colors.danger }]}>
+            <Text style={[styles.entryDelta, { color: e.delta >= 0 ? ink.success : ink.danger }]}>
               {e.delta >= 0 ? '+' : ''}
               {formatPoints(e.delta)}
             </Text>

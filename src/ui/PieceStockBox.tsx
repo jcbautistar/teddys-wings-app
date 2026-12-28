@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { PIECE_KINDS, type PieceKind } from '@/core/piece-stock';
 import { useAvailability } from '@/state/availability';
 import { Button, Chip, TextField } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Inventario por piezas (Modo equipo → Agotados): se escribe cuántas hay y la app las va restando con cada pedido. */
 export function PieceStockBox() {
@@ -43,7 +43,7 @@ function KindRow({ kind, label }: { kind: PieceKind; label: string }) {
     <View style={styles.box}>
       <View style={styles.head}>
         <Text style={styles.name}>{label}</Text>
-        <Text style={[styles.count, now !== undefined && now < 6 && { color: colors.danger }]}>{now === undefined ? 'Sin contar' : `${now} piezas`}</Text>
+        <Text style={[styles.count, now !== undefined && now < 6 && { color: ink.danger }]}>{now === undefined ? 'Sin contar' : `${now} piezas`}</Text>
       </View>
       <TextField label="Cantidad que hay ahora" value={text} onChangeText={(v) => setText(v.replace(/\D/g, '').slice(0, 5))} keyboardType="number-pad" placeholder="Ej.: 200" />
       <Button label={busy ? 'Guardando…' : 'Guardar cantidad'} variant="honey" disabled={busy || text === ''} onPress={() => void run(() => setStock(kind, Number(text)))} />

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ROLE_LABEL } from '@/core/auth';
@@ -10,7 +10,7 @@ import { useSession } from '@/state/session';
 import { Button, Card, Notice } from '@/ui/components';
 import { DeleteAccount } from '@/ui/DeleteAccount';
 import { GuestGate } from '@/ui/GuestGate';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 function AccountScreenInner() {
   const insets = useSafeAreaInsets();

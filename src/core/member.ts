@@ -19,6 +19,9 @@ export const memberUrl = (code: string) => `${MEMBER_BASE_URL}/escanear?c=${enco
 /** Se muestra a la gente en partes para leerlo mejor: TW7K 4M2Q. */
 export const formatMemberCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
+/** Recibo de Loyverse: caja-consecutivo. El servidor aplica la misma regla. */
+const TICKET = /^\d{1,3}-\d{1,9}$/;
+
 export type VisitInput = { amount: string; ticket: string };
 
 /** Valida lo que captura el equipo. Devuelve el primer error o null. */
@@ -27,7 +30,7 @@ export function validateVisit({ amount, ticket }: VisitInput): string | null {
   if (!amount.trim() || !Number.isInteger(n) || n < 1) return 'Escribe el total del ticket (solo números).';
   if (n > 20000) return 'Ese total es demasiado alto. Revísalo.';
   if (!ticket.trim()) return 'Escribe el número del ticket para no sumar dos veces la misma compra.';
-  if (ticket.trim().length > 30) return 'El número de ticket es muy largo.';
+  if (!TICKET.test(ticket.replace(/[\s#]/g, '').replace(/[–—]/g, '-'))) return 'Escribe el número de recibo completo, como sale en el ticket de Loyverse. Ej.: 1-1024.';
   return null;
 }
 

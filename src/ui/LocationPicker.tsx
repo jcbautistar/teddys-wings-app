@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Modal, Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { deliveryMessage } from '@/core/checkout';
@@ -11,7 +11,7 @@ import { useBranch } from '@/state/branch';
 import { geocodeAddress, getCurrentPoint, getPointIfAllowed } from '@/state/location';
 import { Button } from '@/ui/components';
 import MapPin from '@/ui/dom/MapPin';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 const TILES = mapTiles(MAP_TILES_ENV);
 
@@ -137,7 +137,7 @@ function PickerBody({ initial, addressHint, onClose, onConfirm }: Props) {
       <View style={[styles.panel, { paddingBottom: insets.bottom + space.md }]}>
         {check ? (
           <View style={[styles.result, check.mode === 'free_delivery' ? styles.ok : styles.bad]} testID="pin-result">
-            <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? colors.success : colors.danger }]}>
+            <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? ink.success : ink.danger }]}>
               {deliveryMessage(check, branch.delivery.radiusKm)}
             </Text>
           </View>

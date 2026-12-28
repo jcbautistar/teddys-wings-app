@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { formatMXN } from '@/core/money';
 import type { Order } from '@/core/orders';
@@ -7,7 +7,7 @@ import { canSwitchToCash, cashInstruction, parseCashAmount, validateCashChangeFo
 import { useOrders } from '@/state/orders';
 import { CashFields } from '@/ui/CashFields';
 import { Button, Notice } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /**
  * "¿Problemas con tu tarjeta? Pagar en efectivo". Pasa el MISMO pedido a efectivo (no hay que armarlo de nuevo). El servidor

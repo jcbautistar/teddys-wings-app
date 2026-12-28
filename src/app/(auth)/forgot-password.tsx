@@ -1,13 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MIN_PASSWORD, OTP_LENGTH, RESEND_SECONDS, cleanEmail, cleanOtp, isOtpComplete, validatePassword } from '@/core/auth';
 import { useSession } from '@/state/session';
 import { Button, Logo, Notice, PasswordField, TextField } from '@/ui/components';
 import { useCountdown } from '@/ui/use-countdown';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /** Recuperar contraseña: (1) correo; (2) código de 6 dígitos + contraseña nueva. Al terminar, entra a la app. */
 export default function ForgotPasswordScreen() {

@@ -17,7 +17,8 @@ import { PushRegistration } from "@/state/push";
 import { RewardsProvider } from "@/state/rewards";
 import { SessionProvider, useSession } from "@/state/session";
 import { Logo } from "@/ui/components";
-import { colors } from "@/ui/theme";
+import { ink, surface } from "@/ui/theme";
+import { useTheme } from "@/ui/use-theme";
 
 function Navigation() {
   const { user, ready, needsProfile, staff, isDemo } = useSession();
@@ -29,7 +30,7 @@ function Navigation() {
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.cream,
+          backgroundColor: surface.cream,
           alignItems: "center",
           justifyContent: "center",
         }}
@@ -41,9 +42,9 @@ function Navigation() {
 
   const header = {
     headerShown: true,
-    headerStyle: { backgroundColor: colors.paper },
+    headerStyle: { backgroundColor: surface.paper },
     headerShadowVisible: false,
-    headerTintColor: colors.brown,
+    headerTintColor: ink.brown,
     headerBackTitle: "Atrás",
   } as const;
 
@@ -51,7 +52,7 @@ function Navigation() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: colors.paper },
+        contentStyle: { backgroundColor: surface.paper },
       }}
     >
       {/* Ver el menú, armar el pedido y leer el aviso de privacidad no requiere cuenta (App Store 5.1.1v). */}
@@ -106,9 +107,11 @@ function Navigation() {
 }
 
 export default function RootLayout() {
+  // Al cambiar el tema del teléfono se vuelven a dibujar las pantallas; la sesión, el carrito y el pedido en curso quedan arriba.
+  const theme = useTheme();
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={theme === "dark" ? "light" : "dark"} />
       <FlyToBagProvider>
         <SessionProvider>
           <WorkBranchProvider>
@@ -121,7 +124,7 @@ export default function RootLayout() {
                         <OrderAlertsProvider>
                           <CheckoutProvider>
                             <PushRegistration />
-                            <Navigation />
+                            <Navigation key={theme} />
                           </CheckoutProvider>
                         </OrderAlertsProvider>
                       </OrdersProvider>

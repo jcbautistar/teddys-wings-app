@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -22,6 +22,7 @@ import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { usePersistedState } from '@/state/storage';
 import { Button, Chip, TextField } from '@/ui/components';
+import { ContactButtons } from '@/ui/ContactButtons';
 import { CancelOrder } from '@/ui/CancelOrder';
 import { DriverPicker } from '@/ui/DriverPicker';
 import { PushHealth } from '@/ui/PushHealth';
@@ -32,7 +33,7 @@ import { KitchenBoard } from '@/ui/KitchenBoard';
 import { MemberPoints } from '@/ui/MemberPoints';
 import { NavigateButtons } from '@/ui/NavigateButtons';
 import { OwnerPanel } from '@/ui/OwnerPanel';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
  * MODO EQUIPO. Con cuenta de equipo (dueño, encargado, cocina o repartidor) trabaja con los pedidos reales de la
@@ -112,7 +113,7 @@ function SoldOutTab() {
                   accessibilityLabel={`${item.name}: ${out ? 'agotado' : 'disponible'}`}
                   style={[styles.row, i > 0 && styles.rowBorder]}
                 >
-                  <Text style={[styles.rowName, out && { color: colors.textSoft, textDecorationLine: 'line-through' }]}>{item.name}</Text>
+                  <Text style={[styles.rowName, out && { color: ink.textSoft, textDecorationLine: 'line-through' }]}>{item.name}</Text>
                   <Text style={[styles.pill, out ? styles.pillOut : styles.pillOk]}>{byStock ? 'Sin piezas' : out ? 'Agotado' : 'Disponible'}</Text>
                 </Pressable>
               );
@@ -199,9 +200,7 @@ function DeliveryRow({ order }: { order: Order }) {
         {order.contact.name} · {isDriver ? driverStatusText(order) : statusLabel(order.status, order.mode)}
       </Text>
       {order.mode === 'delivery' && order.contact.phone ? (
-        <Pressable onPress={() => void Linking.openURL(`tel:+52${order.contact.phone}`)} accessibilityRole="link" hitSlop={8}>
-          <Text style={styles.call}>Llamar al cliente: {order.contact.phone}</Text>
-        </Pressable>
+        <ContactButtons phone={order.contact.phone} who="al cliente" message={`Hola, soy de Teddy's Wings. Llevo tu pedido ${order.number}.`} />
       ) : null}
       {order.delivery ? (
         <Text style={styles.orderSub}>
@@ -313,7 +312,7 @@ function DeliveryRow({ order }: { order: Order }) {
         </View>
       ) : null}
       {stepMsg ? <Text style={styles.cashError}>{stepMsg}</Text> : null}
-      <CancelOrder order={order} />
+      {isDriver ? null : <CancelOrder order={order} />}
     </View>
   );
 }
@@ -486,7 +485,6 @@ const styles = StyleSheet.create({
   ticketDetail: { fontSize: font.small + 1, color: colors.textSoft, marginLeft: space.sm, lineHeight: 20 },
   ticketNote: { fontSize: font.small + 1, color: colors.brown, fontWeight: '700', marginLeft: space.sm, marginTop: 2 },
   orderReady: { borderColor: colors.success, borderWidth: 2.5 },
-  call: { fontSize: font.body - 1, fontWeight: '800', color: colors.brown, textDecorationLine: 'underline', marginTop: space.sm },
   orderTitle: { fontSize: font.h3, fontWeight: '800', color: colors.text },
   orderSub: { fontSize: font.small + 1, color: colors.textSoft, marginTop: 2, lineHeight: 20 },
 });

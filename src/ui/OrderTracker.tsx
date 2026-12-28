@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Platform, Pressable, Text, View } from 'react-native';
 
 import type { Order } from '@/core/orders';
 import { orderProgress } from '@/core/progress';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Alto de la barrita (la pantalla de abajo deja este espacio para que no tape nada). */
 export const TRACKER_HEIGHT = 62;

@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { VEHICLE_LABEL, activeLoad } from '@/core/drivers';
 import { isKitchenOrder, type Order } from '@/core/orders';
 import { assignDriver, useDrivers } from '@/state/drivers';
 import { useOrders } from '@/state/orders';
 import { Chip } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /**
  * "Asignar repartidor" en los pedidos a domicilio: muestra los repartidores activos de esa sucursal

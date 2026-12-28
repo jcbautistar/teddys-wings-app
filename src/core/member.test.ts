@@ -19,10 +19,12 @@ describe('tarjeta digital', () => {
     expect(formatMemberCode('TW7K4M2Q')).toBe('TW7K 4M2Q');
   });
   it('valida el monto y el ticket', () => {
-    expect(validateVisit({ amount: '350', ticket: 'A-1024' })).toBeNull();
-    expect(validateVisit({ amount: '', ticket: 'A-1' })).not.toBeNull();
-    expect(validateVisit({ amount: '0', ticket: 'A-1' })).not.toBeNull();
+    expect(validateVisit({ amount: '350', ticket: '1-1024' })).toBeNull();
+    expect(validateVisit({ amount: '350', ticket: '# 1 – 1024' })).toBeNull();
+    expect(validateVisit({ amount: '350', ticket: '1024' })).not.toBeNull(); // incompleto: serviría para repetir un recibo
+    expect(validateVisit({ amount: '', ticket: '1-1' })).not.toBeNull();
+    expect(validateVisit({ amount: '0', ticket: '1-1' })).not.toBeNull();
     expect(validateVisit({ amount: '350', ticket: ' ' })).not.toBeNull();
-    expect(validateVisit({ amount: '99999', ticket: 'A-1' })).not.toBeNull();
+    expect(validateVisit({ amount: '99999', ticket: '1-1' })).not.toBeNull();
   });
 });

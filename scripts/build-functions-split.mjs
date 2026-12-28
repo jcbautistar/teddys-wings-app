@@ -3,7 +3,7 @@ import * as esbuild from 'esbuild';
 import fs from 'node:fs';
 const R = new URL('../', import.meta.url).pathname;
 const base={bundle:true,format:'esm',platform:'neutral',target:'es2022',external:['npm:*'],define:{'process.env.EXPO_PUBLIC_SUPABASE_URL':'undefined','process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY':'undefined'},charset:'utf8'};
-for (const fn of ['create-order','mp-webhook','check-payment','switch-to-cash']) {
+for (const fn of ['create-order','mp-webhook','check-payment','switch-to-cash','add-tip']) {
   const need={};
   for (const f of [`supabase/functions/${fn}/index.ts`,'supabase/functions/_shared/mp.ts'])
     for (const m of fs.readFileSync(R+f,'utf8').matchAll(/import \{([^}]*)\} from '(?:\.\.\/)+(src\/core\/[^']+)'/g))

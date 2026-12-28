@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, Text, View } from 'react-native';
 
 import { FEATURED } from '@/core/featured';
 import { getProduct } from '@/core/menu-data';
@@ -11,7 +11,7 @@ import { useAvailability } from '@/state/availability';
 import { Icon } from '@/ui/Icon';
 import { Bounce, SpringIn } from '@/ui/motion';
 import { FEATURED_PHOTOS, productImage } from '@/ui/product-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Portada del Inicio: tarjetas grandes que se deslizan, cada una con su frase. Solo sale lo que la sucursal vende y no está agotado. */
 export function FeaturedCarousel({ width, onOpen }: { width: number; onOpen: (p: Product, tipo?: string) => void }) {
@@ -57,7 +57,7 @@ export function FeaturedCarousel({ width, onOpen }: { width: number; onOpen: (p:
               style={[styles.card, { width: cardW }]}
             >
               <View style={styles.badge}>
-                <Icon name="star" size={13} color={colors.brown} filled />
+                <Icon name="star" size={13} color={ink.onHoney} filled />
                 <Text style={styles.badgeText}>{c.badge.toUpperCase()}</Text>
               </View>
               <View style={styles.photoBox}>
@@ -99,17 +99,17 @@ const styles = StyleSheet.create({
     position: 'absolute', zIndex: 2, top: space.md, left: space.md, flexDirection: 'row', alignItems: 'center',
     backgroundColor: colors.honey, borderRadius: radius.pill, paddingHorizontal: space.md, paddingVertical: 6, gap: 5,
   },
-  badgeText: { fontSize: 11, fontWeight: '900', color: colors.brown, letterSpacing: 0.8 },
-  photoBox: { width: '100%', aspectRatio: 1.08, backgroundColor: colors.white },
+  badgeText: { fontSize: 11, fontWeight: '900', color: colors.onHoney, letterSpacing: 0.8 },
+  photoBox: { width: '100%', aspectRatio: 1.08, backgroundColor: colors.photo },
   photo: { width: '100%', height: '100%' },
   foot: { flexDirection: 'row', alignItems: 'center', padding: space.lg, minHeight: 104 },
   title: { fontSize: font.h2, fontWeight: '900', color: colors.white },
   sub: { fontSize: font.small + 1, color: colors.cream, marginTop: 2, lineHeight: 18 },
   cta: { alignItems: 'center', backgroundColor: colors.honey, borderRadius: radius.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, marginLeft: space.md },
-  from: { fontSize: 11, fontWeight: '800', color: colors.brown },
-  price: { fontSize: font.h3, fontWeight: '900', color: colors.brown },
-  ctaText: { fontSize: font.small, fontWeight: '800', color: colors.brown },
+  from: { fontSize: 11, fontWeight: '800', color: colors.onHoney },
+  price: { fontSize: font.h3, fontWeight: '900', color: colors.onHoney },
+  ctaText: { fontSize: font.small, fontWeight: '800', color: colors.onHoney },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: space.md },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.greige },
-  dotOn: { width: 20, backgroundColor: colors.brown },
+  dotOn: { width: 20, backgroundColor: colors.tan },
 });

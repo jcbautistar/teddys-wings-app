@@ -84,3 +84,16 @@ export async function applyMpOrder(admin: any, order: { id: string; mp_order_id:
   }
   return verdict;
 }
+
+/** Igual que `applyMpOrder`, para una propina agregada después (tabla `order_tips`). */
+export async function applyMpTip(admin: any, tip: { id: string; mp_order_id: string | null }, mp: MpOrder): Promise<SyncResult> {
+  if (mp.externalReference !== tip.id || (tip.mp_order_id && tip.mp_order_id !== mp.id)) return 'mismatch';
+  const verdict = mpVerdict(mp);
+  if (verdict === 'pending') return 'pending';
+  const { data, error } = await admin.rpc('apply_tip_result', { p_tip: tip.id, p_result: verdict, p_mp_order: mp.id, p_paid: mp.totalPaid });
+  if (error) {
+    console.error('mp: apply_tip_result', error);
+    return 'error';
+  }
+  return data === 'amount_mismatch' ? 'mismatch' : verdict;
+}

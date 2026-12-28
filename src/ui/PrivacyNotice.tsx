@@ -1,9 +1,9 @@
 import type { ReactNode } from 'react';
-import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BUSINESS, getBranch } from '@/core/config';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /**
  * AVISO DE PRIVACIDAD. Se muestra en dos rutas con el mismo texto: /privacidad (sin sesión: es el enlace público para las

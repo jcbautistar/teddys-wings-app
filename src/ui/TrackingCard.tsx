@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { MAP_TILES_ENV, getBranch } from '@/core/config';
 import { driverTitle, VEHICLE_LABEL } from '@/core/drivers';
@@ -11,11 +11,12 @@ import { clockLabel, estimateDelivery, routeCurve, stepTimes } from '@/core/trac
 import { useDemand } from '@/state/demand';
 import { useNow } from '@/state/use-now';
 import { AnimatedFill, SpringIn } from '@/ui/motion';
+import { ContactButtons } from '@/ui/ContactButtons';
 import { DriverAvatar } from '@/ui/DriverAvatar';
 import TrackMap from '@/ui/dom/TrackMap';
 import { Icon, type IconName } from '@/ui/Icon';
 import { Odometer } from '@/ui/Odometer';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet, surface } from '@/ui/theme';
 
 const TILES = mapTiles(MAP_TILES_ENV);
 const STEP_ICON: Record<string, IconName> = { received: 'bag', preparing: 'chef', ready: 'check', on_the_way: 'bike', delivered: 'pin' };
@@ -60,12 +61,12 @@ export function TrackingCard({ order }: { order: Order }) {
             <>
               <Text style={styles.etaSmall}>{est.phase === 'on_the_way' ? 'Tu pedido llega en' : 'Llega aproximadamente en'}</Text>
               <View style={styles.etaRow}>
-                <Odometer text={String(est.minutesLeft)} size={64} color={colors.brown} />
+                <Odometer text={String(est.minutesLeft)} size={64} color={ink.brown} />
                 <Text style={styles.etaUnit}>min</Text>
               </View>
               <Text style={styles.etaSmall}>Hora estimada: {clockLabel(est.arrivalAt, offset)}</Text>
               <View style={{ marginTop: space.sm }}>
-                <AnimatedFill pct={Math.round((Math.max(current, 0) / (flow.length - 1)) * 100 + (est.phase === 'on_the_way' ? est.routeT * 33 : 0))} height={8} color={colors.honey} track={colors.cream} />
+                <AnimatedFill pct={Math.round((Math.max(current, 0) / (flow.length - 1)) * 100 + (est.phase === 'on_the_way' ? est.routeT * 33 : 0))} height={8} color={ink.honey} track={surface.cream} />
               </View>
             </>
           )}
@@ -91,10 +92,10 @@ export function TrackingCard({ order }: { order: Order }) {
           return (
             <View key={s.status} style={styles.step}>
               <View style={[styles.dot, done && styles.dotDone, isCurrent && styles.dotNow]}>
-                <Icon name={STEP_ICON[s.status] ?? 'check'} size={18} color={done ? colors.white : colors.textSoft} />
+                <Icon name={STEP_ICON[s.status] ?? 'check'} size={18} color={done ? ink.white : ink.textSoft} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[styles.stepLabel, done && { color: colors.brown, fontWeight: '800' }]}>{statusLabel(s.status, 'delivery')}</Text>
+                <Text style={[styles.stepLabel, done && { color: ink.brown, fontWeight: '800' }]}>{statusLabel(s.status, 'delivery')}</Text>
               </View>
               <Text style={styles.stepTime}>{s.at ? clockLabel(s.at, offset) : '—'}</Text>
             </View>
@@ -109,34 +110,17 @@ export function TrackingCard({ order }: { order: Order }) {
             <Text style={styles.driverKicker}>{driverTitle(order.driver.gender)}</Text>
             <Text style={styles.driverName}>{order.driver.name}</Text>
             <View style={styles.driverMeta}>
-              <Icon name="star" size={15} color={colors.tan} filled />
+              <Icon name="star" size={15} color={ink.tan} filled />
               <Text style={styles.driverSub}>
                 {order.driver.rating ? order.driver.rating.toFixed(1) : 'Nuevo'} · {VEHICLE_LABEL[order.driver.vehicle]}
                 {order.driver.plate ? ` · ${order.driver.plate}` : ''}
               </Text>
             </View>
           </View>
-          {order.driver.phone && !delivered ? (
-            <View style={styles.contact}>
-              <Pressable
-                onPress={() => void Linking.openURL(`tel:+52${order.driver!.phone}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`Llamar a ${order.driver.name}`}
-                style={styles.circle}
-              >
-                <Icon name="phone" size={22} color={colors.white} />
-              </Pressable>
-              <Pressable
-                onPress={() => void Linking.openURL(`https://wa.me/52${order.driver!.phone}`)}
-                accessibilityRole="button"
-                accessibilityLabel={`WhatsApp con ${order.driver.name}`}
-                style={[styles.circle, { backgroundColor: colors.success }]}
-              >
-                <Icon name="message" size={22} color={colors.white} />
-              </Pressable>
-            </View>
-          ) : null}
         </View>
+      ) : null}
+      {order.driver?.phone && !delivered ? (
+        <ContactButtons phone={order.driver.phone} who={`a ${order.driver.name}`} message={`Hola, soy ${order.contact.name}, del pedido ${order.number} de Teddy's Wings.`} />
       ) : null}
 
       <Pressable onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.accHead}>
@@ -187,8 +171,6 @@ const styles = StyleSheet.create({
   driverName: { fontSize: font.h3, fontWeight: '800', color: colors.brown },
   driverMeta: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
   driverSub: { fontSize: font.small, color: colors.textSoft },
-  contact: { flexDirection: 'row', gap: space.sm },
-  circle: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.brown, alignItems: 'center', justifyContent: 'center' },
   accHead: { marginTop: space.lg, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.white, borderRadius: radius.md, padding: space.md, borderWidth: 1, borderColor: colors.greige, minHeight: 52 },
   accTitle: { fontSize: font.body, fontWeight: '800', color: colors.brown },
   accTotal: { fontSize: font.body, fontWeight: '700', color: colors.brown },

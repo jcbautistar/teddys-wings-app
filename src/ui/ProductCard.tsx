@@ -1,4 +1,4 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 
 import { formatMXN } from '@/core/money';
 import { startingPrice } from '@/core/options';
@@ -8,7 +8,7 @@ import { useCart } from '@/state/cart';
 import { useFlyToBag } from '@/ui/FlyToBag';
 import { productImage } from '@/ui/product-images';
 import { Icon } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Tarjeta de producto (foto, nombre y precio). La usan el Menú y el Inicio. */
 export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Product) => void }) {
@@ -30,7 +30,7 @@ export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Produ
         {photo ? (
           <Image source={photo} style={[styles.photo, out && { opacity: 0.35 }]} resizeMode="contain" accessibilityIgnoresInvertColors />
         ) : (
-          <Icon name="chicken" size={48} color={colors.tan} strokeWidth={1.5} />
+          <Icon name="chicken" size={48} color={ink.tan} strokeWidth={1.5} />
         )}
         {out ? (
           <View style={styles.soldBadge}>
@@ -43,7 +43,7 @@ export function ProductCard({ item, onOpen }: { item: Product; onOpen: (p: Produ
           {item.name}
         </Text>
         <View style={styles.cardFoot}>
-          <Text style={[styles.price, out && { color: colors.textSoft, textDecorationLine: 'line-through' }]}>
+          <Text style={[styles.price, out && { color: ink.textSoft, textDecorationLine: 'line-through' }]}>
             {simple ? '' : 'Desde '}
             {formatMXN(startingPrice(item))}
           </Text>
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     borderColor: colors.cream,
     overflow: 'hidden',
   },
-  photoBox: { aspectRatio: 1, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  photoBox: { aspectRatio: 1, backgroundColor: colors.photo, alignItems: 'center', justifyContent: 'center' },
   photo: { width: '100%', height: '100%' },
   cardBody: { padding: space.md, paddingTop: space.xs },
   name: { fontSize: font.body - 1, fontWeight: '800', color: colors.text, minHeight: 40, lineHeight: 20 },
@@ -100,5 +100,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginLeft: space.sm,
   },
-  addText: { fontSize: 28, fontWeight: '700', color: colors.brown, lineHeight: 32 },
+  addText: { fontSize: 28, fontWeight: '700', color: colors.onHoney, lineHeight: 32 },
 });

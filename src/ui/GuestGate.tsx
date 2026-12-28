@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/ui/components';
 import { Icon, type IconName } from '@/ui/Icon';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, ink, space, StyleSheet } from '@/ui/theme';
 
 /** Pantalla para quien está viendo la app sin cuenta: el menú es libre, pero esto necesita cuenta. */
 export function GuestGate({ icon, title, text }: { icon: IconName; title: string; text: string }) {
@@ -13,7 +13,7 @@ export function GuestGate({ icon, title, text }: { icon: IconName; title: string
   return (
     <View style={[styles.box, { paddingTop: insets.top + space.xxl }]}>
       <View style={styles.iconWrap}>
-        <Icon name={icon} size={52} color={colors.brown} />
+        <Icon name={icon} size={52} color={ink.brown} />
       </View>
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.text}>{text}</Text>

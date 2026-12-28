@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text } from 'react-native';
+import { StyleSheet, AccessibilityInfo, Animated, Easing, Platform, Text } from 'react-native';
 
 import type { EmojiMotion } from '@/core/orders';
 

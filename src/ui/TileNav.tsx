@@ -1,7 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 export type Tile<T extends string> = { id: T; label: string; icon: IconName; badge?: number };
 
@@ -20,8 +20,8 @@ export function TileNav<T extends string>({ tiles, selected, onSelect }: { tiles
             accessibilityLabel={t.badge ? `${t.label}, ${t.badge} pendientes` : t.label}
             style={({ pressed }) => [styles.tile, tiles.length % 3 === 1 && tiles.length < 6 && styles.half, on && styles.tileOn, pressed && { opacity: 0.8 }]}
           >
-            <Icon name={t.icon} size={24} color={on ? colors.honey : colors.brown} />
-            <Text style={[styles.label, on && { color: colors.white }]} numberOfLines={2}>
+            <Icon name={t.icon} size={24} color={on ? ink.honey : ink.brown} />
+            <Text style={[styles.label, on && { color: ink.white }]} numberOfLines={2}>
               {t.label}
             </Text>
             {t.badge ? (

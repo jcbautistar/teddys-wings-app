@@ -1,12 +1,12 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatDistance } from '@/core/branches';
 import { AUTO_BRANCH_KM, BRANCHES, BUSINESS, phoneDisplay } from '@/core/config';
 import { useBranch } from '@/state/branch';
 import { Button, Notice } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Elegir sucursal a mano (o volver a buscar la más cercana con la ubicación). */
 export default function BranchScreen() {

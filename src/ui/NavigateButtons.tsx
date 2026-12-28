@@ -1,10 +1,10 @@
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, Text, View } from 'react-native';
 
 import { formatCoords, mapsDirectionsUrl, wazeUrl } from '@/core/maps';
 import type { Order } from '@/core/orders';
 import { Button } from '@/ui/components';
 import { IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
  * Para el repartidor: abre la ruta directo a la puerta del cliente en Google Maps o Waze (sin escribir nada).

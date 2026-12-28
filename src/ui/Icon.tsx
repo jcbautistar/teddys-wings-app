@@ -34,9 +34,9 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from 'lucide-react-native';
-import { StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
-import { colors } from '@/ui/theme';
+import { ink, StyleSheet } from '@/ui/theme';
 
 /** Un solo juego de iconos vectoriales para toda la app (sin emojis del sistema). */
 const ICONS = {
@@ -77,7 +77,7 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
-export function Icon({ name, size = 20, color = colors.brown, strokeWidth = 2, filled = false }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
+export function Icon({ name, size = 20, color = ink.brown, strokeWidth = 2, filled = false }: { name: IconName; size?: number; color?: string; strokeWidth?: number; filled?: boolean }) {
   const Cmp = ICONS[name];
   return <Cmp size={size} color={color} strokeWidth={strokeWidth} fill={filled ? color : 'none'} />;
 }
@@ -86,7 +86,7 @@ export function Icon({ name, size = 20, color = colors.brown, strokeWidth = 2, f
 export function IconLabel({
   icon,
   children,
-  color = colors.brown,
+  color = ink.brown,
   size = 18,
   style,
   textStyle,

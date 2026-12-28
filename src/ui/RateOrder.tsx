@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Linking, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getBranch, reviewLink } from '@/core/config';
@@ -13,7 +13,7 @@ import { Button, TextField } from '@/ui/components';
 import { DriverAvatar } from '@/ui/DriverAvatar';
 import { Bounce } from '@/ui/motion';
 import { Icon } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 function Stars({ value, onChange, label }: { value: number; onChange: (n: number) => void; label: string }) {
   return (
@@ -32,7 +32,7 @@ function Stars({ value, onChange, label }: { value: number; onChange: (n: number
             accessibilityState={{ checked: value === n }}
             hitSlop={4}
           >
-            <Icon name="star" size={42} color={n <= value ? colors.tan : colors.greige} filled={n <= value} />
+            <Icon name="star" size={42} color={n <= value ? ink.tan : ink.greige} filled={n <= value} />
           </Bounce>
         ))}
       </View>
@@ -166,7 +166,7 @@ export function RateOrder({ order }: { order: Order }) {
                         accessibilityState={{ selected: tags.includes(t.id) }}
                         style={[styles.tag, tags.includes(t.id) && styles.tagOn]}
                       >
-                        <Text style={[styles.tagText, tags.includes(t.id) && { color: colors.white }]}>{t.label}</Text>
+                        <Text style={[styles.tagText, tags.includes(t.id) && { color: ink.white }]}>{t.label}</Text>
                       </Pressable>
                     ))}
                   </View>

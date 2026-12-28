@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { RESOLVE_RESULT_TEXT, issueOutcomeText, type IssueChoice } from '@/core/issues';
 import type { Order } from '@/core/orders';
@@ -7,7 +7,7 @@ import { useOrderIssue } from '@/state/issues';
 import { supabase } from '@/state/supabase';
 import { Button } from '@/ui/components';
 import { IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Aviso al cliente: se agotó algo de su pedido y él decide qué hacer. */
 export function IssueForCustomer({ order, enabled }: { order: Order; enabled: boolean }) {

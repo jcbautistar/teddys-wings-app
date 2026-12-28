@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, Text, View } from 'react-native';
 
 import { getBranch } from '@/core/config';
 import { dayLabel, groupByCustomer, localDay, momentLabel, spentIn, type HistoryOrder } from '@/core/history';
@@ -9,7 +9,7 @@ import { isCash } from '@/core/payment';
 import { loadCustomer, loadDay, searchOrders } from '@/state/history';
 import { useWorkBranch } from '@/state/work-branch';
 import { Button, Card, Chip, TextField } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 type Loaded = { key: string; orders: HistoryOrder[] | null };
 

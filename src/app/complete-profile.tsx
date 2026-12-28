@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { validateProfile } from '@/core/auth';
 import { useSession } from '@/state/session';
 import { Button, Logo, TextField } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /** Se muestra una sola vez, justo después de entrar por primera vez. */
 export default function CompleteProfileScreen() {

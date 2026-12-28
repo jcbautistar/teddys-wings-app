@@ -1,6 +1,6 @@
 import { useIsFocused, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BUSINESS } from '@/core/config';
@@ -25,10 +25,10 @@ import { CartBar } from '@/ui/CartBar';
 import { FeaturedCarousel } from '@/ui/FeaturedCarousel';
 import { ProductCard } from '@/ui/ProductCard';
 import { productImage } from '@/ui/product-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet, surface } from '@/ui/theme';
 
 /** Icono de QR dibujado con cuadritos (sin imágenes ni librerías). */
-function QrGlyph({ size = 22, color = colors.brown }: { size?: number; color?: string }) {
+function QrGlyph({ size = 22, color = ink.onHoney }: { size?: number; color?: string }) {
   const u = size / 7;
   const block = (left: number, top: number) => (
     <View
@@ -110,7 +110,7 @@ export default function HomeScreen() {
                 accessibilityLabel={`Sucursal ${branch.name}. Cambiar sucursal`}
                 hitSlop={8}
               >
-                <IconLabel icon="pin" size={15} color={colors.cream} iconColor={colors.honey} textStyle={styles.branch}>
+                <IconLabel icon="pin" size={15} color={ink.cream} iconColor={ink.honey} textStyle={styles.branch}>
                   {BUSINESS.name} • {branch.name}
                 </IconLabel>
                 <Text style={styles.change}>Cambiar sucursal</Text>
@@ -138,7 +138,7 @@ export default function HomeScreen() {
 
         {closure ? (
           <View style={styles.closedBanner}>
-            <IconLabel icon="clock" size={18} color={colors.white} textStyle={styles.closedText}>
+            <IconLabel icon="clock" size={18} color={ink.white} textStyle={styles.closedText}>
               {closureMessage(closure, Date.now(), branch.schedule)}
             </IconLabel>
           </View>
@@ -154,7 +154,7 @@ export default function HomeScreen() {
               style={styles.activeOrder}
             >
               <View style={styles.activeIcon}>
-                <Icon name={activeOrder.mode === 'delivery' ? 'bike' : 'bag'} size={22} color={colors.brown} />
+                <Icon name={activeOrder.mode === 'delivery' ? 'bike' : 'bag'} size={22} color={ink.onHoney} />
               </View>
               <View style={{ flex: 1, marginLeft: space.md }}>
                 <Text style={styles.activeKicker}>Pedido en curso · #{activeOrder.number}</Text>
@@ -169,7 +169,7 @@ export default function HomeScreen() {
 
         {activeReward ? (
           <Pressable onPress={() => router.navigate('/rewards')} accessibilityRole="button" style={styles.rewardBanner}>
-            <IconLabel icon="gift" size={18} color={colors.success} textStyle={styles.rewardBannerText}>
+            <IconLabel icon="gift" size={18} color={ink.success} textStyle={styles.rewardBannerText}>
               Tu {activeReward.reward.name}
               {activeReward.choice ? ` (${activeReward.choice})` : ''} va gratis en tu siguiente pedido
             </IconLabel>
@@ -191,10 +191,10 @@ export default function HomeScreen() {
             onPress={() => goMenu('alitas')}
             accessibilityRole="button"
             accessibilityLabel="Especiales: alitas y boneless"
-            style={[styles.banner, { width: bannerW, backgroundColor: colors.honey }]}
+            style={[styles.banner, { width: bannerW, backgroundColor: surface.honey }]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={[styles.bannerKicker, { color: colors.brownMid }]}>Especiales</Text>
+              <Text style={[styles.bannerKicker, { color: ink.onHoney }]}>Especiales</Text>
               <Text style={styles.bannerTitle}>Alitas & Boneless</Text>
               <Text style={styles.bannerSub}>22 salsas o sin salsa</Text>
               <View style={styles.bannerCta}>
@@ -210,13 +210,13 @@ export default function HomeScreen() {
             onPress={() => goMenu('burgers')}
             accessibilityRole="button"
             accessibilityLabel="Combos Teddy: hamburguesa, papas y bebida"
-            style={[styles.banner, { width: bannerW, backgroundColor: colors.brown }]}
+            style={[styles.banner, { width: bannerW, backgroundColor: surface.brown }]}
           >
             <View style={{ flex: 1 }}>
-              <Text style={[styles.bannerKicker, { color: colors.honey }]}>Combos Teddy</Text>
-              <Text style={[styles.bannerTitle, { color: colors.white }]}>Hamburguesa + papas + bebida</Text>
-              <Text style={[styles.bannerSub, { color: colors.cream }]}>Hazla combo por $79</Text>
-              <View style={[styles.bannerCta, { backgroundColor: colors.honey }]}>
+              <Text style={[styles.bannerKicker, { color: ink.honey }]}>Combos Teddy</Text>
+              <Text style={[styles.bannerTitle, { color: ink.white }]}>Hamburguesa + papas + bebida</Text>
+              <Text style={[styles.bannerSub, { color: ink.cream }]}>Hazla combo por $79</Text>
+              <View style={[styles.bannerCta, { backgroundColor: surface.honey }]}>
                 <Text style={styles.bannerCtaText}>Ver combos</Text>
               </View>
             </View>
@@ -240,7 +240,7 @@ export default function HomeScreen() {
                 style={[styles.pill, on && styles.pillOn]}
               >
                 {thumbFor(c.id) ? <Image source={thumbFor(c.id)} style={styles.pillThumb} resizeMode="contain" accessibilityIgnoresInvertColors /> : null}
-                <Text style={[styles.pillText, on && { color: colors.white }]}>{c.name}</Text>
+                <Text style={[styles.pillText, on && { color: ink.white }]}>{c.name}</Text>
               </Bounce>
             );
           })}
@@ -255,10 +255,10 @@ export default function HomeScreen() {
         >
           <View style={{ flex: 1 }}>
             <Text style={styles.loyaltyKicker}>Tus puntos</Text>
-            <Odometer text={`${formatPoints(balance)} pts`} size={32} color={colors.brown} />
+            <Odometer text={`${formatPoints(balance)} pts`} size={32} color={ink.brown} />
             <Text style={styles.loyaltyMsg}>¡Tu próxima recompensa te espera!</Text>
             <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(pct * 100) }}>
-              <AnimatedFill pct={Math.max(pct, balance > 0 ? 0.04 : 0)} color={colors.tan} track={colors.cream} />
+              <AnimatedFill pct={Math.max(pct, balance > 0 ? 0.04 : 0)} color={ink.tan} track={surface.cream} />
             </View>
             <Text style={styles.loyaltyFoot}>
               {next ? (remaining > 0 ? `Te faltan ${formatPoints(remaining)} pts para ${next.name}` : `Ya alcanzas ${next.name}. ¡Canjéala!`) : 'Gana puntos con cada pedido'}
@@ -267,10 +267,10 @@ export default function HomeScreen() {
           <View style={styles.coins}>
             <Image source={require('../../../assets/images/logo.png')} style={styles.coinLogo} accessibilityIgnoresInvertColors />
             <View style={[styles.coin, { right: -2, top: 2 }]}>
-              <Icon name="star" size={17} color={colors.brown} filled />
+              <Icon name="star" size={17} color={ink.onHoney} filled />
             </View>
             <View style={[styles.coin, { left: -4, bottom: 0, width: 26, height: 26, borderRadius: 13 }]}>
-              <Icon name="star" size={12} color={colors.brown} filled />
+              <Icon name="star" size={12} color={ink.onHoney} filled />
             </View>
           </View>
         </Pressable>
@@ -312,10 +312,10 @@ const styles = StyleSheet.create({
   change: { fontSize: font.small, fontWeight: '800', color: colors.honey, marginTop: 1 },
   qrBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.honey, alignItems: 'center', justifyContent: 'center', marginLeft: space.sm },
   activeOrder: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.honey, borderRadius: radius.lg, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
-  activeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center' },
-  activeKicker: { color: colors.brownMid, fontSize: font.small - 1, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
-  activeTitle: { color: colors.brown, fontSize: font.h3, fontWeight: '900', marginTop: 1 },
-  activeGo: { color: colors.brown, fontSize: font.small, fontWeight: '800' },
+  activeIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.photo, alignItems: 'center', justifyContent: 'center' },
+  activeKicker: { color: colors.onHoney, fontSize: font.small - 1, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
+  activeTitle: { color: colors.onHoney, fontSize: font.h3, fontWeight: '900', marginTop: 1 },
+  activeGo: { color: colors.onHoney, fontSize: font.small, fontWeight: '800' },
   closedBanner: { backgroundColor: colors.danger, borderRadius: radius.md, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
   closedText: { color: colors.white, fontSize: font.small + 1, fontWeight: '800', lineHeight: 20 },
   pickBanner: { backgroundColor: colors.cream, borderRadius: radius.md, marginHorizontal: space.lg, marginTop: space.md, padding: space.md },
@@ -332,14 +332,14 @@ const styles = StyleSheet.create({
   rewardBannerText: { color: colors.success, fontSize: font.small + 1, fontWeight: '700', lineHeight: 20 },
   banner: { flexDirection: 'row', alignItems: 'center', borderRadius: radius.lg, padding: space.lg, minHeight: 168, overflow: 'hidden' },
   bannerKicker: { fontSize: font.small, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
-  bannerTitle: { fontSize: font.h3 + 1, fontWeight: '900', color: colors.brown, marginTop: 2, lineHeight: 25 },
-  bannerSub: { fontSize: font.small, color: colors.brownMid, marginTop: space.xs },
-  bannerCta: { alignSelf: 'flex-start', backgroundColor: colors.white, borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, marginTop: space.md },
-  bannerCtaText: { color: colors.brown, fontSize: font.small, fontWeight: '800' },
-  bannerPhotoFrame: { width: 124, height: 124, marginLeft: space.sm, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.white },
+  bannerTitle: { fontSize: font.h3 + 1, fontWeight: '900', color: colors.onHoney, marginTop: 2, lineHeight: 25 },
+  bannerSub: { fontSize: font.small, color: colors.onHoney, marginTop: space.xs },
+  bannerCta: { alignSelf: 'flex-start', backgroundColor: colors.photo, borderRadius: radius.pill, paddingHorizontal: space.lg, paddingVertical: space.sm, marginTop: space.md },
+  bannerCtaText: { color: colors.onHoney, fontSize: font.small, fontWeight: '800' },
+  bannerPhotoFrame: { width: 124, height: 124, marginLeft: space.sm, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.photo },
   bannerPhoto: { width: '100%', height: '100%' },
   pill: { backgroundColor: colors.cream, borderRadius: radius.pill, paddingLeft: 6, paddingRight: space.lg, paddingVertical: 6, marginRight: space.sm, minHeight: 48, flexDirection: 'row', alignItems: 'center' },
-  pillThumb: { width: 36, height: 36, borderRadius: 18, marginRight: 8, backgroundColor: colors.white },
+  pillThumb: { width: 36, height: 36, borderRadius: 18, marginRight: 8, backgroundColor: colors.photo },
   pillOn: { backgroundColor: colors.brown },
   pillText: { color: colors.brown, fontSize: font.small + 1, fontWeight: '800' },
   loyalty: {
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
   coins: { width: 84, height: 84, marginLeft: space.md, alignItems: 'center', justifyContent: 'center' },
   coinLogo: { width: 72, height: 72, borderRadius: 36 },
   coin: { position: 'absolute', width: 32, height: 32, borderRadius: 16, backgroundColor: colors.honey, borderWidth: 2, borderColor: colors.tan, alignItems: 'center', justifyContent: 'center' },
-  coinText: { color: colors.brown, fontSize: 16, fontWeight: '900' },
+  coinText: { color: colors.onHoney, fontSize: 16, fontWeight: '900' },
   sectionHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: space.lg, marginTop: space.xl, marginBottom: space.md },
   sectionTitle: { fontSize: font.h2, fontWeight: '800', color: colors.brown },
   seeAll: { fontSize: font.small + 1, fontWeight: '800', color: colors.brownMid },
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.lg,
   },
   cartCount: { minWidth: 30, height: 30, borderRadius: 15, backgroundColor: colors.honey, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
-  cartCountText: { fontWeight: '800', color: colors.brown, fontSize: font.small },
+  cartCountText: { fontWeight: '800', color: colors.onHoney, fontSize: font.small },
   cartLabel: { flex: 1, color: colors.white, fontSize: font.body, fontWeight: '700', marginLeft: space.md },
   cartTotal: { color: colors.white, fontSize: font.body, fontWeight: '800' },
 });

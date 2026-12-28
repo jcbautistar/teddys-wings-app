@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { REPORT_RESULT_TEXT, reportableItems } from '@/core/issues';
 import type { Order } from '@/core/orders';
 import { useOrderIssue } from '@/state/issues';
 import { supabase } from '@/state/supabase';
 import { Button, Chip } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 /** Cocina: marca qué producto de este pedido se agotó y se le avisa al cliente para que elija. */
 export function ReportMissing({ order }: { order: Order }) {

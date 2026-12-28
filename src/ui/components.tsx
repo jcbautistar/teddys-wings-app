@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, Pressable, Text, TextInput, View, type TextInputProps, type StyleProp, type ViewStyle } from 'react-native';
 
 import { splitLeadingEmoji } from './emoji-icons';
 import { Icon } from './Icon';
-import { colors, font, radius, space, TOUCH } from './theme';
+import { colors, isDark, font, ink, line, radius, space, StyleSheet, TOUCH } from './theme';
 
 export function Logo({ size = 72 }: { size?: number }) {
   return (
@@ -25,7 +25,9 @@ type ButtonProps = {
 export function Button({ label, onPress, variant = 'primary', disabled }: ButtonProps) {
   // Un emoji al inicio del texto se dibuja como icono vectorial.
   const { icon, rest } = splitLeadingEmoji(label);
-  const textColor = disabled ? colors.textSoft : variant === 'primary' || variant === 'danger' ? colors.white : colors.brown;
+  // En modo oscuro el botón principal va en miel: el café se perdería sobre el fondo café.
+  const honey = variant === 'honey' || (variant === 'primary' && isDark());
+  const textColor = disabled ? ink.textSoft : honey ? ink.onHoney : variant === 'ghost' ? ink.brown : ink.white;
   return (
     <Pressable
       accessibilityRole="button"
@@ -34,7 +36,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
       style={({ pressed }) => [
         styles.button,
         variant === 'primary' && styles.buttonPrimary,
-        variant === 'honey' && styles.buttonHoney,
+        honey && styles.buttonHoney,
         variant === 'ghost' && styles.buttonGhost,
         variant === 'danger' && styles.buttonDanger,
         disabled && styles.buttonDisabled,
@@ -43,14 +45,7 @@ export function Button({ label, onPress, variant = 'primary', disabled }: Button
     >
       {icon ? <Icon name={icon} size={20} color={textColor} /> : null}
       <Text
-        style={[
-          styles.buttonText,
-          variant === 'primary' && { color: colors.white },
-          variant === 'honey' && { color: colors.brown },
-          variant === 'ghost' && { color: colors.brown },
-          variant === 'danger' && { color: colors.white },
-          disabled && { color: colors.textSoft },
-        ]}
+        style={[styles.buttonText, { color: textColor }]}
       >
         {rest}
       </Text>
@@ -65,9 +60,9 @@ export function TextField({ label, error, hint, style, ...rest }: FieldProps) {
     <View style={{ marginBottom: space.lg }}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
-        placeholderTextColor="#9A8F80"
+        placeholderTextColor={ink.placeholder}
         {...rest}
-        style={[styles.input, error ? { borderColor: colors.danger } : null, style]}
+        style={[styles.input, error ? { borderColor: line.danger } : null, style]}
       />
       {error ? <Text style={styles.error}>{error}</Text> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
     </View>
@@ -82,13 +77,13 @@ export function PasswordField({ label, error, hint, style, ...rest }: FieldProps
       <Text style={styles.label}>{label}</Text>
       <View>
         <TextInput
-          placeholderTextColor="#9A8F80"
+          placeholderTextColor={ink.placeholder}
           autoCapitalize="none"
           autoCorrect={false}
           maxLength={72}
           {...rest}
           secureTextEntry={!shown}
-          style={[styles.input, { paddingRight: 92 }, error ? { borderColor: colors.danger } : null, style]}
+          style={[styles.input, { paddingRight: 92 }, error ? { borderColor: line.danger } : null, style]}
         />
         <Pressable
           onPress={() => setShown((v) => !v)}
@@ -113,7 +108,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       accessibilityState={{ selected: !!selected }}
       style={[styles.chip, selected && styles.chipSelected]}
     >
-      <Text style={[styles.chipText, selected && { color: colors.white }]}>{label}</Text>
+      <Text style={[styles.chipText, selected && { color: ink.white }]}>{label}</Text>
     </Pressable>
   );
 }

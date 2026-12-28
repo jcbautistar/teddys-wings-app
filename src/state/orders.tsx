@@ -5,6 +5,7 @@ import type { AccessInfo } from '@/core/access';
 import { cancelFromRpc, type CancelResult } from '@/core/cancel';
 import { makeHandoffCode, nextOrderNumber, nextStatus, verifyHandoff, type HandoffResult, type Order } from '@/core/orders';
 import { cashPending } from '@/core/payment';
+import { TIP_ERROR, tipErrorText, type TipState } from '@/core/tip';
 import { driverStepFromRpc, type DriverStep, type DriverStepResult } from '@/core/drivers';
 import type { PlaceRequest } from '@/core/place-order';
 import { closureMessage, parseClosure } from '@/core/closure';
@@ -46,6 +47,8 @@ export type PlaceResponse = { ok: true; order: Order; checkoutUrl?: string } | {
 /** Cambiar un pedido con tarjeta sin pagar a efectivo. `paid` = el pago de tarjeta sí se aprobó (no hubo cambio). */
 export type SwitchResponse = { ok: true } | { ok: false; message: string; paid?: boolean };
 
+export type TipResponse = { ok: true; tipId?: string; checkoutUrl?: string } | { ok: false; message: string };
+
 type OrdersContext = {
   /** Mis pedidos, más recientes primero. */
   orders: Order[];
@@ -79,6 +82,10 @@ type OrdersContext = {
   cancelOrder: (orderId: string, code: string, reason: string) => Promise<CancelResult>;
   /** Cliente: pasa un pedido con tarjeta que no se pudo pagar a efectivo (el servidor cancela antes el cobro pendiente). */
   switchToCash: (orderId: string, cashChangeFor?: number) => Promise<SwitchResponse>;
+  /** Cliente: agrega propina mientras espera. Con tarjeta regresa la página de pago; se suma cuando se aprueba. */
+  addTip: (orderId: string, amount: number, cash: boolean, returnOrigin?: string) => Promise<TipResponse>;
+  /** Pregunta si ya se pagó una propina con tarjeta. */
+  checkTip: (tipId: string) => Promise<TipState | null>;
   /** Marca que el cliente ya fue a calificar en Google. */
   markReviewed: (orderId: string) => void;
   /** Tarjeta: le pregunta al servidor (que le pregunta a Mercado Pago) cómo va el pago de ese pedido. */
@@ -117,12 +124,12 @@ async function whyRejected(request: PlaceRequest): Promise<string | null> {
 }
 
 /** Lo que respondió una función del servidor con error: su mensaje en español, su código y si fue por falta de conexión. */
-async function functionError(error: unknown): Promise<{ message: string; code?: string; network: boolean; order?: unknown }> {
+async function functionError(error: unknown, fallback = GENERIC_ERROR): Promise<{ message: string; code?: string; network: boolean; order?: unknown }> {
   if (error instanceof FunctionsHttpError) {
     try {
       const body = (await error.context.json()) as { message?: unknown; code?: unknown; order?: unknown };
       return {
-        message: typeof body?.message === 'string' && body.message ? body.message : GENERIC_ERROR,
+        message: typeof body?.message === 'string' && body.message ? body.message : fallback,
         code: typeof body?.code === 'string' ? body.code : undefined,
         network: false,
         order: body?.order,
@@ -130,7 +137,7 @@ async function functionError(error: unknown): Promise<{ message: string; code?: 
     } catch {
       // cae al mensaje general
     }
-    return { message: GENERIC_ERROR, network: false };
+    return { message: fallback, network: false };
   }
   return { message: NETWORK_ERROR, network: true };
 }
@@ -402,6 +409,39 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     [server, refreshAll, refreshMine],
   );
 
+  const addTip = useCallback(
+    async (orderId: string, amount: number, cash: boolean, returnOrigin?: string): Promise<TipResponse> => {
+      if (!server) return { ok: false, message: 'Esto solo funciona con una cuenta real.' };
+      try {
+        if (cash) {
+          const { data, error } = await supabase.rpc('add_cash_tip', { p_order: orderId, p_amount: amount });
+          await refreshMine();
+          return !error && data === 'ok' ? { ok: true } : { ok: false, message: tipErrorText(error ? '' : data) };
+        }
+        const { data, error } = await supabase.functions.invoke('add-tip', { body: { orderId, amount, returnOrigin } });
+        if (error) return { ok: false, message: (await functionError(error, TIP_ERROR)).message };
+        return data?.ok ? { ok: true, tipId: data.tipId, checkoutUrl: data.checkoutUrl } : { ok: false, message: TIP_ERROR };
+      } catch {
+        return { ok: false, message: NETWORK_ERROR };
+      }
+    },
+    [server, refreshMine],
+  );
+
+  const checkTip = useCallback(
+    async (tipId: string): Promise<TipState | null> => {
+      try {
+        const { data, error } = await supabase.functions.invoke('add-tip', { body: { tipId } });
+        if (error || !data?.ok) return null;
+        await refreshMine();
+        return data.state as TipState;
+      } catch {
+        return null;
+      }
+    },
+    [refreshMine],
+  );
+
   const checkPayment = useCallback(
     async (orderId: string): Promise<void> => {
       if (!server) return;
@@ -437,8 +477,8 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
   const staffOrders = server ? remoteStaffOrders : localOrders;
 
   const value = useMemo(
-    () => ({ orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded }),
-    [orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, checkPayment, markArrived, staffLoaded],
+    () => ({ orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, addTip, checkTip, checkPayment, markArrived, staffLoaded }),
+    [orders, server, staffOrders, place, advance, driverStep, kitchenReady, setAccess, markReviewed, confirmHandoff, cancelOrder, switchToCash, addTip, checkTip, checkPayment, markArrived, staffLoaded],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

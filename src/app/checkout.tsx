@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { cleanAccess, validateAccess, type AccessInfo } from '@/core/access';
@@ -36,7 +36,7 @@ import { supabase } from '@/state/supabase';
 import { Button, Notice, TextField } from '@/ui/components';
 import { LocationPicker } from '@/ui/LocationPicker';
 import { IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Punto que el cliente marcó a mano en el mapa. */
 type Place = { point: LatLng };
@@ -230,7 +230,7 @@ export default function CheckoutScreen() {
         {deliveryPaused ? <Notice>{DELIVERY_PAUSED_MESSAGE}</Notice> : null}
         {mode === 'delivery' && shortfall > 0 ? (
           <View style={[styles.result, styles.resultBad, { marginTop: space.sm }]}>
-            <Text style={[styles.resultText, { color: colors.danger }]}>{minOrderMessage(branch.delivery.minOrder, shortfall)}</Text>
+            <Text style={[styles.resultText, { color: ink.danger }]}>{minOrderMessage(branch.delivery.minOrder, shortfall)}</Text>
             <View style={{ marginTop: space.md }}>
               <Button label="Agregar más al pedido" variant="honey" onPress={() => router.dismissAll()} />
               <View style={{ height: space.sm }} />
@@ -288,7 +288,7 @@ export default function CheckoutScreen() {
 
             {check ? (
               <View style={[styles.result, check.mode === 'free_delivery' ? styles.resultOk : styles.resultBad]}>
-                <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? colors.success : colors.danger }]}>
+                <Text style={[styles.resultText, { color: check.mode === 'free_delivery' ? ink.success : ink.danger }]}>
                   {deliveryMessage(check, branch.delivery.radiusKm)}
                 </Text>
                 {check.mode === 'pickup_only' ? (
@@ -369,7 +369,7 @@ export default function CheckoutScreen() {
             <Text style={[styles.section, { marginTop: space.xl }]}>Tu recompensa</Text>
             <View style={[styles.result, styles.resultOk, { flexDirection: 'row', alignItems: 'center', marginTop: 0 }]}>
               <View style={{ flex: 1 }}>
-                <IconLabel icon="gift" textStyle={[styles.resultText, { color: colors.success }]}>
+                <IconLabel icon="gift" textStyle={[styles.resultText, { color: ink.success }]}>
                   {activeReward.reward.name}
                   {activeReward.choice ? ` · ${activeReward.choice}` : ''}
                 </IconLabel>
@@ -388,7 +388,7 @@ export default function CheckoutScreen() {
         {coupon ? (
           <View style={[styles.result, styles.resultOk, { flexDirection: 'row', alignItems: 'center' }]}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.resultText, { color: colors.success }]}>
+              <Text style={[styles.resultText, { color: ink.success }]}>
                 {coupon.code} aplicado: −{formatMXN(coupon.discount)}
               </Text>
               <Text style={styles.modeSub}>{coupon.description}</Text>
@@ -478,7 +478,7 @@ export default function CheckoutScreen() {
         {discount > 0 ? (
           <View style={styles.sumRow}>
             <Text style={styles.sumSmall}>Descuento</Text>
-            <Text style={[styles.sumSmall, { color: colors.success }]}>−{formatMXN(discount)}</Text>
+            <Text style={[styles.sumSmall, { color: ink.success }]}>−{formatMXN(discount)}</Text>
           </View>
         ) : null}
         <View style={styles.sumRow}>
@@ -579,7 +579,7 @@ const styles = StyleSheet.create({
   tipNote: { fontSize: font.small, color: colors.textSoft, marginTop: space.md, lineHeight: 20 },
   modeTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   modeBadge: { backgroundColor: colors.honey, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
-  modeBadgeText: { fontSize: 11, fontWeight: '800', color: colors.text },
+  modeBadgeText: { fontSize: 11, fontWeight: '800', color: colors.onHoney },
   pickupBox: {
     backgroundColor: colors.white,
     borderRadius: radius.lg,

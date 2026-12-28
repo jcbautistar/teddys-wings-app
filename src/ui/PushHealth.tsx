@@ -1,8 +1,8 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { usePushHealth } from '@/state/push';
 import { Button } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Solo aparece si este equipo tiene apagadas las notificaciones: sin ellas no se entera de un pedido con la pantalla bloqueada. */
 export function PushHealth() {

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatMXN } from '@/core/money';
@@ -8,7 +8,7 @@ import { useOrders } from '@/state/orders';
 import { useSession } from '@/state/session';
 import { GuestGate } from '@/ui/GuestGate';
 import { Icon, IconLabel } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -49,7 +49,7 @@ function OrdersScreenInner() {
 
       {orders.length === 0 ? (
         <View style={styles.empty}>
-          <Icon name="orders" size={48} color={colors.tan} strokeWidth={1.5} />
+          <Icon name="orders" size={48} color={ink.tan} strokeWidth={1.5} />
           <Text style={styles.emptyTitle}>Aún no tienes pedidos</Text>
           <Text style={styles.emptySub}>Cuando hagas uno, aquí verás cómo va.</Text>
         </View>
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     overflow: 'hidden',
   },
-  badgeActive: { backgroundColor: colors.honey, color: colors.brown },
+  badgeActive: { backgroundColor: colors.honey, color: colors.onHoney },
   badgeDone: { backgroundColor: colors.cream, color: colors.textSoft },
   rate: { fontSize: font.small, fontWeight: '700', color: colors.brownMid, marginTop: space.sm },
   chevron: { fontSize: 32, color: colors.tan, marginLeft: space.md },

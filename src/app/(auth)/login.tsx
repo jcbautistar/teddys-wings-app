@@ -1,13 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TEST_MODE } from '@/core/config';
 import { cleanEmail } from '@/core/auth';
 import { useSession } from '@/state/session';
 import { Button, Logo, PasswordField, TextField } from '@/ui/components';
-import { colors, font, space } from '@/ui/theme';
+import { colors, font, space, StyleSheet } from '@/ui/theme';
 
 export default function LoginScreen() {
   const { signIn, startDemo } = useSession();

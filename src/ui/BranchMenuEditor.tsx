@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Text, View } from 'react-native';
 
 import { SUPABASE } from '@/core/config';
 import { applyOverrides, buildOverridePatch, menuImageUrl, pricedChoices, validateOverrideInput, type OverrideRow } from '@/core/menu-db';
@@ -8,7 +8,7 @@ import { useMenu } from '@/state/menu';
 import { clearOverride, loadMenuAdmin, loadOverrides, saveOverride, type AdminCategory, type AdminProduct, type MenuResult } from '@/state/menu-admin';
 import { Button, Card, Chip, TextField } from '@/ui/components';
 import { productImage } from '@/ui/product-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 
 /**
@@ -165,7 +165,7 @@ export function BranchMenuEditor({ branchId, branchName }: { branchId: string; b
           </Card>
         );
       })}
-      <Text style={[styles.msg, { color: msg?.ok ? colors.success : colors.danger, marginTop: space.md }]}>{msg?.text ?? ''}</Text>
+      <Text style={[styles.msg, { color: msg?.ok ? ink.success : ink.danger, marginTop: space.md }]}>{msg?.text ?? ''}</Text>
     </View>
   );
 }

@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Dimensions, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Dimensions, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { isChoiceSoldOut, isProductSoldOut, soldOutInSelection } from '@/core/availability';
@@ -23,7 +23,7 @@ import { useMenu } from '@/state/menu';
 import { Button, Stepper } from '@/ui/components';
 import { useFlyToBag } from '@/ui/FlyToBag';
 import { productImage } from '@/ui/product-images';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 function groupHint(group: OptionGroup, selection: Selection): string {
   const { min, max } = limitsFor(group, selection);
@@ -156,7 +156,7 @@ export default function ProductScreen() {
                         <View style={[styles.mark, radio ? styles.markRadio : styles.markBox, on && styles.markOn]}>
                           {on ? <Text style={styles.markCheck}>✓</Text> : null}
                         </View>
-                        <Text style={[styles.choiceName, gone && { textDecorationLine: 'line-through', color: colors.textSoft }]}>{choice.name}</Text>
+                        <Text style={[styles.choiceName, gone && { textDecorationLine: 'line-through', color: ink.textSoft }]}>{choice.name}</Text>
                         {gone ? (
                           <Text style={styles.choiceGone}>Agotado</Text>
                         ) : on && split ? (
@@ -181,7 +181,7 @@ export default function ProductScreen() {
             value={note}
             onChangeText={setNote}
             placeholder={noteHintFor(product)}
-            placeholderTextColor="#9A8F80"
+            placeholderTextColor={ink.placeholder}
             multiline
             maxLength={140}
             style={styles.note}
@@ -207,7 +207,7 @@ export default function ProductScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl },
   hero: {
-    backgroundColor: colors.white,
+    backgroundColor: colors.photo,
     borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.cream,

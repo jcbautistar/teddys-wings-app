@@ -1,17 +1,19 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { parseMemberCode, validateVisit } from '@/core/member';
 import { formatPoints } from '@/core/rewards';
 import { parseSaleOptions, parseSaleQuote, saleErrorText, saleSummaryLines, type SaleOptions, type SaleQuote } from '@/core/sale';
 import { useBranch } from '@/state/branch';
+import { useRewards } from '@/state/rewards';
 import { useSession } from '@/state/session';
 import { supabase } from '@/state/supabase';
+import { CardScanner } from '@/ui/CardScanner';
 import { Button, Chip, TextField } from '@/ui/components';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, radius, space, StyleSheet } from '@/ui/theme';
 
 /**
- * VENTA EN MESA. El equipo escanea el QR del cliente con la cámara del celular (abre esta pantalla con el código) o teclea
+ * PUNTOS EN MESA. El equipo escanea el QR del cliente aquí mismo (o con la cámara del celular, que abre esta pantalla) o teclea
  * su código; captura el total y el ticket, y opcionalmente su cupón o una recompensa. El servidor calcula cuánto cobrar,
  * descuenta los puntos de la recompensa, marca el cupón como usado y suma los puntos de lo que pagó.
  */
@@ -19,7 +21,10 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
   const { staff } = useSession();
   const { branch } = useBranch();
   const branchId = staff?.branchId ?? branch.id;
+  const { pointsPer10 } = useRewards();
   const [codeText, setCodeText] = useState(initialCode);
+  const [scanned, setScanned] = useState(!!initialCode);
+  const [extras, setExtras] = useState(false); // cupón y recompensas, solo si hacen falta
   const [member, setMember] = useState<SaleOptions | null>(null);
   const [amount, setAmount] = useState('');
   const [ticket, setTicket] = useState('');
@@ -33,7 +38,13 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
   const code = parseMemberCode(codeText);
   const reward = member?.rewards.find((r) => r.id === rewardId) ?? null;
 
+  // Lo normal es solo sumar puntos: un botón. Con cupón o recompensa primero se calcula cuánto cobrar.
+  const simple = !coupon.trim() && !rewardId;
+  const willEarn = Math.floor((Number(amount.replace(/\D/g, '')) * pointsPer10) / 10);
+
   const reset = () => {
+    setScanned(false);
+    setExtras(false);
     setMember(null);
     setCodeText('');
     setAmount('');
@@ -96,6 +107,7 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
         p_reward: rewardId,
         p_reward_choice: choice,
         p_commit: commit,
+        p_scanned: scanned,
       });
       if (e || !data) throw new Error('network');
       const q = parseSaleQuote(data);
@@ -133,15 +145,24 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
   return (
     <View>
       <Text style={styles.help}>
-        Para clientes que piden en la sucursal: escanea el QR de su tarjeta con la cámara del celular, o escribe su código. Después captura el
-        total del ticket; si trae cupón o quiere canjear una recompensa, agrégalo aquí.
+        Escanea la tarjeta del cliente, escribe cuánto pagó y el número de su recibo. Los puntos se suman solos.
       </Text>
       {done ? <Text style={styles.ok}>{done}</Text> : null}
-      <TextField
-        label="Código de la tarjeta"
+      {!member ? (
+        <CardScanner
+          onCode={(c) => {
+            setCodeText(c);
+            setScanned(true);
+            void find(c);
+          }}
+        />
+      ) : null}
+      {!member ? <TextField
+        label="O escribe el código de la tarjeta"
         value={codeText}
         onChangeText={(t) => {
           setCodeText(t);
+          setScanned(false);
           setMember(null);
           setQuote(null);
           setError(null);
@@ -149,15 +170,21 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
         placeholder="Ej.: TW7K 4M2Q"
         autoCapitalize="characters"
         autoCorrect={false}
-      />
-      {!member ? <Button label="Buscar cliente" onPress={() => code && void find(code)} disabled={!code || busy} /> : null}
+      /> : null}
+      {!member ? <Button label="Buscar cliente" variant="ghost" onPress={() => code && void find(code)} disabled={!code || busy} /> : null}
       {member ? (
         <View style={styles.box}>
           <Text style={styles.name}>{member.name || 'Cliente'}</Text>
           <Text style={styles.bal}>{formatPoints(member.balance)} puntos ahora</Text>
           <View style={{ height: space.md }} />
-          <TextField label="Total de la cuenta ($)" value={amount} onChangeText={edit(setAmount)} keyboardType="number-pad" placeholder="Ej.: 350" />
-          <TextField label="Número de ticket" value={ticket} onChangeText={edit(setTicket)} autoCorrect={false} placeholder="Ej.: A-1024" />
+          <TextField label="¿Cuánto pagó? ($)" value={amount} onChangeText={edit(setAmount)} keyboardType="number-pad" placeholder="Ej.: 350" />
+          <TextField label="Número de recibo" value={ticket} onChangeText={edit(setTicket)} autoCorrect={false} keyboardType="numbers-and-punctuation" placeholder="Ej.: 1-1024" hint="Como sale en el ticket de Loyverse. Cada recibo suma una sola vez." />
+          {!extras ? (
+            <Text accessibilityRole="button" onPress={() => setExtras(true)} style={styles.more}>
+              Trae cupón o quiere canjear puntos
+            </Text>
+          ) : null}
+          {extras ? <View>
           <TextField
             label="Cupón del cliente (opcional)"
             value={coupon}
@@ -192,7 +219,10 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
               ) : null}
             </View>
           ) : null}
-          {!quote ? (
+          </View> : null}
+          {simple ? (
+            <Button label={busy ? 'Guardando…' : willEarn > 0 ? `Sumar ${formatPoints(willEarn)} puntos` : 'Sumar puntos'} onPress={() => void run(true)} disabled={busy} />
+          ) : !quote ? (
             <Button label="Calcular" onPress={() => void run(false)} disabled={busy} />
           ) : (
             <View style={styles.quote}>
@@ -215,6 +245,7 @@ export function MemberPoints({ initialCode = '' }: { initialCode?: string }) {
 }
 
 const styles = StyleSheet.create({
+  more: { color: colors.brown, fontSize: font.body - 1, fontWeight: '800', textDecorationLine: 'underline', marginBottom: space.lg },
   help: { color: colors.textSoft, fontSize: font.small, lineHeight: 21, marginBottom: space.md },
   ok: { color: colors.success, fontSize: font.body, fontWeight: '700', marginBottom: space.md },
   err: { color: colors.danger, fontSize: font.small, fontWeight: '600', marginTop: space.md },

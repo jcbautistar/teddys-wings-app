@@ -75,6 +75,19 @@ export function buildMpOrderBody(i: MpOrderInput): Record<string, unknown> {
   return body;
 }
 
+/** Cobro aparte por una propina que se agrega a un pedido ya pagado con tarjeta. La referencia es la propina, no el pedido. */
+export function buildMpTipBody(i: MpOrderInput & { tipId: string }): Record<string, unknown> {
+  const body = buildMpOrderBody(i);
+  body.external_reference = i.tipId;
+  body.description = `Propina del pedido ${i.number} · Teddy's Wings ${i.branchName}`;
+  body.items = [{ title: `Propina para tu repartidor · pedido ${i.number}`, unit_price: mpAmount(i.total), quantity: 1 }];
+  if (i.returnOrigin) {
+    const back = (r: string) => `${i.returnOrigin}/order/${i.orderId}?propina=${i.tipId}&r=${r}`;
+    body.config = { online: { success_url: back('ok'), failure_url: back('error'), pending_url: back('pendiente'), auto_return: 'approved' } };
+  }
+  return body;
+}
+
 /** Lo que usamos de una order de Mercado Pago. */
 export type MpOrder = {
   id: string;

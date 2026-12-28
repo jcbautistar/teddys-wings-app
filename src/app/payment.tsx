@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CASH_PAYMENTS_ENABLED, TEST_MODE, WEB_URL } from '@/core/config';
@@ -20,7 +20,7 @@ import { Button, Card, Notice } from '@/ui/components';
 import { CashFields } from '@/ui/CashFields';
 import { openCheckout } from '@/ui/open-checkout';
 import { Icon, IconLabel, type IconName } from '@/ui/Icon';
-import { colors, font, radius, space } from '@/ui/theme';
+import { colors, font, ink, radius, space, StyleSheet } from '@/ui/theme';
 
 /** Identificador de este intento de pedido: si se reintenta por mala señal, el servidor no lo duplica. */
 const newClientRef = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
@@ -305,7 +305,7 @@ function PayOption({
       accessibilityLabel={`${title}. ${subtitle}`}
       style={[styles.pay, selected && styles.payOn]}
     >
-      <Icon name={icon} size={30} color={colors.brown} />
+      <Icon name={icon} size={30} color={ink.brown} />
       <View style={{ flex: 1 }}>
         <Text style={styles.payTitle}>{title}</Text>
         <Text style={styles.paySub}>{subtitle}</Text>
