@@ -41,7 +41,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Para que adjuntes la captura del pase de acceso de tu fraccionamiento."
+          "photosPermission": "Para que adjuntes la captura del pase de acceso de tu fraccionamiento.",
+          "microphonePermission": false
         }
       ],
       [
